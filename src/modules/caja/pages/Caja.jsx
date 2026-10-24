@@ -683,7 +683,7 @@ export default function Caja() {
 
               {cajasConfiguradas.length > 0 && (
                 <p className="text-xs text-slate-400 pt-2">
-                  {cajasConfiguradas.filter(c => c.disponible).length} de {cajasConfiguradas.length} cajas físicas disponibles en esta sucursal.
+                  {cajasConfiguradas.filter(c => c.disponible !== false).length} de {cajasConfiguradas.length} cajas físicas disponibles en esta sucursal.
                 </p>
               )}
             </div>

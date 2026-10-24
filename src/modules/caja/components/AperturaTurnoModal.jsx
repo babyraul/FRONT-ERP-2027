@@ -34,6 +34,15 @@ export default function AperturaTurnoModal({
 
   useEffect(() => {
     if (isOpen) {
+      // Auto-seleccionar la primera caja disponible
+      const primeraDisponible = cajasConfiguradas.find(c => c.disponible !== false)
+      if (primeraDisponible) {
+        setSelectedIden(primeraDisponible.identificador_caja)
+      } else if (cajasConfiguradas.length > 0) {
+        setSelectedIden(cajasConfiguradas[0].identificador_caja)
+      } else {
+        setSelectedIden('')
+      }
       setMontoApertura(0)
       setObservacion('Apertura con fondo de cambio en efectivo')
     }
@@ -64,7 +73,7 @@ export default function AperturaTurnoModal({
       return
     }
 
-    if (selectedCaja && !selectedCaja.disponible) {
+    if (selectedCaja && selectedCaja.disponible === false) {
       toast.error(`La caja ${selectedIden} ya está ocupada por otro usuario. Seleccione una caja disponible.`)
       return
     }
@@ -98,7 +107,7 @@ export default function AperturaTurnoModal({
       maxWidth="max-w-2xl"
     >
       <form id="apertura-turno-form" onSubmit={handleSubmit} className="space-y-5">
-        
+
         {/* Banner Informativo de Sesión Operativa */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 text-xs">
           <div className="flex items-center gap-2.5">
@@ -137,21 +146,20 @@ export default function AperturaTurnoModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {cajasConfiguradas.map((c) => {
                 const isSelected = c.identificador_caja === selectedIden
-                const isAvailable = c.disponible
+                const isAvailable = c.disponible !== false
 
                 return (
                   <button
                     type="button"
                     key={c.identificador_caja}
                     disabled={!isAvailable}
-                    onClick={() => isAvailable && setSelectedIden(c.identificador_caja)}
-                    className={`text-left p-3.5 rounded-xl border-2 transition-all relative ${
-                      isSelected
+                    onClick={() => setSelectedIden(c.identificador_caja)}
+                    className={`text-left p-3.5 rounded-xl border-2 transition-all relative ${isSelected
                         ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-500 shadow-sm'
                         : isAvailable
-                          ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
+                          ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer'
                           : 'border-slate-200/50 dark:border-slate-800/50 bg-slate-100/60 dark:bg-slate-800/30 opacity-70 cursor-not-allowed'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -162,7 +170,7 @@ export default function AperturaTurnoModal({
                           {c.tipo_caja}
                         </span>
                       </div>
-                      
+
                       {isAvailable ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                           <CheckCircleIcon className="h-4 w-4" /> Disponible
@@ -194,7 +202,7 @@ export default function AperturaTurnoModal({
           )}
         </div>
 
-        
+
         {/* 3. FONDO INICIAL DE APERTURA */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

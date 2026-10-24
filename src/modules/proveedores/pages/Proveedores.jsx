@@ -138,7 +138,7 @@ export default function Proveedores() {
       accessorKey: 'ruc',
       header: 'RUC',
       cell: info => (
-        <span className="font-mono text-xs font-semibold tracking-wider text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded">
+        <span className="text-sm font-semibold tracking-wider text-slate-800 dark:text-slate-200">
           {info.getValue()}
         </span>
       ),
@@ -148,17 +148,11 @@ export default function Proveedores() {
       accessorKey: 'razon_social',
       header: 'Razón Social / Nombre',
       cell: info => {
-        const row = info.row.original
         return (
           <div className="flex flex-col">
             <span className="font-semibold text-slate-800 dark:text-slate-100 leading-snug">
               {info.getValue()}
             </span>
-            {row.nombre_comercial && (
-              <span className="text-xs text-slate-500 dark:text-slate-500 italic">
-                {row.nombre_comercial}
-              </span>
-            )}
           </div>
         )
       },
