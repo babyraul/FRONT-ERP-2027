@@ -3,7 +3,7 @@ import Modal from '../../../components/ui/Modal.jsx'
 import { cajaController } from '../controllers/caja.js'
 import { useAuthStore } from '../../../store/useAuthStore.js'
 
-export default function CajaModal({ isOpen, onClose, caja, onSave }) {
+export default function CajaModal({ isOpen, onClose, caja, onSave, variant = 'modal' }) {
   const [loading, setLoading] = useState(false)
   const [documentos, setDocumentos] = useState([])
   const [usuarios, setUsuarios] = useState([])
@@ -159,11 +159,15 @@ export default function CajaModal({ isOpen, onClose, caja, onSave }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      variant={variant}
       title={caja?.id ? 'Editar Caja / Serie' : 'Nueva Caja y Series'}
+      subtitle={caja?.id ? 'Modifique la serie y correlativo de la caja' : 'Defina el identificador de la caja y active sus comprobantes'}
+      confirmButtonId="cajaForm"
+      confirmText={caja?.id ? 'Actualizar Serie' : 'Guardar Caja'}
+      isProcessing={loading}
       maxWidth="max-w-2xl"
-      showFooter={false}
     >
-      <form id="cajaForm" onSubmit={handleSubmit} className="p-6 space-y-5">
+      <form id="cajaForm" onSubmit={handleSubmit} className="space-y-5">
         
         {/* Cabecera de la Caja */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800">
@@ -319,22 +323,6 @@ export default function CajaModal({ isOpen, onClose, caja, onSave }) {
           </label>
         </div>
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-sm disabled:opacity-50"
-          >
-            {loading ? 'Guardando...' : 'Guardar Datos'}
-          </button>
-        </div>
       </form>
     </Modal>
   )

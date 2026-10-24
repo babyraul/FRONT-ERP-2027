@@ -307,28 +307,6 @@ export default function Facturacion() {
         enableSorting: false
       },
       {
-        accessorKey: 'tipo_documento',
-        header: 'Tipo',
-        cell: ({ row }) => {
-          const t = String(row.original.tipo_documento || 'boleta').toUpperCase()
-          const isFactura = t === 'FACTURA' || row.original.tipo_comprobante_id === '01'
-          return (
-            <div className="flex justify-center">
-              <span
-                className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide ${
-                  isFactura
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800'
-                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                }`}
-              >
-                {isFactura ? 'Factura' : 'Boleta'}
-              </span>
-            </div>
-          )
-        },
-        size: 100
-      },
-      {
         id: 'serieCorrelativo',
         accessorFn: (row) => {
           const serie = row.serie ? String(row.serie).toUpperCase() : ''
@@ -357,7 +335,7 @@ export default function Facturacion() {
 
           return (
             <span className="font-mono text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
-              {serie && <span className="font-bold text-[#01a59c]">{serie}</span>}
+              {serie && <span className="font-semibold">{serie}</span>}
               {serie && correlativo && <span className="text-slate-400 font-bold mx-0.5">-</span>}
               {correlativo && <span className="font-semibold">{correlativo}</span>}
             </span>
@@ -377,7 +355,7 @@ export default function Facturacion() {
               {row.original.cliente_nombre || 'VARIOS'}
             </span>
             {row.original.cliente_numero_documento && (
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="text-[11px] text-slate-600">
                 {row.original.cliente_numero_documento}
               </span>
             )}
@@ -690,21 +668,31 @@ export default function Facturacion() {
         </div>
       )}
 
-      {/* ── TABLA PRINCIPAL DE COMPROBANTES DE FACTURACIÓN ── */}
-      <DataTable
-        data={documentos}
-        columns={columns}
-        pagination={true}
-        getRowClassName={getRowClassName}
-        onFilteredData={setFilteredDocumentos}
-      />
-
-      {/* ── MODAL DETALLE DE COMPROBANTE ── */}
-      <VentaDetalleModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        venta={selectedVenta}
-      />
+      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        {isModalOpen ? (
+          <VentaDetalleModal
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false)
+              setSelectedVenta(null)
+            }}
+            venta={selectedVenta}
+            variant="inline"
+          />
+        ) : (
+          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
+            {/* ── TABLA PRINCIPAL DE COMPROBANTES DE FACTURACIÓN ── */}
+            <DataTable
+              data={documentos}
+              columns={columns}
+              pagination={true}
+              getRowClassName={getRowClassName}
+              onFilteredData={setFilteredDocumentos}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

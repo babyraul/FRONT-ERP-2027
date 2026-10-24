@@ -121,7 +121,8 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 
 ### B. Componentes Reutilizables de UI (`components/ui`)
 * **`<DataTable />`** ([`FRONT/src/components/ui/DataTable.jsx`](FRONT/src/components/ui/DataTable.jsx)): Tabla de datos modular potenciada por `@tanstack/react-table` con ordenamiento por columnas, paginación y búsqueda global.
-* **`<Modal />`** ([`FRONT/src/components/ui/Modal.jsx`](FRONT/src/components/ui/Modal.jsx)): Ventana modal estándar con animaciones, backdrop, tecla escape y bloqueo de scroll.
+* **`<Modal />`** ([`FRONT/src/components/ui/Modal.jsx`](FRONT/src/components/ui/Modal.jsx)): Componente unificado para ventanas y paneles de edición. Soporta variantes `modal` (diálogo centrado con zoom), `drawer` (panel lateral deslizante) e `inline` (delega en `ActionSection` para renderizado in-place sin perder el layout).
+* **`<ActionSection />`** ([`FRONT/src/components/ui/ActionSection.jsx`](FRONT/src/components/ui/ActionSection.jsx)): Encapsula la transición fluida in-place (`variant="inline"`) para formularios y sub-vistas del ERP, reemplazando contextualmente la tabla por el formulario con cabecera de retroceso (`Esc`) y pie de acción sticky.
 * **`<Can />`** ([`FRONT/src/components/ui/Can.jsx`](FRONT/src/components/ui/Can.jsx)): Renderizador condicional según permisos de usuario (`hasPermission(permission)`).
 * **`<ErrorBoundary />` / `<RouteErrorBoundary />`** ([`FRONT/src/components/ui/ErrorBoundary.jsx`](FRONT/src/components/ui/ErrorBoundary.jsx)): Captura y recuperación ante excepciones imprevistas en el ciclo de vida de React o en las rutas.
 * **`<ToastContainer />`** ([`FRONT/src/components/ui/ToastContainer.jsx`](FRONT/src/components/ui/ToastContainer.jsx)): Contenedor flotante de notificaciones informativas, de éxito o error.

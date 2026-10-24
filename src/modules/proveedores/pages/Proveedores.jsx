@@ -4,9 +4,11 @@ import {
   PhoneIcon,
   EnvelopeIcon,
   CheckCircleIcon,
-  XCircleIcon
+  XCircleIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/react/24/outline'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import Modal from '../../../components/ui/Modal.jsx'
 import ProveedorModal from '../components/ProveedorModal.jsx'
 import { proveedorController } from '../controllers/proveedor.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
@@ -28,6 +30,9 @@ export default function Proveedores() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [selectedProveedor, setSelectedProveedor] = useState(null)
+  const [proveedorAInactivar, setProveedorAInactivar] = useState(null)
+  const [inactivarModalOpen, setInactivarModalOpen] = useState(false)
+  const [isInactivating, setIsInactivating] = useState(false)
 
   const loadProveedores = useCallback(async () => {
     setLoading(true)
@@ -79,15 +84,24 @@ export default function Proveedores() {
     setIsModalOpen(true)
   }
 
-  const handleDelete = async (id, razonSocial) => {
-    if (!confirm(`¿Está seguro de inactivar al proveedor "${razonSocial}"?`)) return
+  const handleSolicitarInactivar = (proveedor) => {
+    setProveedorAInactivar(proveedor)
+    setInactivarModalOpen(true)
+  }
 
-    const res = await proveedorController.delete(id)
+  const handleConfirmarInactivar = async () => {
+    if (!proveedorAInactivar) return
+    setIsInactivating(true)
+    const res = await proveedorController.delete(proveedorAInactivar.id)
+    setIsInactivating(false)
+
     if (res.success) {
       toast.success(res.message || 'Proveedor inactivado correctamente')
+      setInactivarModalOpen(false)
+      setProveedorAInactivar(null)
       loadProveedores()
     } else {
-      toast.error(res.message || 'Error al eliminar el proveedor')
+      toast.error(res.message || 'Error al inactivar el proveedor')
     }
   }
 
@@ -111,7 +125,6 @@ export default function Proveedores() {
   }
 
   const columns = useMemo(() => [
-    ,
     {
       id: 'acciones',
       header: 'Acciones',
@@ -125,7 +138,7 @@ export default function Proveedores() {
           </Can>
           <Can I="eliminar" a="proveedores">
             <DeleteRowButton
-              onClick={() => handleDelete(row.original.id, row.original.razon_social)}
+              onClick={() => handleSolicitarInactivar(row.original)}
               title="Inactivar Proveedor"
             />
           </Can>
@@ -292,26 +305,66 @@ export default function Proveedores() {
         }
       />
 
-      {/* Tabla con TanStack Table DataTable */}
-      <div className="w-full">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800/60">
-            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-            <p className="mt-4 text-slate-500 font-medium">Cargando directorio de proveedores...</p>
-          </div>
+      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        {isModalOpen ? (
+          <ProveedorModal
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false)
+              setSelectedProveedor(null)
+            }}
+            onSave={handleSaveModal}
+            proveedor={selectedProveedor}
+            isProcessing={isProcessing}
+            variant="inline"
+          />
         ) : (
-          <DataTable data={proveedores} columns={columns} pagination={true} />
+          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center h-64">
+                <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
+                <p className="mt-4 text-slate-500 font-medium">Cargando directorio de proveedores...</p>
+              </div>
+            ) : (
+              <DataTable data={proveedores} columns={columns} pagination={true} />
+            )}
+          </div>
         )}
       </div>
 
-      {/* Modal de Creación / Edición */}
-      <ProveedorModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveModal}
-        proveedor={selectedProveedor}
-        isProcessing={isProcessing}
-      />
+      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE INACTIVACIÓN ── */}
+      <Modal
+        isOpen={inactivarModalOpen}
+        onClose={() => {
+          if (!isInactivating) {
+            setInactivarModalOpen(false)
+            setProveedorAInactivar(null)
+          }
+        }}
+        title="Confirmar Inactivación de Proveedor"
+        size="md"
+        confirmText={isInactivating ? 'Inactivando...' : 'Sí, inactivar'}
+        cancelText="Cancelar"
+        isProcessing={isInactivating}
+        onConfirm={handleConfirmarInactivar}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 text-amber-600 dark:text-amber-400">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-full shrink-0">
+              <ExclamationTriangleIcon className="h-6 w-6" />
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 dark:text-white">
+                ¿Está seguro de inactivar a este proveedor?
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                El proveedor <strong>&quot;{proveedorAInactivar?.razon_social || proveedorAInactivar?.nombre_comercial}&quot;</strong> (RUC: {proveedorAInactivar?.ruc}) pasará al estado <strong>Inactivo</strong> y no estará disponible para nuevas transacciones comerciales. Podrás reactivarlo en cualquier momento.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

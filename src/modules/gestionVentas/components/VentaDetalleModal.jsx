@@ -1,7 +1,7 @@
 import React from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 
-export default function VentaDetalleModal({ isOpen, onClose, venta }) {
+export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'modal' }) {
   if (!venta) return null
 
   const items = venta.detalles || venta.items || []
@@ -12,8 +12,12 @@ export default function VentaDetalleModal({ isOpen, onClose, venta }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Detalle de Venta: ${venta.numero || `${venta.serie || ''}-${String(venta.correlativo || '').padStart(8, '0')}`}`}
+      variant={variant}
+      title={`Detalle de ${venta.tipo_documento ? String(venta.tipo_documento).toUpperCase() : 'Comprobante'}: ${venta.numero || `${venta.serie || ''}-${String(venta.correlativo || '').padStart(8, '0')}`}`}
+      subtitle={venta.cliente_nombre ? `Cliente: ${venta.cliente_nombre} (${venta.cliente_numero_documento || 'Sin documento'})` : undefined}
       size="2xl"
+      hideConfirm={true}
+      cancelText="Volver"
     >
       <div className="space-y-4">
         {/* Resumen Principal de la Cabecera */}

@@ -3,9 +3,11 @@ import {
   PhoneIcon,
   EnvelopeIcon,
   IdentificationIcon,
-  CurrencyDollarIcon
+  CurrencyDollarIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/react/24/outline'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import Modal from '../../../components/ui/Modal.jsx'
 import ClienteModal from '../components/ClienteModal.jsx'
 import { clienteController } from '../controllers/cliente.js'
 import { tablasFijasService } from '../../../utils/tablasFijas.js'
@@ -29,6 +31,9 @@ export default function Clientes() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [selectedCliente, setSelectedCliente] = useState(null)
+  const [clienteAEliminar, setClienteAEliminar] = useState(null)
+  const [eliminarModalOpen, setEliminarModalOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   // Cargar tipos de documento para los filtros y modal
   useEffect(() => {
@@ -90,12 +95,21 @@ export default function Clientes() {
     setIsModalOpen(true)
   }
 
-  const handleDelete = async (id, nombre) => {
-    if (!confirm(`¿Está seguro de eliminar al cliente "${nombre}"?`)) return
+  const handleSolicitarEliminar = (cliente) => {
+    setClienteAEliminar(cliente)
+    setEliminarModalOpen(true)
+  }
 
-    const res = await clienteController.delete(id)
+  const handleConfirmarEliminar = async () => {
+    if (!clienteAEliminar) return
+    setIsDeleting(true)
+    const res = await clienteController.delete(clienteAEliminar.id)
+    setIsDeleting(false)
+
     if (res.success) {
       toast.success(res.message || 'Cliente eliminado correctamente')
+      setEliminarModalOpen(false)
+      setClienteAEliminar(null)
       loadClientes()
     } else {
       toast.error(res.message || 'Error al eliminar el cliente')
@@ -137,7 +151,7 @@ export default function Clientes() {
           </Can>
           <Can I="eliminar" a="clientes">
             <DeleteRowButton
-              onClick={() => handleDelete(row.original.id, row.original.nombre_razon_social)}
+              onClick={() => handleSolicitarEliminar(row.original)}
               title="Eliminar Cliente"
             />
           </Can>
@@ -293,27 +307,67 @@ export default function Clientes() {
         }
       />
 
-      {/* Tabla con TanStack DataTable */}
-      <div className="w-full">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-64 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800/60">
-            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-            <p className="mt-4 text-slate-500 font-medium">Cargando directorio de clientes...</p>
-          </div>
+      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        {isModalOpen ? (
+          <ClienteModal
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false)
+              setSelectedCliente(null)
+            }}
+            onSave={handleSaveModal}
+            cliente={selectedCliente}
+            tiposDocumento={tiposDocumento}
+            isProcessing={isProcessing}
+            variant="inline"
+          />
         ) : (
-          <DataTable data={clientes} columns={columns} pagination={true} />
+          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center h-64">
+                <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
+                <p className="mt-4 text-slate-500 font-medium">Cargando directorio de clientes...</p>
+              </div>
+            ) : (
+              <DataTable data={clientes} columns={columns} pagination={true} />
+            )}
+          </div>
         )}
       </div>
 
-      {/* Modal de Creación / Edición */}
-      <ClienteModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={handleSaveModal}
-        cliente={selectedCliente}
-        tiposDocumento={tiposDocumento}
-        isProcessing={isProcessing}
-      />
+      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE ELIMINACIÓN ── */}
+      <Modal
+        isOpen={eliminarModalOpen}
+        onClose={() => {
+          if (!isDeleting) {
+            setEliminarModalOpen(false)
+            setClienteAEliminar(null)
+          }
+        }}
+        title="Confirmar Eliminación de Cliente"
+        size="md"
+        confirmText={isDeleting ? 'Eliminando...' : 'Sí, eliminar'}
+        cancelText="Cancelar"
+        isProcessing={isDeleting}
+        onConfirm={handleConfirmarEliminar}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 text-amber-600 dark:text-amber-400">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-full shrink-0">
+              <ExclamationTriangleIcon className="h-6 w-6" />
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 dark:text-white">
+                ¿Está seguro de eliminar a este cliente?
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                El cliente <strong>&quot;{clienteAEliminar?.nombre_razon_social}&quot;</strong> ({clienteAEliminar?.numero_documento}) será dado de baja del directorio. Esta acción puede afectar la emisión rápida de comprobantes si tiene transacciones recientes asociadas.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

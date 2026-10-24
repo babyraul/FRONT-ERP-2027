@@ -592,21 +592,31 @@ export default function Ventas() {
         </div>
       )}
 
-      {/* ── TABLA PRINCIPAL DE VENTAS ── */}
-      <DataTable
-        data={ventas}
-        columns={columns}
-        pagination={true}
-        getRowClassName={getRowClassName}
-        onFilteredData={setFilteredVentas}
-      />
-
-      {/* ── MODAL DETALLE DE VENTA (COMPONENTE MODULAR SEPARADO) ── */}
-      <VentaDetalleModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        venta={selectedVenta}
-      />
+      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
+        {isModalOpen ? (
+          <VentaDetalleModal
+            isOpen={isModalOpen}
+            onClose={() => {
+              setIsModalOpen(false)
+              setSelectedVenta(null)
+            }}
+            venta={selectedVenta}
+            variant="inline"
+          />
+        ) : (
+          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
+            {/* ── TABLA PRINCIPAL DE VENTAS ── */}
+            <DataTable
+              data={ventas}
+              columns={columns}
+              pagination={true}
+              getRowClassName={getRowClassName}
+              onFilteredData={setFilteredVentas}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
