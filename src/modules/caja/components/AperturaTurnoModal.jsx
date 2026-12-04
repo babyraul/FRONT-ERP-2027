@@ -20,7 +20,7 @@ export default function AperturaTurnoModal({
   cajasConfiguradas = [],
   metodosPago = [],
   isProcessing = false,
-  variant = 'drawer'
+  variant = 'inline'
 }) {
   const { user } = useAuthStore()
   const [selectedIden, setSelectedIden] = useState('')

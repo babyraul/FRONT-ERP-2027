@@ -36,7 +36,7 @@ export default function CierreTurnoModal({
   turno,
   metodosPago = [],
   isProcessing = false,
-  variant = 'drawer'
+  variant = 'inline'
 }) {
   const { hasPermission } = usePermission()
   // Permiso especial: Si NO lo tiene, opera en Blind Closing (Cierre a Ciegas)

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { XMarkIcon } from '@heroicons/react/24/outline'
 import ActionSection from './ActionSection.jsx'
 
 /**
- * Componente Global Modal / Drawer
+ * Componente Global Modal / Inline
  * Unifica las ventanas y paneles de edición/creación del sistema con animación fluida.
  * 
  * @param {boolean} isOpen - Estado de apertura
@@ -16,27 +17,13 @@ import ActionSection from './ActionSection.jsx'
  * @param {boolean} isProcessing - Estado de carga para el botón principal
  * @param {string} maxWidth - Clase de ancho máximo personalizada
  * @param {string} size - Atajo de tamaño (sm, md, lg, xl, 2xl, 3xl, 4xl, 5xl, full)
- * @param {'drawer'|'modal'|'inline'} variant - Tipo de animación: 'drawer' (panel lateral deslizante), 'modal' (centrado con zoom) o 'inline' (reemplaza/cubre con animación fluida la sección contenedora asignada)
+ * @param {'inline'|'modal'} variant - Tipo de vista: 'inline' (reemplaza/cubre con animación fluida la sección contenedora asignada) o 'modal' (centrado con zoom)
  * @param {ReactNode} children - Contenido del cuerpo
  * @param {string} confirmButtonId - ID del form a hacer submit
  * @param {boolean} showFooter - Si muestra la barra inferior de botones
  * @param {boolean} hideConfirm - Ocultar el botón confirmar
  * @param {boolean} noPadding - Quitar el padding por defecto del cuerpo
  */
-const sizeMapDrawer = {
-  sm: 'max-w-md',
-  md: 'max-w-lg',
-  lg: 'max-w-xl',
-  xl: 'max-w-2xl',
-  '2xl': 'max-w-3xl',
-  '3xl': 'max-w-4xl',
-  '4xl': 'max-w-5xl',
-  '5xl': 'max-w-6xl',
-  '6xl': 'max-w-7xl',
-  '7xl': 'max-w-[90vw]',
-  full: 'max-w-[94vw]'
-}
-
 const sizeMapModal = {
   sm: 'max-w-sm',
   md: 'max-w-md',
@@ -62,7 +49,7 @@ export default function Modal({
   isProcessing = false,
   maxWidth,
   size,
-  variant = 'drawer', // 'drawer' | 'modal' | 'inline'
+  variant = 'inline', // 'inline' | 'modal'
   children,
   confirmButtonId,
   showFooter = true,
@@ -75,8 +62,7 @@ export default function Modal({
   const [mounted, setMounted] = useState(false)
   const [active, setActive] = useState(false)
 
-  const isInline = variant === 'inline'
-  const isDrawer = variant === 'drawer'
+  const isInline = variant !== 'modal'
 
   useEffect(() => {
     let timer
@@ -118,10 +104,10 @@ export default function Modal({
 
   if (!mounted) return null
 
-  const resolvedMaxWidth = maxWidth || (size && (isDrawer ? sizeMapDrawer[size] : sizeMapModal[size])) || (isDrawer ? 'max-w-2xl' : 'max-w-lg')
+  const resolvedMaxWidth = maxWidth || (size && sizeMapModal[size]) || 'max-w-lg'
 
-  // Reenviar a ActionSection si se usa variant="inline" para máxima compatibilidad
-  if (variant === 'inline') {
+  // Reenviar a ActionSection si se usa variant="inline" (por defecto) para cubrir listas
+  if (isInline) {
     return (
       <ActionSection
         isOpen={isOpen}
@@ -144,13 +130,10 @@ export default function Modal({
     )
   }
 
-  // VARIANTE DRAWER / MODAL
-  return (
+  // VARIANTE MODAL CENTRADO (Portal a document.body para evitar quedar atrapado en contenedores con transform/overflow)
+  return createPortal(
     <div
-      className={`fixed inset-0 z-[100] transition-colors duration-300 ${isDrawer
-        ? 'overflow-hidden flex justify-end bg-slate-900/30 dark:bg-black/40 backdrop-blur-[2px]'
-        : 'flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs'
-        } ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-[100] transition-colors duration-300 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       onClick={(e) => {
         // Cierra si se hace clic en el backdrop directamente
         if (e.target === e.currentTarget) {
@@ -159,20 +142,14 @@ export default function Modal({
       }}
     >
       <div
-        className={
-          isDrawer
-            ? `bg-slate-50 dark:bg-slate-900 h-full w-full ${resolvedMaxWidth} shadow-2xl flex flex-col border-l border-slate-200/80 dark:border-slate-800 transform transition-all duration-300 ease-out ${active ? 'translate-x-0' : 'translate-x-full'
-            }`
-            : `bg-slate-50 dark:bg-slate-900 rounded-2xl shadow-2xl w-full ${resolvedMaxWidth} overflow-hidden flex flex-col max-h-[90vh] transform transition-all duration-300 ease-out ${active ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-2'
-            }`
-        }
+        className={`bg-slate-50 dark:bg-slate-900 rounded-2xl shadow-2xl w-full ${resolvedMaxWidth} overflow-hidden flex flex-col max-h-[90vh] transform transition-all duration-300 ease-out ${active ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-2'}`}
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
 
         {/* Header */}
-        <div className="flex items-start justify-between px-6 py-4.5 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm shrink-0">
+        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm shrink-0">
           <div>
             <h2 className="text-lg font-bold text-slate-800 dark:text-white leading-tight">
               {title}
@@ -223,7 +200,8 @@ export default function Modal({
         )}
 
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

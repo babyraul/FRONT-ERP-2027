@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
+import { SearchButton } from '../../../components/ui/ActionButtons.jsx'
 import api from '../../../utils/api'
 import { toast } from '../../../utils/toast'
 
-export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isProcessing }) {
+const fieldCls =
+  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all text-sm font-medium dark:text-white placeholder:text-slate-400'
+
+const labelCls = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
+
+export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isProcessing, variant = 'inline' }) {
   const [formData, setFormData] = useState({
     ruc: '',
     razon_social: '',
@@ -14,7 +19,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
     telefono: '',
     email: '',
     persona_contacto: '',
-    es_mercaderia: false,
+    es_mercaderia: true,
     es_servicio: false,
     es_activo: false,
     es_comisiones: false,
@@ -33,7 +38,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
         telefono: proveedor.telefono || '',
         email: proveedor.email || '',
         persona_contacto: proveedor.persona_contacto || '',
-        es_mercaderia: proveedor.es_mercaderia ?? false,
+        es_mercaderia: proveedor.es_mercaderia ?? true,
         es_servicio: proveedor.es_servicio ?? false,
         es_activo: proveedor.es_activo ?? false,
         es_comisiones: proveedor.es_comisiones ?? false,
@@ -49,7 +54,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
         telefono: '',
         email: '',
         persona_contacto: '',
-        es_mercaderia: false,
+        es_mercaderia: true,
         es_servicio: false,
         es_activo: false,
         es_comisiones: false,
@@ -61,11 +66,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
   if (!isOpen) return null
 
   const handleChange = (e) => {
-    const { name, value, type, checked } = e.target
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }))
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   const handleSearchRuc = async () => {
@@ -81,7 +83,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
       const data = response.data
 
       if (data && !data.error) {
-        setFormData(prev => ({
+        setFormData((prev) => ({
           ...prev,
           razon_social: data.name || data.razonSocial || prev.razon_social,
           nombre_comercial: data.nombreComercial || data.name || prev.nombre_comercial,
@@ -117,239 +119,135 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      variant={variant}
       title={proveedor ? 'Editar Proveedor' : 'Nuevo Proveedor'}
-      subtitle={proveedor ? 'Modifique los datos comerciales y de contacto del proveedor' : 'Complete el formulario para registrar un nuevo proveedor'}
+      subtitle={
+        proveedor
+          ? 'Modifique los datos comerciales y de contacto del proveedor.'
+          : 'Complete los datos principales del proveedor (clasificado como Mercadería por defecto).'
+      }
       confirmButtonId="proveedor-form"
-      confirmText={proveedor ? 'Actualizar' : 'Guardar'}
+      confirmText={proveedor ? 'Actualizar Proveedor' : 'Guardar Proveedor'}
       isProcessing={isProcessing}
-      maxWidth="max-w-2xl"
+      size="2xl"
+      maxWidth="max-w-3xl"
     >
-      <form id="proveedor-form" onSubmit={handleSubmit} className="space-y-5">
-        
-        {/* Identificación y RUC */}
-        <div className="space-y-4">
-          <h3 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Datos Principales
-          </h3>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <div className="md:col-span-1">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                RUC <span className="text-red-500">*</span>
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  required
-                  type="text"
-                  name="ruc"
-                  maxLength="11"
-                  value={formData.ruc}
-                  onChange={handleChange}
-                  placeholder="20XXXXXXXXX"
-                  className="input-field flex-1 font-mono text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={handleSearchRuc}
-                  disabled={isSearching}
-                  className="btn-secondary px-3 flex items-center justify-center shrink-0 disabled:opacity-50"
-                  title="Consultar en SUNAT"
-                >
-                  <MagnifyingGlassIcon className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Razón Social <span className="text-red-500">*</span>
-              </label>
+      <form id="proveedor-form" onSubmit={handleSubmit} className="space-y-4 animate-in fade-in duration-150">
+        {/* Datos Principales */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-5">
+            <label className={labelCls}>RUC (11 dígitos) *</label>
+            <div className="flex items-stretch gap-2">
               <input
                 required
                 type="text"
-                name="razon_social"
-                value={formData.razon_social}
-                onChange={handleChange}
-                placeholder="Nombre o Razón Social completa"
-                className="input-field text-sm"
+                name="ruc"
+                maxLength={11}
+                value={formData.ruc}
+                onChange={(e) => setFormData((p) => ({ ...p, ruc: e.target.value.replace(/\D/g, '') }))}
+                placeholder="20XXXXXXXXX"
+                className={`${fieldCls} font-mono`}
+              />
+              <SearchButton
+                onClick={handleSearchRuc}
+                loading={isSearching}
+                title="Consultar RUC en SUNAT"
+                className="px-3.5"
               />
             </div>
+          </div>
 
-            <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Nombre Comercial
-              </label>
-              <input
-                type="text"
-                name="nombre_comercial"
-                value={formData.nombre_comercial}
-                onChange={handleChange}
-                placeholder="Nombre comercial visible / Marca"
-                className="input-field text-sm"
-              />
-            </div>
+          <div className="md:col-span-7">
+            <label className={labelCls}>Razón Social *</label>
+            <input
+              required
+              type="text"
+              name="razon_social"
+              value={formData.razon_social}
+              onChange={handleChange}
+              placeholder="Nombre o Razón Social completa"
+              className={fieldCls}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Nombre Comercial</label>
+            <input
+              type="text"
+              name="nombre_comercial"
+              value={formData.nombre_comercial}
+              onChange={handleChange}
+              placeholder="Nombre comercial / Marca"
+              className={fieldCls}
+            />
+          </div>
+          <div>
+            <label className={labelCls}>Persona de Contacto</label>
+            <input
+              type="text"
+              name="persona_contacto"
+              value={formData.persona_contacto}
+              onChange={handleChange}
+              placeholder="Ej. Juan Pérez"
+              className={fieldCls}
+            />
           </div>
         </div>
 
         {/* Ubicación */}
-        <div className="space-y-4 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <h3 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Ubicación Fiscal
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
-            <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Dirección Fiscal
-              </label>
-              <input
-                type="text"
-                name="direccion"
-                value={formData.direccion}
-                onChange={handleChange}
-                placeholder="Av. / Jr. / Calle y número"
-                className="input-field text-sm"
-              />
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Ubigeo
-              </label>
-              <input
-                type="text"
-                name="ubigeo"
-                maxLength="6"
-                value={formData.ubigeo}
-                onChange={handleChange}
-                placeholder="150101"
-                className="input-field font-mono text-sm"
-              />
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div className="md:col-span-9">
+            <label className={labelCls}>Dirección Fiscal</label>
+            <input
+              type="text"
+              name="direccion"
+              value={formData.direccion}
+              onChange={handleChange}
+              placeholder="Av. / Jr. / Calle y número"
+              className={fieldCls}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <label className={labelCls}>Ubigeo</label>
+            <input
+              type="text"
+              name="ubigeo"
+              maxLength={6}
+              value={formData.ubigeo}
+              onChange={handleChange}
+              placeholder="150101"
+              className={`${fieldCls} font-mono`}
+            />
           </div>
         </div>
 
         {/* Contacto */}
-        <div className="space-y-4 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <h3 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Contacto Comercial
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Teléfono / Celular
-              </label>
-              <input
-                type="text"
-                name="telefono"
-                value={formData.telefono}
-                onChange={handleChange}
-                placeholder="999 999 999"
-                className="input-field text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Correo Electrónico
-              </label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="ventas@proveedor.com"
-                className="input-field text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Persona de Contacto
-              </label>
-              <input
-                type="text"
-                name="persona_contacto"
-                value={formData.persona_contacto}
-                onChange={handleChange}
-                placeholder="Ej. Juan Pérez"
-                className="input-field text-sm"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Clasificación de Compras */}
-        <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <h3 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Clasificación de Operaciones
-          </h3>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200/60 dark:border-slate-800/80">
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                name="es_mercaderia"
-                checked={formData.es_mercaderia}
-                onChange={handleChange}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:bg-slate-700"
-              />
-              <span>Mercadería</span>
-            </label>
-
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                name="es_servicio"
-                checked={formData.es_servicio}
-                onChange={handleChange}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:bg-slate-700"
-              />
-              <span>Servicio</span>
-            </label>
-
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                name="es_activo"
-                checked={formData.es_activo}
-                onChange={handleChange}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:bg-slate-700"
-              />
-              <span>Activo Fijo</span>
-            </label>
-
-            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                name="es_comisiones"
-                checked={formData.es_comisiones}
-                onChange={handleChange}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:bg-slate-700"
-              />
-              <span>Comisiones</span>
-            </label>
-          </div>
-        </div>
-
-        {/* Estado */}
-        <div className="pt-2 flex items-center">
-          <label className="relative inline-flex items-center cursor-pointer">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className={labelCls}>Teléfono / Celular</label>
             <input
-              type="checkbox"
-              name="activo"
-              checked={formData.activo}
+              type="text"
+              name="telefono"
+              value={formData.telefono}
               onChange={handleChange}
-              className="sr-only peer"
+              placeholder="999 999 999"
+              className={fieldCls}
             />
-            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-blue-600"></div>
-            <span className="ml-3 text-sm font-medium text-slate-700 dark:text-slate-300">
-              Proveedor Activo (Permite compras y órdenes)
-            </span>
-          </label>
+          </div>
+          <div>
+            <label className={labelCls}>Correo Electrónico</label>
+            <input
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={handleChange}
+              placeholder="ventas@proveedor.com"
+              className={fieldCls}
+            />
+          </div>
         </div>
-
       </form>
     </Modal>
   )

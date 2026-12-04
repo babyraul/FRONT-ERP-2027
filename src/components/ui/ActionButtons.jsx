@@ -9,7 +9,8 @@ import {
   CreditCardIcon,
   ClipboardDocumentListIcon,
   PrinterIcon,
-  DocumentDuplicateIcon
+  DocumentDuplicateIcon,
+  MagnifyingGlassIcon
 } from '@heroicons/react/24/outline'
 import Button from './Button.jsx'
 
@@ -50,6 +51,28 @@ export function RefreshButton({ loading = false, title = 'Actualizar', label, ..
 export function NewButton({ label = 'Nuevo', ...props }) {
   return (
     <Button variant="primary" size="sm" icon={PlusIcon} {...props}>
+      {label}
+    </Button>
+  )
+}
+
+/**
+ * Botón estándar del sistema para búsquedas (SUNAT, RENIEC, filtros, etc.).
+ * Usa siempre los colores primarios del sistema (#01a59c).
+ */
+export function SearchButton({ loading = false, label, title = 'Buscar', className = '', ...props }) {
+  return (
+    <Button
+      type="button"
+      variant="primary"
+      size={label ? 'sm' : 'icon'}
+      icon={MagnifyingGlassIcon}
+      iconClassName={loading ? 'animate-spin' : ''}
+      disabled={loading}
+      title={title}
+      className={`bg-[#01a59c] hover:bg-[#018e86] text-white shrink-0 ${className}`}
+      {...props}
+    >
       {label}
     </Button>
   )

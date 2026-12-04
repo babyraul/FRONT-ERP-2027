@@ -87,6 +87,7 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 | `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos, filtros por categoría, búsqueda y CRUD básico. |
 | `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de paquetes comerciales/combos, stock dinámico, precios y edición de composición. |
 | `/stock` | `<Stock />` (`modules/stock`) | `<ProtectedRoute requirePermission="stock.ver">` | Control de stock actual, ajustes manuales, carga masiva y kárdex. |
+| `/movimientos-almacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute requirePermission="movalmacen.ver">` | Gestión de ingresos y salidas de almacén, control de lotes, pagos/crédito, auditoría de stock e impresión. |
 | `/clientes` | `<Clientes />` (`modules/clientes`) | `<ProtectedRoute>` | Directorio de clientes con filtros por RUC/Nombre y exportación. |
 | `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y listado de comprobantes emitidos con DataTable y filtros de fecha. |
 | `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` | Gestión y consulta de comprobantes electrónicos. |

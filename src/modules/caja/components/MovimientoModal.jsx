@@ -33,7 +33,7 @@ export default function MovimientoModal({
   turno,
   saldoDisponible = 0,
   isProcessing = false,
-  variant = 'drawer'
+  variant = 'inline'
 }) {
   const [tipoMovimiento, setTipoMovimiento] = useState('EGRESO')
   const [concepto, setConcepto] = useState('')

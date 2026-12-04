@@ -719,13 +719,12 @@ Table movimiento_almacen_detalle {
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
   observacion varchar(255)
+  activo boolean [not null, default: true]
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 
-  indexes {
-    (movimiento_almacen_id, presentacion_id, id_tipo_transaccion) [unique, name: "uq_mov_almacen_det_pres_transaccion"]
-  }
+  Note: 'Índice único parcial uq_mov_almacen_det_pres_transaccion sobre (movimiento_almacen_id, presentacion_id, id_tipo_transaccion) cuando activo = true.'
 }
 
 Table tipo_transaccion_almacen {

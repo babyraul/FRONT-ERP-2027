@@ -12,7 +12,7 @@ export default function ClienteModal({
   cliente,
   tiposDocumento = [],
   isProcessing = false,
-  variant = 'drawer'
+  variant = 'inline'
 }) {
   const [formData, setFormData] = useState({
     tipo_documento_id: '1',

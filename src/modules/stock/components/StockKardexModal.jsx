@@ -27,7 +27,7 @@ export default function StockKardexModal({
   presentacionesProducto = [],
   almacenes = [],
   onStockUpdated,
-  variant = 'drawer'
+  variant = 'inline'
 }) {
   const { hasPermission } = usePermission()
 

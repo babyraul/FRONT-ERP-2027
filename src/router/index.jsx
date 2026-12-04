@@ -13,6 +13,7 @@ import { Reportes } from '../modules/reportes'
 import { Proveedores } from '../modules/proveedores'
 import { Caja } from '../modules/caja'
 import { Stock } from '../modules/stock'
+import { MovimientosAlmacen } from '../modules/movimientosAlmacen'
 import { Combos } from '../modules/combos'
 import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, Cajas } from '../modules/manager'
 
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'consultar-precios', element: <ProtectedRoute><ConsultadorPrecios /></ProtectedRoute> },
       { path: 'combos', element: <Combos /> },
       { path: 'stock', element: <ProtectedRoute requirePermission="stock.ver"><Stock /></ProtectedRoute> },
+      { path: 'movalmacen', element: <ProtectedRoute><MovimientosAlmacen /></ProtectedRoute> },
       // { path: 'kardexprod', element: <ProtectedRoute requirePermission="kardexprod.ver"><Stock /></ProtectedRoute> },
       { path: 'clientes', element: <ProtectedRoute><Clientes /></ProtectedRoute> },
       { path: 'caja', element: <ProtectedRoute><Caja /></ProtectedRoute> },

@@ -30,7 +30,7 @@ function Filter({ column, headerTitle }) {
         <select
           value={(columnFilterValue ?? '')}
           onChange={e => column.setFilterValue(e.target.value === '' ? undefined : e.target.value)}
-          className="w-full text-[11px] font-bold py-1.5 px-2 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all cursor-pointer shadow-2xs uppercase tracking-wider"
+          className="w-full text-[11px] font-bold py-1.5 px-2 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all cursor-pointer shadow-2xs uppercase tracking-wider"
         >
           <option value="">{title}: TODOS</option>
           {filterOptions.map(opt => (
@@ -52,7 +52,7 @@ function Filter({ column, headerTitle }) {
         onChange={e => column.setFilterValue(e.target.value === '' ? undefined : e.target.value)}
         placeholder={title}
         title={`Filtrar por ${title}`}
-        className="w-full text-[11px] font-bold py-1.5 pl-7 pr-6 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/80 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400 placeholder:font-bold placeholder:uppercase placeholder:tracking-wider shadow-2xs"
+        className="w-full text-[11px] font-bold py-1.5 pl-7 pr-6 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400 placeholder:font-bold placeholder:uppercase placeholder:tracking-wider shadow-2xs"
       />
       {columnFilterValue ? (
         <button
@@ -126,7 +126,7 @@ export function DataTable({
   }, [table.getFilteredRowModel().rows, onFilteredData])
 
   return (
-    <div className={`w-full flex flex-col glass-card rounded-3xl border border-white/70 dark:border-slate-800/80 overflow-hidden transition-all ${className}`}>
+    <div className={`w-full flex flex-col glass-card bg-white/45 dark:bg-slate-900/50 backdrop-blur-md rounded-3xl border border-white/70 dark:border-slate-800/80 overflow-hidden transition-all ${className}`}>
       <div
         className={`overflow-x-auto min-h-[340px] ${maxHeight ? 'overflow-y-auto' : ''}`}
         style={maxHeight ? { maxHeight } : {}}
@@ -134,7 +134,7 @@ export function DataTable({
         <table className="w-full text-sm text-left border-collapse">
           <thead className={stickyHeader ? 'sticky top-0 z-20 shadow-xs' : ''}>
             {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/95 dark:bg-[var(--panel)] backdrop-blur-md">
+              <tr key={headerGroup.id} className="border-b border-white/50 dark:border-slate-800/70">
                 {headerGroup.headers.map((header) => {
                   const isAcciones = header.column.id === 'acciones'
                   const colDef = header.column.columnDef
@@ -151,8 +151,8 @@ export function DataTable({
                     <th
                       key={header.id}
                       colSpan={header.colSpan}
-                      className={`px-5 py-3.5 font-semibold text-slate-600 dark:text-slate-300 group align-top ${
-                        stickyHeader ? 'sticky top-0 z-20 bg-slate-50/95 dark:bg-[var(--panel)] backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800' : ''
+                      className={`px-5 py-3.5 font-semibold text-slate-700/85 dark:text-slate-200/85 group align-top ${
+                        stickyHeader ? 'sticky top-0 z-20 bg-white/55 dark:bg-slate-900/60 backdrop-blur-md border-b border-white/50 dark:border-slate-800/70' : ''
                       } ${extraClass}`}
                       style={thStyle}
                     >
@@ -168,7 +168,7 @@ export function DataTable({
                               }
                             />
                           ) : (
-                            <div className={`flex items-center gap-1 uppercase tracking-wider text-[11px] font-bold text-slate-700 dark:text-slate-200 ${isAcciones ? 'justify-center text-center w-full' : 'justify-between'}`}>
+                            <div className={`flex items-center gap-1 uppercase tracking-wider text-[11px] font-bold text-slate-700/85 dark:text-slate-200/85 ${isAcciones ? 'justify-center text-center w-full' : 'justify-between'}`}>
                               <span className="truncate">
                                 {flexRender(
                                   header.column.columnDef.header,
@@ -263,7 +263,7 @@ export function DataTable({
 
       {/* Pagination */}
       {pagination && (
-        <div className="flex flex-col sm:flex-row items-center justify-between px-5 py-4 bg-white/80 dark:bg-slate-900/80 border-t border-slate-200/80 dark:border-slate-800 gap-4">
+        <div className="flex flex-col sm:flex-row items-center justify-between px-5 py-4 bg-white/50 dark:bg-slate-900/55 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 gap-4">
           <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
             <span className="font-medium bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full">
               Pág {table.getState().pagination.pageIndex + 1} de {table.getPageCount() || 1}

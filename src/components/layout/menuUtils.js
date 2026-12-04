@@ -34,7 +34,7 @@ export function getIconForModule(codigoOrName = '') {
   if (code.includes('CAJA')) return BanknotesIcon
   if (code.includes('COMBO')) return SparklesIcon
   if (code.includes('PRECIO')) return TagIcon
-  if (code.includes('STOCK') || code.includes('KARDEX')) return ArchiveBoxIcon
+  if (code.includes('STOCK') || code.includes('KARDEX') || code.includes('MOVALMACEN')) return ArchiveBoxIcon
   if (code.includes('COMPRA')) return ShoppingBagIcon
   if (code.includes('PRODUCTOS') || code.includes('CATALOGOS')) return CubeIcon
   if (code.includes('CLIENTES')) return UsersIcon

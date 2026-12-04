@@ -21,7 +21,7 @@ import { productoController } from '../controllers/producto.js'
 import { toast } from '../../../utils/toast.js'
 import { useFactoresStore } from '../../../store/useFactoresStore.js'
 
-export default function ProductoModal({ isOpen, onClose, producto, onSave, variant = 'drawer' }) {
+export default function ProductoModal({ isOpen, onClose, producto, onSave, variant = 'inline' }) {
   const [loading, setLoading] = useState(false)
   const [touched, setTouched] = useState({}) // Control de campos interactuados
   const [submitted, setSubmitted] = useState(false) // Flag de intento de envío

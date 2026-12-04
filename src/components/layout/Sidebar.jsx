@@ -181,12 +181,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
         )}
 
         {/* Nav */}
-        <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-3">
+        <nav className="flex-1 px-3 py-3 overflow-y-auto space-y-1.5">
           {/* Favoritos fijados */}
           {!collapsed && !trimmedQuery && favoriteItems.length > 0 && (
-            <div className="pb-2 border-b border-white/10">
-              <div className="px-3 mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300/90 flex items-center gap-1">
-                <StarSolidIcon className="h-3 w-3" />
+            <div className="mb-2.5 p-2 rounded-xl bg-black/25 border border-white/10 shadow-inner">
+              <div className="px-2 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300/95 flex items-center gap-1.5">
+                <StarSolidIcon className="h-3 w-3 shrink-0" />
                 <span>Accesos Rápidos</span>
               </div>
               <ul className="space-y-0.5">
@@ -195,7 +195,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                     <NavLink
                       to={to}
                       onClick={mobileOpen ? onClose : undefined}
-                      className={({ isActive }) => `nav-link pr-7 ${isActive ? 'is-active' : ''}`}
+                      className={({ isActive }) => `nav-link px-2.5 py-1.5 pr-7 ${isActive ? 'is-active' : 'hover:bg-white/10'}`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="sidebar-label truncate text-xs">{label}</span>
@@ -233,7 +233,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                       to={section.ruta}
                       onClick={mobileOpen ? onClose : undefined}
                       title={collapsed ? section.title : undefined}
-                      className={({ isActive }) => `nav-link ${!collapsed ? 'pr-7' : ''} ${isActive ? 'is-active' : ''}`}
+                      className={({ isActive }) => `nav-link ${!collapsed ? 'px-2.5 py-1.5 pr-7' : ''} ${isActive ? 'is-active' : ''}`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="sidebar-label truncate">{section.title}</span>
@@ -258,8 +258,15 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                   <button
                     type="button"
                     onClick={() => toggleSection(section.id)}
-                    className={`w-full flex items-center justify-between px-3 mb-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/80 hover:text-white transition-all cursor-pointer ${collapsed ? 'opacity-0 h-0 overflow-hidden m-0 p-0' : 'opacity-100'
-                      }`}
+                    className={`w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                      collapsed
+                        ? 'opacity-0 h-0 overflow-hidden m-0 p-0 border-0'
+                        : `opacity-100 px-3 py-2 rounded-xl border ${
+                            isOpen
+                              ? 'bg-white/12 border-white/15 text-white shadow-2xs'
+                              : 'bg-white/[0.06] border-white/5 text-white/80 hover:bg-white/10 hover:text-white'
+                          }`
+                    }`}
                     aria-expanded={isOpen}
                   >
                     <span className="truncate">{section.title}</span>
@@ -273,36 +280,38 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                     className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                       }`}
                   >
-                    <ul className="overflow-hidden space-y-0.5">
-                      {section.items.map(({ to, icon: Icon, label }) => {
-                        const isFav = favorites.includes(to)
-                        return (
-                          <li key={to} className="group/item relative">
-                            <NavLink
-                              to={to}
-                              id={`nav-${to.replace(/[^a-zA-Z0-9]/g, '-')}`}
-                              onClick={mobileOpen ? onClose : undefined}
-                              title={collapsed ? label : undefined}
-                              className={({ isActive }) => `nav-link ${!collapsed ? 'pr-7' : ''} ${isActive ? 'is-active' : ''}`}
-                            >
-                              <Icon className="h-4 w-4 shrink-0" />
-                              <span className="sidebar-label truncate">{label}</span>
-                            </NavLink>
-                            {!collapsed && (
-                              <button
-                                type="button"
-                                onClick={(e) => toggleFavorite(e, to)}
-                                className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
-                                  }`}
-                                title={isFav ? 'Quitar de favoritos' : 'Fijar en accesos rápidos'}
+                    <div className="overflow-hidden min-h-0">
+                      <ul className={`space-y-0.5 ${!collapsed ? 'mt-1 p-1.5 rounded-xl bg-black/20 border border-white/5' : ''}`}>
+                        {section.items.map(({ to, icon: Icon, label }) => {
+                          const isFav = favorites.includes(to)
+                          return (
+                            <li key={to} className="group/item relative">
+                              <NavLink
+                                to={to}
+                                id={`nav-${to.replace(/[^a-zA-Z0-9]/g, '-')}`}
+                                onClick={mobileOpen ? onClose : undefined}
+                                title={collapsed ? label : undefined}
+                                className={({ isActive }) => `nav-link ${!collapsed ? 'px-2.5 py-1.5 pr-7' : ''} ${isActive ? 'is-active' : ''}`}
                               >
-                                {isFav ? <StarSolidIcon className="h-3.5 w-3.5" /> : <StarIcon className="h-3.5 w-3.5" />}
-                              </button>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ul>
+                                <Icon className="h-4 w-4 shrink-0" />
+                                <span className="sidebar-label truncate">{label}</span>
+                              </NavLink>
+                              {!collapsed && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => toggleFavorite(e, to)}
+                                  className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
+                                    }`}
+                                  title={isFav ? 'Quitar de favoritos' : 'Fijar en accesos rápidos'}
+                                >
+                                  {isFav ? <StarSolidIcon className="h-3.5 w-3.5" /> : <StarIcon className="h-3.5 w-3.5" />}
+                                </button>
+                              )}
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
                   </div>
                 </div>
               )
