@@ -122,11 +122,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="sidebar-logo">M</span>
-                <span className="sidebar-label font-bold text-lg tracking-tight truncate">
-                  Mi Factura Perú
-                </span>
+              <div className="flex items-center min-w-0">
+                <img
+                  src="/images/LogoMIFACTURA_blanco2.png"
+                  alt="Mi Factura Perú"
+                  className="h-20 w-auto object-contain"
+                />
               </div>
 
               <div className="flex items-center gap-1">
@@ -241,9 +242,8 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                       <button
                         type="button"
                         onClick={(e) => toggleFavorite(e, section.ruta)}
-                        className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${
-                          isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
-                        }`}
+                        className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
+                          }`}
                         title={isFav ? 'Quitar de favoritos' : 'Fijar en accesos rápidos'}
                       >
                         {isFav ? <StarSolidIcon className="h-3.5 w-3.5" /> : <StarIcon className="h-3.5 w-3.5" />}
@@ -258,23 +258,20 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                   <button
                     type="button"
                     onClick={() => toggleSection(section.id)}
-                    className={`w-full flex items-center justify-between px-3 mb-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/80 hover:text-white transition-all cursor-pointer ${
-                      collapsed ? 'opacity-0 h-0 overflow-hidden m-0 p-0' : 'opacity-100'
-                    }`}
+                    className={`w-full flex items-center justify-between px-3 mb-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/80 hover:text-white transition-all cursor-pointer ${collapsed ? 'opacity-0 h-0 overflow-hidden m-0 p-0' : 'opacity-100'
+                      }`}
                     aria-expanded={isOpen}
                   >
                     <span className="truncate">{section.title}</span>
                     <ChevronDownIcon
-                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
+                      className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''
+                        }`}
                     />
                   </button>
 
                   <div
-                    className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${
-                      isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
-                    }`}
+                    className={`grid transition-[grid-template-rows] duration-200 ease-in-out ${isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+                      }`}
                   >
                     <ul className="overflow-hidden space-y-0.5">
                       {section.items.map(({ to, icon: Icon, label }) => {
@@ -295,9 +292,8 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                               <button
                                 type="button"
                                 onClick={(e) => toggleFavorite(e, to)}
-                                className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${
-                                  isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
-                                }`}
+                                className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${isFav ? 'opacity-100 text-amber-300' : 'opacity-0 group-hover/item:opacity-100 text-white/50 hover:text-amber-300'
+                                  }`}
                                 title={isFav ? 'Quitar de favoritos' : 'Fijar en accesos rápidos'}
                               >
                                 {isFav ? <StarSolidIcon className="h-3.5 w-3.5" /> : <StarIcon className="h-3.5 w-3.5" />}

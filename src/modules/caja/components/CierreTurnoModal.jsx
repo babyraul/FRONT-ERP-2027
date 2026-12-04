@@ -48,32 +48,54 @@ export default function CierreTurnoModal({
   const [mostrarArqueoEfectivo, setMostrarArqueoEfectivo] = useState(true)
   const [imgErrors, setImgErrors] = useState({})
 
+  const metodosParaCierre = useMemo(() => {
+    return metodosPago.length > 0 ? metodosPago : [
+      { id: '1', nombre: 'EFECTIVO', color: '#10b981', orden: 1 },
+      { id: '2', nombre: 'YAPE', color: '#742384', orden: 2 },
+      { id: '3', nombre: 'TRANSFERENCIA', color: '#0284c7', orden: 3 },
+      { id: '4', nombre: 'CREDITO', color: '#d97706', orden: 4 }
+    ]
+  }, [metodosPago])
+
+  // Filtrar activos y ordenar según la columna 'orden' de la base de datos (igual a MetodosPagoCarrusel)
+  const metodosOrdenados = useMemo(() => {
+    return [...metodosParaCierre]
+      .filter((m) => m.activo !== false)
+      .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
+  }, [metodosParaCierre])
+
+  const efectivoMetodoId = useMemo(() => {
+    const found = metodosOrdenados.find(
+      (m) => String(m.id) === '1' || String(m.id) === '01' || String(m.nombre || '').toUpperCase().includes('EFECTIVO')
+    )
+    return found ? String(found.id) : '1'
+  }, [metodosOrdenados])
+
   useEffect(() => {
     if (isOpen && turno) {
       const mapa = {}
-      if (Array.isArray(turno.totales) && turno.totales.length > 0) {
-        turno.totales.forEach(t => {
-          const esEfectivo = String(t.metodo_pago_id) === '1' || String(t.metodo_pago_id) === '01'
-          // Si tiene permiso para ver montos, precarga el monto sugerido; si es Cierre a Ciegas, inicia en 0 o vacío
-          if (puedeVerTotales) {
-            if (esEfectivo && turno.efectivo_total_en_caja !== undefined) {
-              mapa[t.metodo_pago_id] = turno.efectivo_total_en_caja
-            } else {
-              mapa[t.metodo_pago_id] = t.monto_sistema || 0
-            }
+      metodosOrdenados.forEach((m) => {
+        const mId = String(m.id)
+        const esEfectivo = mId === efectivoMetodoId || mId === '1' || mId === '01'
+        if (puedeVerTotales) {
+          const totalTurnoItem = Array.isArray(turno.totales)
+            ? turno.totales.find((t) => String(t.metodo_pago_id) === mId)
+            : null
+          if (esEfectivo && turno.efectivo_total_en_caja !== undefined) {
+            mapa[mId] = turno.efectivo_total_en_caja
           } else {
-            mapa[t.metodo_pago_id] = ''
+            mapa[mId] = totalTurnoItem?.monto_sistema ?? 0
           }
-        })
-      } else {
-        mapa['1'] = puedeVerTotales ? (turno.efectivo_total_en_caja || 0) : ''
-      }
+        } else {
+          mapa[mId] = ''
+        }
+      })
       setDeclarados(mapa)
       setObservacion('Cierre regular de operaciones del turno')
       setCantidadesArqueo({})
       setMostrarArqueoEfectivo(true)
     }
-  }, [isOpen, turno, puedeVerTotales])
+  }, [isOpen, turno, puedeVerTotales, metodosOrdenados, efectivoMetodoId])
 
   // Desglose reactivo de billetes y monedas
   const desgloseEfectivo = useMemo(() => {
@@ -105,7 +127,7 @@ export default function CierreTurnoModal({
       }, 0)
       setDeclarados(decPrev => ({
         ...decPrev,
-        '1': Math.round(nuevoTotal * 100) / 100
+        [efectivoMetodoId]: Math.round(nuevoTotal * 100) / 100
       }))
       return next
     })
@@ -123,14 +145,14 @@ export default function CierreTurnoModal({
   const handleSubmit = (e) => {
     e.preventDefault()
 
-    const listaCierre = Object.entries(declarados).map(([metodoId, monto]) => ({
-      metodo_pago_id: metodoId,
-      monto_declarado: Number(monto || 0)
+    const listaCierre = metodosOrdenados.map((m) => ({
+      metodo_pago_id: String(m.id),
+      monto_declarado: Number(declarados[String(m.id)] || 0)
     }))
 
     // Regla de Negocio VAL-DUR-02:
-    // Se valida que el monto físico de efectivo no sea 0 únicamente si el sistema esperaba efectivo (y si se conocen los montos)
-    const efectivoDeclarado = Number(declarados['1'] || declarados['01'] || 0)
+    const valorEfectivoRaw = declarados[efectivoMetodoId] ?? declarados['1'] ?? declarados['01']
+    const efectivoDeclarado = Number(valorEfectivoRaw || 0)
     const efectivoEsperado = Number(turno.efectivo_total_en_caja ?? turno.monto_apertura ?? 0)
 
     if (puedeVerTotales && efectivoDeclarado <= 0 && efectivoEsperado > 0) {
@@ -138,8 +160,13 @@ export default function CierreTurnoModal({
       return
     }
 
-    if (!puedeVerTotales && efectivoDeclarado <= 0) {
+    if (!puedeVerTotales && (valorEfectivoRaw === '' || valorEfectivoRaw === undefined || valorEfectivoRaw === null)) {
       toast.error('Debe declarar el monto físico en efectivo antes de confirmar el cierre')
+      return
+    }
+
+    if (!puedeVerTotales && efectivoDeclarado <= 0 && efectivoEsperado > 0) {
+      toast.error('El monto físico no puede ser cero, por favor ingresar la cantidad solicitada')
       return
     }
 
@@ -172,20 +199,6 @@ export default function CierreTurnoModal({
       arqueo
     })
   }
-
-  const metodosParaCierre = metodosPago.length > 0 ? metodosPago : [
-    { id: '1', nombre: 'EFECTIVO', color: '#10b981', orden: 1 },
-    { id: '2', nombre: 'YAPE', color: '#742384', orden: 2 },
-    { id: '3', nombre: 'TRANSFERENCIA', color: '#0284c7', orden: 3 },
-    { id: '4', nombre: 'CREDITO', color: '#d97706', orden: 4 }
-  ]
-
-  // Filtrar activos y ordenar según la columna 'orden' de la base de datos (igual a MetodosPagoCarrusel)
-  const metodosOrdenados = useMemo(() => {
-    return [...metodosParaCierre]
-      .filter((m) => m.activo !== false)
-      .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
-  }, [metodosParaCierre])
 
   return (
     <Modal
@@ -400,9 +413,6 @@ export default function CierreTurnoModal({
                         value={valorActual}
                         onChange={(e) => handleMontoChange(m.id, e.target.value)}
                         placeholder="0.00"
-                        style={{
-                          focusBorderColor: color
-                        }}
                         className="w-32 sm:w-36 pl-8 pr-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-right font-mono font-bold text-sm bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600 outline-none transition-all"
                       />
                     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/useAuthStore.js'
 import { useProductosStore } from '../../../store/useProductosStore.js'
@@ -67,6 +67,8 @@ export default function Vender() {
 
   // 2. Modales
   const [isBuscarClienteOpen, setIsBuscarClienteOpen] = useState(false)
+  const userChangedDocRef = useRef(false)
+  const branchId = user?.active_acceso?.branch_id
 
   // Sincronizar estado cuando se navega con datos nuevos (ej. Duplicar venta desde Reporte de Ventas)
   useEffect(() => {
@@ -88,14 +90,15 @@ export default function Vender() {
       }
       if (location.state.preventaId !== undefined) {
         setPreventaId(location.state.preventaId)
+      } else if (Array.isArray(location.state.cartItems)) {
+        setPreventaId(null)
+        store.setPreventaId(null)
       }
-    } else {
-      // Si no viene de navegación con documento explícito, priorizar la configuración activa de la empresa
-      if (docDefectoConfig && tipoDocumento !== docDefectoConfig) {
-        console.log(`🚀 [Vender.jsx] Aplicando documento predeterminado por configuración: ${docDefectoConfig}`)
-        setTipoDocumento(docDefectoConfig)
-        store.setTipoDocumento(docDefectoConfig)
-      }
+    } else if (!userChangedDocRef.current && docDefectoConfig && tipoDocumento !== docDefectoConfig) {
+      // Si no viene de navegación con documento explícito ni fue cambiado manualmente, aplicar configuración activa
+      console.log(`🚀 [Vender.jsx] Aplicando documento predeterminado por configuración: ${docDefectoConfig}`)
+      setTipoDocumento(docDefectoConfig)
+      store.setTipoDocumento(docDefectoConfig)
     }
   }, [location.state, docDefectoConfig])
 
@@ -143,15 +146,21 @@ export default function Vender() {
         setCajaStatus({ verificado: true, bloqueado: false, motivo: null, mensaje: '' })
       } catch (err) {
         console.error('Error al verificar turno de caja:', err)
-        setCajaStatus({ verificado: true, bloqueado: false, motivo: null, mensaje: '' })
+        setCajaStatus({
+          verificado: true,
+          bloqueado: true,
+          motivo: 'SIN_TURNO',
+          mensaje: 'No se pudo verificar el estado de la caja. Verifique su conexión o abra un turno en el módulo Caja.'
+        })
       }
     }
 
     verificarCajaActiva()
-  }, [fetchProductos])
+  }, [fetchProductos, branchId])
 
   // Validación automática de tipo de comprobante vs cliente
   const handleCambioTipoDocumento = (nuevoTipo) => {
+    userChangedDocRef.current = true
     setTipoDocumento(nuevoTipo)
     if (nuevoTipo === 'factura' && cliente.tipo_documento_id !== '6') {
       toast.info('Factura seleccionada', 'Recuerde ingresar o buscar un cliente con RUC (11 dígitos).')
@@ -352,10 +361,18 @@ export default function Vender() {
       }
     }
 
-    // A.2 Validar restricción estricta de Precio Costo
+    // A.2 Validar restricción estricta de Precio > 0 y Precio Costo
     for (const item of cartItems) {
       const costo = Number(item.precio_costo || 0)
       const precio = Number(item.precio_unitario || 0)
+      const isGratuito = Boolean(item.gratuito || item.es_gratuito)
+      if (!isGratuito && precio <= 0) {
+        toast.error(
+          'Precio no válido',
+          `El producto "${item.nombre_completo}" debe tener un precio mayor a S/ 0.00.`
+        )
+        return
+      }
       if (costo > 0 && precio < costo) {
         toast.error(
           'Precio por debajo del costo',
@@ -536,6 +553,9 @@ export default function Vender() {
   }
 
   // 5. Atajos de Teclado Globales
+  const irAPagarRef = useRef(handleIrAPagar)
+  irAPagarRef.current = handleIrAPagar
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       // F3: Buscar cliente
@@ -546,12 +566,12 @@ export default function Vender() {
       // F4 o Ctrl+Enter: Generar Preventa / Ir a Pagar
       if (e.key === 'F4' || (e.ctrlKey && e.key === 'Enter')) {
         e.preventDefault()
-        handleIrAPagar()
+        irAPagarRef.current()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [cartItems, tipoDocumento, cliente, placa])
+  }, [])
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] -m-4 sm:-m-6 overflow-hidden relative">
@@ -595,7 +615,7 @@ export default function Vender() {
               cliente={cliente}
               setCliente={setCliente}
               tipoDocumento={tipoDocumento}
-              setTipoDocumento={setTipoDocumento}
+              setTipoDocumento={handleCambioTipoDocumento}
               placa={placa}
               setPlaca={setPlaca}
               onOpenBuscarModal={() => setIsBuscarClienteOpen(true)}

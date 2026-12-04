@@ -34,19 +34,25 @@ export default function AperturaTurnoModal({
 
   useEffect(() => {
     if (isOpen) {
-      // Auto-seleccionar la primera caja disponible
-      const primeraDisponible = cajasConfiguradas.find(c => c.disponible)
-      if (primeraDisponible) {
-        setSelectedIden(primeraDisponible.identificador_caja)
-      } else if (cajasConfiguradas.length > 0) {
-        setSelectedIden(cajasConfiguradas[0].identificador_caja)
-      } else {
-        setSelectedIden('')
-      }
       setMontoApertura(0)
       setObservacion('Apertura con fondo de cambio en efectivo')
     }
-  }, [isOpen, cajasConfiguradas])
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const seleccionActualValida = cajasConfiguradas.some(
+      (c) => c.identificador_caja === selectedIden && c.disponible
+    )
+    if (seleccionActualValida) return
+
+    const primeraDisponible = cajasConfiguradas.find((c) => c.disponible)
+    if (primeraDisponible) {
+      setSelectedIden(primeraDisponible.identificador_caja)
+    } else {
+      setSelectedIden('')
+    }
+  }, [isOpen, cajasConfiguradas, selectedIden])
 
   if (!isOpen) return null
 
@@ -137,7 +143,8 @@ export default function AperturaTurnoModal({
                   <button
                     type="button"
                     key={c.identificador_caja}
-                    onClick={() => setSelectedIden(c.identificador_caja)}
+                    disabled={!isAvailable}
+                    onClick={() => isAvailable && setSelectedIden(c.identificador_caja)}
                     className={`text-left p-3.5 rounded-xl border-2 transition-all relative ${
                       isSelected
                         ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-500 shadow-sm'

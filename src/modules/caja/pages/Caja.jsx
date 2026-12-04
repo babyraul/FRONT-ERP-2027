@@ -110,74 +110,116 @@ export default function Caja() {
   }, [])
 
   useEffect(() => {
+    setAperturaOpen(false)
+    setCierreOpen(false)
+    setMovimientoOpen(false)
     loadData()
   }, [loadData, branchId])
 
   // Aperturar Turno
   const handleSaveApertura = async (formData) => {
     setIsProcessing(true)
-    const res = await cajaController.aperturarTurno(formData)
-    if (res.success) {
-      toast.success(res.message || 'Turno aperturado exitosamente')
-      setAperturaOpen(false)
-      loadData()
-    } else {
-      toast.error(res.error || res.message || 'Error al aperturar turno')
+    try {
+      const res = await cajaController.aperturarTurno(formData)
+      if (res.success) {
+        toast.success(res.message || 'Turno aperturado exitosamente')
+        setAperturaOpen(false)
+        await loadData()
+      } else {
+        toast.error(res.error || res.message || 'Error al aperturar turno')
+      }
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   // Cerrar Turno
   const handleSaveCierre = async (formData) => {
     if (!turnoActivo) return
     setIsProcessing(true)
-    const res = await cajaController.cerrarTurno(turnoActivo.id, formData)
-    if (res.success) {
-      toast.success(res.message || 'Turno cerrado exitosamente')
-      setCierreOpen(false)
+    try {
+      const res = await cajaController.cerrarTurno(turnoActivo.id, formData)
+      if (res.success) {
+        toast.success(res.message || 'Turno cerrado exitosamente')
+        setCierreOpen(false)
 
-      // Impresión de Ticket de Cierre / Arqueo 80mm
-      const infoEmpresa = {
-        razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
-        ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
-        direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || ''
+        // Impresión de Ticket de Cierre / Arqueo 80mm
+        const infoEmpresa = {
+          razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
+          ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
+          direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || ''
+        }
+
+        const totalesBase = Array.isArray(res.data?.totales) && res.data.totales.length > 0
+          ? res.data.totales
+          : (formData.totales_cierre || turnoActivo.totales || [])
+
+        const totalesTicket = totalesBase.map((t) => {
+          const mId = String(t.metodo_pago_id)
+          const metodoInfo = metodosPago.find((mp) => String(mp.id) === mId)
+          const turnoTot = Array.isArray(turnoActivo.totales)
+            ? turnoActivo.totales.find((tt) => String(tt.metodo_pago_id) === mId)
+            : null
+          const esEfectivo = mId === '1' || mId === '01'
+          const sistema = t.monto_sistema !== undefined
+            ? Number(t.monto_sistema)
+            : esEfectivo
+              ? Number(turnoActivo.efectivo_total_en_caja ?? turnoTot?.monto_sistema ?? 0)
+              : Number(turnoTot?.monto_sistema ?? 0)
+          const declarado = Number(t.monto_declarado ?? 0)
+          const diferencia = t.diferencia !== undefined ? Number(t.diferencia) : (declarado - sistema)
+
+          return {
+            ...t,
+            metodo_pago_nombre: t.metodo_pago_nombre || turnoTot?.metodo_pago_nombre || metodoInfo?.nombre || `Método ${mId}`,
+            monto_sistema: sistema,
+            monto_declarado: declarado,
+            diferencia
+          }
+        })
+
+        imprimirTicketCierre({
+          ...turnoActivo,
+          ...(res.data || {}),
+          observacion: res.data?.observacion ?? formData.observacion_general ?? '',
+          totales: totalesTicket
+        }, infoEmpresa)
+
+        await loadData()
+      } else {
+        toast.error(res.error || res.message || 'Error al cerrar turno')
       }
-      imprimirTicketCierre({
-        ...turnoActivo,
-        ...(res.data || {}),
-        totales: formData.totales_cierre || turnoActivo.totales
-      }, infoEmpresa)
-
-      loadData()
-    } else {
-      toast.error(res.error || res.message || 'Error al cerrar turno')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   // Registrar Movimiento
   const handleSaveMovimiento = async (formData) => {
     if (!turnoActivo) return
     setIsProcessing(true)
-    const res = await cajaController.createMovimiento(turnoActivo.id, formData)
-    if (res.success) {
-      toast.success(res.message || 'Movimiento registrado')
-      setMovimientoOpen(false)
+    try {
+      const res = await cajaController.createMovimiento(turnoActivo.id, formData)
+      if (res.success) {
+        toast.success(res.message || 'Movimiento registrado')
+        setMovimientoOpen(false)
 
-      // Impresión automática de Ticket Térmico de Movimiento 80mm
-      const infoEmpresa = {
-        razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
-        ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
-        direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || '',
-        identificador_caja: turnoActivo.identificador_caja
+        // Impresión automática de Ticket Térmico de Movimiento 80mm
+        const infoEmpresa = {
+          razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
+          ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
+          direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || '',
+          identificador_caja: turnoActivo.identificador_caja
+        }
+        imprimirTicketMovimiento(res.data, infoEmpresa)
+
+        await loadData()
+      } else {
+        toast.error(res.error || 'Error al registrar movimiento')
       }
-      imprimirTicketMovimiento(res.data, infoEmpresa)
-
-      loadData()
-    } else {
-      toast.error(res.error || 'Error al registrar movimiento')
+    } finally {
+      setIsProcessing(false)
     }
-    setIsProcessing(false)
   }
 
   // Cálculo de Efectivo en Caja reuniendo pagos de ventas_pagos en efectivo, fondo de apertura y movimientos
@@ -191,9 +233,11 @@ export default function Caja() {
     return totEfectivo ? (Number(totEfectivo.monto_apertura || 0) + Number(totEfectivo.monto_sistema || 0)) : 0
   }, [turnoActivo])
 
-  // Total acumulado de ventas
+  // Total acumulado de ventas (excluyendo anuladas)
   const totalVentasMonto = useMemo(() => {
-    return ventasTurno.reduce((acc, v) => acc + (Number(v.total_venta || 0)), 0)
+    return ventasTurno
+      .filter((v) => String(v.estado || '').toUpperCase() !== 'ANULADO')
+      .reduce((acc, v) => acc + (Number(v.total_venta || 0)), 0)
   }, [ventasTurno])
 
   return (
