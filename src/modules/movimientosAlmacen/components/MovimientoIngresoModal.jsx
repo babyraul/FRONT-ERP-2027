@@ -46,6 +46,7 @@ export default function MovimientoIngresoModal({
   const [productosOptions, setProductosOptions] = useState([])
   const [selectedProdPres, setSelectedProdPres] = useState('')
   const [selectedTipoTx, setSelectedTipoTx] = useState('')
+  const [selectedCantidad, setSelectedCantidad] = useState('1')
   const [showProveedorModal, setShowProveedorModal] = useState(false)
   const [savingProv, setSavingProv] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -168,15 +169,18 @@ export default function MovimientoIngresoModal({
     }
   }, [tiposPermitidos, selectedTipoTx])
 
-  const totalActual = useMemo(() => {
+  const totalActualCentimos = useMemo(() => {
     return items.reduce((acc, item) => {
       if (String(item.id_tipo_transaccion) === '7') return acc
-      const precio = soloPrecioVenta ? Number(item.precio_venta || 0) : Number(item.precio_costo || 0)
-      return acc + Number(item.cantidad || 0) * precio
+      const precioCentimos = Math.round(Number(soloPrecioVenta ? item.precio_venta || 0 : item.precio_costo || 0) * 100)
+      const cantMilesimas = Math.round(Number(item.cantidad || 0) * 1000)
+      return acc + Math.round((cantMilesimas * precioCentimos) / 1000)
     }, 0)
   }, [items, soloPrecioVenta])
 
-  const diferencia = Number(movimiento?.total || form.total || 0) - totalActual
+  const totalActual = totalActualCentimos / 100
+  const totalReferencialCentimos = Math.round(Number(movimiento?.total || form.total || 0) * 100)
+  const diferencia = (totalReferencialCentimos - totalActualCentimos) / 100
 
   const handleSaveCabecera = async () => {
     if (!form.id_proveedor || !form.tipo_comprobante_id || !form.fecha_movimiento) {
@@ -185,9 +189,6 @@ export default function MovimientoIngresoModal({
     if (!esNotaIngreso) {
       if (!form.serie.trim() || !/^\d+$/.test(form.correlativo.trim())) {
         return toast.error('Validación', 'Serie y número correlativo numérico son obligatorios.')
-      }
-      if (mostrarTotal && !desactivarValMonto && Number(form.total || 0) <= 0) {
-        return toast.error('Validación', 'Ingrese un monto Total válido.')
       }
     }
 
@@ -217,8 +218,12 @@ export default function MovimientoIngresoModal({
   }
 
   const handleAddItem = async () => {
+    const cantNum = Number(selectedCantidad || 0)
     if (!selectedProdPres || !selectedTipoTx) {
       return toast.warning('Selección incompleta', 'Seleccione un producto y tipo de transacción.')
+    }
+    if (!Number.isFinite(cantNum) || cantNum <= 0) {
+      return toast.warning('Cantidad inválida', 'Ingrese una cantidad mayor a 0.')
     }
     const [producto_id, presentacion_id] = selectedProdPres.split('::')
     if (items.some((i) => i.presentacion_id === presentacion_id && String(i.id_tipo_transaccion) === String(selectedTipoTx))) {
@@ -231,20 +236,17 @@ export default function MovimientoIngresoModal({
       producto_id,
       presentacion_id,
       id_tipo_transaccion: selectedTipoTx,
-      cantidad: 0
+      cantidad: cantNum
     })
     if (!res.success) return toast.error('Error', res.message)
-    lockSave()
-    await loadDetalle(currentId)
+
+    setItems((prev) => [...prev, res.data])
+    setSelectedProdPres('')
+    setSelectedCantidad('1')
   }
 
   const handleSaveItems = async () => {
     if (saveLocked || saving || items.length === 0) return
-    if (mostrarTotal && !desactivarValMonto && Number(movimiento?.total || 0) > 0) {
-      if (totalActual.toFixed(2) !== Number(movimiento.total).toFixed(2)) {
-        return toast.error('Descuadre de totales', 'El total de cabecera debe coincidir con la suma de los ítems.')
-      }
-    }
     setSaving(true)
     const res = await movalmacenController.bulkUpdateDetalles(
       currentId,
@@ -434,7 +436,7 @@ export default function MovimientoIngresoModal({
                   </div>
                   {mostrarTotal && (
                     <div>
-                      <label className={labelCls}>Total {desactivarValMonto ? '(Opcional)' : '*'}</label>
+                      <label className={labelCls}>Total Referencial (opcional)</label>
                       <input
                         type="number"
                         step="0.01"
@@ -494,18 +496,24 @@ export default function MovimientoIngresoModal({
           ) : (
             <div className="space-y-4 animate-in fade-in duration-150">
               {mostrarTotal && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs items-center">
                   <div>
-                    <span className="text-slate-500 block font-semibold">Total cabecera</span>
+                    <span className="text-slate-500 block font-semibold">Base de cálculo</span>
+                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-[#01a59c] dark:bg-teal-950/40 dark:text-teal-300">
+                      {soloPrecioVenta ? 'Precio Venta' : 'Precio Costo'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block font-semibold">Total Referencial</span>
                     <span className="text-base font-black text-slate-800 dark:text-white">S/ {Number(movimiento?.total || 0).toFixed(2)}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block font-semibold">Total actual ítems</span>
+                    <span className="text-slate-500 block font-semibold">Total Calculado</span>
                     <span className="text-base font-black text-[#01a59c]">S/ {totalActual.toFixed(2)}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500 block font-semibold">Diferencia</span>
-                    <span className={`text-base font-black ${Math.abs(diferencia) > 0.01 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    <span className="text-slate-500 block font-semibold">Diferencia (Informativa)</span>
+                    <span className={`text-base font-black ${Math.abs(diferencia) > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
                       S/ {diferencia.toFixed(2)}
                     </span>
                   </div>
@@ -530,6 +538,23 @@ export default function MovimientoIngresoModal({
                       options={tiposPermitidos.map((t) => ({ value: t.codigo, label: t.nombre }))}
                       value={selectedTipoTx}
                       onChange={setSelectedTipoTx}
+                    />
+                  </div>
+                  <div className="w-full md:w-28">
+                    <label className={labelCls}>Cantidad *</label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={selectedCantidad}
+                      onChange={(e) => setSelectedCantidad(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleAddItem()
+                        }
+                      }}
+                      className={`${fieldCls} text-right`}
                     />
                   </div>
                   <NewButton onClick={handleAddItem} label="Agregar" title="Agregar producto al ingreso" />

@@ -37,6 +37,7 @@ export default function MovimientoSalidaModal({
   const [productosOptions, setProductosOptions] = useState([])
   const [selectedProdPres, setSelectedProdPres] = useState('')
   const [selectedTipoTx, setSelectedTipoTx] = useState('')
+  const [selectedCantidad, setSelectedCantidad] = useState('1')
   const [showProveedorModal, setShowProveedorModal] = useState(false)
   const [savingProv, setSavingProv] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -161,19 +162,28 @@ export default function MovimientoSalidaModal({
   }
 
   const handleAddItem = async () => {
+    const cantNum = Number(selectedCantidad || 0)
     if (!selectedProdPres || !selectedTipoTx) {
       return toast.warning('Selección incompleta', 'Seleccione un producto y tipo de transacción.')
     }
+    if (!Number.isFinite(cantNum) || cantNum <= 0) {
+      return toast.warning('Cantidad inválida', 'Ingrese una cantidad mayor a 0.')
+    }
     const [producto_id, presentacion_id] = selectedProdPres.split('::')
+    if (items.some((i) => i.presentacion_id === presentacion_id && String(i.id_tipo_transaccion) === String(selectedTipoTx))) {
+      return toast.error('Duplicado', 'Ese producto con el mismo tipo de transacción ya existe.')
+    }
     const res = await movalmacenController.addDetalle(currentId, {
       producto_id,
       presentacion_id,
       id_tipo_transaccion: selectedTipoTx,
-      cantidad: 0
+      cantidad: cantNum
     })
     if (!res.success) return toast.error('Error', res.message)
-    lockSave()
-    await loadDetalle(currentId)
+
+    setItems((prev) => [...prev, res.data])
+    setSelectedProdPres('')
+    setSelectedCantidad('1')
   }
 
   const handleSaveItems = async () => {
@@ -380,6 +390,23 @@ export default function MovimientoSalidaModal({
                       options={tiposSalida.map((t) => ({ value: t.codigo, label: t.nombre }))}
                       value={selectedTipoTx}
                       onChange={setSelectedTipoTx}
+                    />
+                  </div>
+                  <div className="w-full md:w-28">
+                    <label className={labelCls}>Cantidad *</label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={selectedCantidad}
+                      onChange={(e) => setSelectedCantidad(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          handleAddItem()
+                        }
+                      }}
+                      className={`${fieldCls} text-right`}
                     />
                   </div>
                   <NewButton onClick={handleAddItem} label="Agregar" title="Agregar producto a la salida" />
