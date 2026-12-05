@@ -51,8 +51,6 @@ export default function MovimientoIngresoModal({
   const [savingProv, setSavingProv] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saveLocked, setSaveLocked] = useState(false)
-  const lockTimerRef = useRef(null)
   const committedItemsRef = useRef({})
 
   const [form, setForm] = useState({
@@ -72,12 +70,6 @@ export default function MovimientoIngresoModal({
   const canEditCosto = hasPermission('movalmacen.modificar_precio_costo')
   const canEditVenta = hasPermission('movalmacen.modificar_precio_venta')
   const readOnly = movimiento?.estado === 'Procesado' || movimiento?.estado === 'Anulado'
-
-  const lockSave = () => {
-    setSaveLocked(true)
-    if (lockTimerRef.current) clearTimeout(lockTimerRef.current)
-    lockTimerRef.current = setTimeout(() => setSaveLocked(false), 2000)
-  }
 
   const loadProveedores = async () => {
     const res = await proveedorController.getAll({ activo: true })
@@ -147,9 +139,6 @@ export default function MovimientoIngresoModal({
         id_nota_egreso: '',
         observacion: initialSire?.glosa || ''
       })
-    }
-    return () => {
-      if (lockTimerRef.current) clearTimeout(lockTimerRef.current)
     }
   }, [isOpen, movimientoId, initialSire])
 
@@ -250,7 +239,7 @@ export default function MovimientoIngresoModal({
   }
 
   const handleSaveItems = async () => {
-    if (saveLocked || saving || items.length === 0) return
+    if (saving || items.length === 0) return
     setSaving(true)
     const res = await movalmacenController.bulkUpdateDetalles(
       currentId,
@@ -337,14 +326,8 @@ export default function MovimientoIngresoModal({
         }
         size="5xl"
         hideConfirm={hideFooterConfirm}
-        confirmText={
-          activeTab === 'cabecera'
-            ? 'Validar movimiento'
-            : saveLocked
-              ? 'Espere 2s...'
-              : 'Guardar cambios'
-        }
-        isProcessing={saving || saveLocked}
+        confirmText={activeTab === 'cabecera' ? 'Validar movimiento' : 'Guardar cambios'}
+        isProcessing={saving}
         onConfirm={activeTab === 'cabecera' ? handleSaveCabecera : handleSaveItems}
       >
         <div className="space-y-4">

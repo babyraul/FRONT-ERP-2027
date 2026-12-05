@@ -5,7 +5,6 @@ import {
   ClipboardDocumentCheckIcon,
   DocumentArrowDownIcon,
   ExclamationTriangleIcon,
-  MagnifyingGlassIcon,
   MinusCircleIcon,
   PencilSquareIcon,
   PrinterIcon,
@@ -42,10 +41,7 @@ export default function MovimientosAlmacen() {
   const today = getTodayStr()
   const [dateRange, setDateRange] = useState({ from: today, to: today })
   const [almacenId, setAlmacenId] = useState('')
-  const [estadoFiltro, setEstadoFiltro] = useState('todos')
-  const [busq, setBusq] = useState('')
   const [items, setItems] = useState([])
-  const [resumen, setResumen] = useState({ total_con_comprobante: 0, total_sin_comprobante: 0 })
   const [catalogos, setCatalogos] = useState({ almacenes: [], tiposTransaccion: [], notasEgreso: [], ordenesCompra: [] })
   const [loading, setLoading] = useState(false)
   const [cajaBloqueada, setCajaBloqueada] = useState(false)
@@ -91,7 +87,6 @@ export default function MovimientosAlmacen() {
 
     if (listRes.success) {
       setItems(listRes.items)
-      setResumen(listRes.resumen)
     } else {
       toast.error('Error', listRes.message)
     }
@@ -103,30 +98,26 @@ export default function MovimientosAlmacen() {
   }, [loadAll])
 
   useEffect(() => {
-    if (location.state?.compraDelaSunat) {
-      validarCajaYAbrir(1, location.state.compraDelaSunat)
-    } else if (location.state?.compraId) {
-      movalmacenController.createDesdeCompra(location.state.compraId).then((res) => {
+    if (!location.state?.compraDelaSunat && !location.state?.compraId) return
+    const stateSnapshot = location.state
+    navigate('.', { replace: true, state: null })
+
+    if (stateSnapshot.compraDelaSunat) {
+      validarCajaYAbrir(1, stateSnapshot.compraDelaSunat)
+    } else if (stateSnapshot.compraId) {
+      cajaController.getTurnoActivo().then(async (turnoRes) => {
+        const turno = turnoRes?.data
+        if (!turnoRes.success || !turno || String(turno.fecha_apertura || '').slice(0, 10) !== today) {
+          setCajaBloqueada(true)
+          return
+        }
+        const res = await movalmacenController.createDesdeCompra(stateSnapshot.compraId)
         if (!res.success) return toast.error('Error', res.message)
         loadAll()
         setIngresoPanel({ open: true, id: res.data.id, sire: null })
       })
     }
-  }, [location.state, validarCajaYAbrir, loadAll])
-
-  const filtered = useMemo(() => {
-    return items.filter((m) => {
-      if (estadoFiltro !== 'todos' && m.estado !== estadoFiltro) return false
-      const q = busq.toLowerCase().trim()
-      if (!q) return true
-      return (
-        m.numero?.toLowerCase().includes(q) ||
-        m.nro_documento_sunat?.toLowerCase().includes(q) ||
-        m.proveedor_nombre?.toLowerCase().includes(q) ||
-        m.observacion?.toLowerCase().includes(q)
-      )
-    })
-  }, [items, estadoFiltro, busq])
+  }, [location.state, navigate, today, validarCajaYAbrir, loadAll])
 
   const handleOpenAuditoria = async (mov) => {
     setAuditoriaState({ mov, rows: [], loading: true })
@@ -199,8 +190,8 @@ export default function MovimientosAlmacen() {
                   ? setIngresoPanel({ open: true, id: m.id, sire: null })
                   : setSalidaPanel({ open: true, id: m.id })
             },
-            { label: 'Descargar PDF A4', icon: DocumentArrowDownIcon, tone: 'teal', visible: true, onClick: () => handlePrint(m, 'pdf') },
-            { label: 'Ticket 80mm', icon: PrinterIcon, tone: 'amber', visible: true, onClick: () => handlePrint(m, 'ticket') },
+            { label: 'Descargar PDF A4', icon: DocumentArrowDownIcon, tone: 'teal', visible: !anulado, onClick: () => handlePrint(m, 'pdf') },
+            { label: 'Ticket 80mm', icon: PrinterIcon, tone: 'amber', visible: !anulado, onClick: () => handlePrint(m, 'ticket') },
             { label: 'Auditar', icon: ClipboardDocumentCheckIcon, tone: 'emerald', visible: procesado, onClick: () => handleOpenAuditoria(m) },
             {
               label: 'Anular',
@@ -322,8 +313,8 @@ export default function MovimientosAlmacen() {
             <RefreshButton onClick={loadAll} loading={loading} title="Actualizar movimientos de almacén" />
             <Can I="ver" a="movalmacen">
               <ExportExcelButton
-                onClick={() => exportarExcelMovimientos(filtered)}
-                disabled={loading || filtered.length === 0}
+                onClick={() => exportarExcelMovimientos(items)}
+                disabled={loading || items.length === 0}
                 label="Excel"
                 title="Exportar movimientos de almacén a Excel"
               />
@@ -504,7 +495,7 @@ export default function MovimientosAlmacen() {
           </Modal>
         ) : (
           <DataTable
-            data={filtered}
+            data={items}
             columns={columns}
             pagination={true}
             loading={loading}

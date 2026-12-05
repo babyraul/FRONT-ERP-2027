@@ -42,8 +42,6 @@ export default function MovimientoSalidaModal({
   const [savingProv, setSavingProv] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saveLocked, setSaveLocked] = useState(false)
-  const lockTimerRef = useRef(null)
   const committedItemsRef = useRef({})
 
   const [form, setForm] = useState({
@@ -55,12 +53,6 @@ export default function MovimientoSalidaModal({
   })
 
   const readOnly = movimiento?.estado === 'Procesado' || movimiento?.estado === 'Anulado'
-
-  const lockSave = () => {
-    setSaveLocked(true)
-    if (lockTimerRef.current) clearTimeout(lockTimerRef.current)
-    lockTimerRef.current = setTimeout(() => setSaveLocked(false), 2000)
-  }
 
   const loadProveedores = async () => {
     const res = await proveedorController.getAll({ activo: true })
@@ -123,9 +115,6 @@ export default function MovimientoSalidaModal({
         id_orden_compra: '',
         observacion: ''
       })
-    }
-    return () => {
-      if (lockTimerRef.current) clearTimeout(lockTimerRef.current)
     }
   }, [isOpen, movimientoId])
 
@@ -191,7 +180,7 @@ export default function MovimientoSalidaModal({
   }
 
   const handleSaveItems = async () => {
-    if (saveLocked || saving || items.length === 0) return
+    if (saving || items.length === 0) return
     setSaving(true)
     const res = await movalmacenController.bulkUpdateDetalles(
       currentId,
@@ -264,14 +253,8 @@ export default function MovimientoSalidaModal({
         }
         size="5xl"
         hideConfirm={hideFooterConfirm}
-        confirmText={
-          activeTab === 'cabecera'
-            ? 'Guardar cabecera'
-            : saveLocked
-              ? 'Espere 2s...'
-              : 'Guardar cambios'
-        }
-        isProcessing={saving || saveLocked}
+        confirmText={activeTab === 'cabecera' ? 'Guardar cabecera' : 'Guardar cambios'}
+        isProcessing={saving}
         onConfirm={activeTab === 'cabecera' ? handleSaveCabecera : handleSaveItems}
       >
         <div className="space-y-4">

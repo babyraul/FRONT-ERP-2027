@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BanknotesIcon, CalendarDaysIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import { toast } from '../../../utils/toast'
@@ -14,6 +14,18 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
   const [isProcessing, setIsProcessing] = useState(false)
   const debounceRef = useRef(null)
 
+  useEffect(() => {
+    if (isOpen) {
+      setTipoPago('12')
+      setCantDias(30)
+      setCantCuotas(1)
+      setIsProcessing(false)
+    }
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [isOpen, movimiento?.id])
+
   const handleConfirm = () => {
     if (isProcessing) return
     if (tipoPago === '6' && (Number(cantDias) <= 0 || Number(cantCuotas) <= 0)) {
@@ -21,9 +33,9 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
       return
     }
 
+    setIsProcessing(true)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     debounceRef.current = setTimeout(async () => {
-      setIsProcessing(true)
       const res = await movalmacenController.procesar(movimiento.id, {
         id_tipo_pago: tipoPago,
         cant_dias: tipoPago === '6' ? Number(cantDias) : 0,
@@ -37,7 +49,7 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
       }
       toast.success('Procesado', 'El movimiento de almacén se procesó correctamente.')
       onProcessed(res.data)
-    }, 500)
+    }, 300)
   }
 
   return (
