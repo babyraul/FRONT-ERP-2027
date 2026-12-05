@@ -57,6 +57,8 @@ export default function MovimientosAlmacen() {
   const [auditoriaState, setAuditoriaState] = useState({ mov: null, rows: [], loading: false })
   const [movAAnular, setMovAAnular] = useState(null)
   const [isAnulando, setIsAnulando] = useState(false)
+  const [egresoConfirmMov, setEgresoConfirmMov] = useState(null)
+  const [isProcesandoEgreso, setIsProcesandoEgreso] = useState(false)
 
   const validarCajaYAbrir = useCallback(
     async (tipo, sire = null) => {
@@ -103,8 +105,14 @@ export default function MovimientosAlmacen() {
   useEffect(() => {
     if (location.state?.compraDelaSunat) {
       validarCajaYAbrir(1, location.state.compraDelaSunat)
+    } else if (location.state?.compraId) {
+      movalmacenController.createDesdeCompra(location.state.compraId).then((res) => {
+        if (!res.success) return toast.error('Error', res.message)
+        loadAll()
+        setIngresoPanel({ open: true, id: res.data.id, sire: null })
+      })
     }
-  }, [location.state, validarCajaYAbrir])
+  }, [location.state, validarCajaYAbrir, loadAll])
 
   const filtered = useMemo(() => {
     return items.filter((m) => {
@@ -140,6 +148,18 @@ export default function MovimientosAlmacen() {
     toast.success('Movimiento anulado', 'El movimiento fue anulado correctamente.')
     setMovAAnular(null)
     loadAll()
+  }
+
+  const handleConfirmarProcesarEgreso = async () => {
+    if (!egresoConfirmMov) return
+    setIsProcesandoEgreso(true)
+    const res = await movalmacenController.procesar(egresoConfirmMov.id, { id_tipo_pago: '12' })
+    setIsProcesandoEgreso(false)
+    if (!res.success) return toast.error('Error', res.message)
+    toast.success('Salida procesada', 'El stock del almacén fue actualizado correctamente.')
+    setEgresoConfirmMov(null)
+    loadAll()
+    if (res.data) handleOpenAuditoria(res.data)
   }
 
   const handlePrint = async (mov, mode = 'ticket') => {
@@ -183,13 +203,6 @@ export default function MovimientosAlmacen() {
             { label: 'Ticket 80mm', icon: PrinterIcon, tone: 'amber', visible: true, onClick: () => handlePrint(m, 'ticket') },
             { label: 'Auditar', icon: ClipboardDocumentCheckIcon, tone: 'emerald', visible: procesado, onClick: () => handleOpenAuditoria(m) },
             {
-              label: 'Procesar',
-              icon: CheckCircleIcon,
-              tone: 'emerald',
-              visible: !procesado && !anulado && m.cant_movs > 0 && hasPermission('movalmacen.procesar'),
-              onClick: () => setCreditModal({ open: true, mov: m, total: m.total })
-            },
-            {
               label: 'Anular',
               icon: TrashIcon,
               tone: 'rose',
@@ -201,6 +214,51 @@ export default function MovimientosAlmacen() {
         }
       },
       {
+        id: 'procesar',
+        header: 'Procesar',
+        cell: ({ row }) => {
+          const m = row.original
+          const sinProcesar = m.estado === 'Sin procesar'
+          const tieneProductos = Number(m.cant_movs || 0) > 0
+          const tienePermiso = hasPermission('movalmacen.procesar')
+          const puedeProcesar = sinProcesar && tieneProductos && tienePermiso
+
+          if (!sinProcesar) {
+            return (
+              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                {m.estado === 'Procesado' ? 'Procesado' : '-'}
+              </span>
+            )
+          }
+
+          const titleMsg = !tienePermiso
+            ? 'No tiene permiso para procesar movimientos'
+            : !tieneProductos
+              ? 'Agregue al menos un producto guardado para poder procesar'
+              : 'Validar y procesar movimiento'
+
+          return (
+            <button
+              type="button"
+              disabled={!puedeProcesar}
+              title={titleMsg}
+              onClick={() =>
+                m.tipo_movimiento === 1
+                  ? setCreditModal({ open: true, mov: m, total: m.total })
+                  : setEgresoConfirmMov(m)
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${puedeProcesar
+                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
+                }`}
+            >
+              <CheckCircleIcon className="h-4 w-4" />
+              <span>Procesar</span>
+            </button>
+          )
+        }
+      },
+      {
         accessorKey: 'estado',
         header: 'Estado',
         cell: ({ row }) => {
@@ -209,8 +267,8 @@ export default function MovimientosAlmacen() {
             est === 'Procesado'
               ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
               : est === 'Anulado'
-              ? 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-              : 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                ? 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                : 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
           return <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeCls}`}>{est}</span>
         }
       },
@@ -289,54 +347,6 @@ export default function MovimientosAlmacen() {
         }
       />
 
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 w-full lg:w-auto overflow-x-auto">
-          {[
-            { id: 'todos', label: 'Todos' },
-            { id: 'Sin procesar', label: 'Sin procesar' },
-            { id: 'Procesado', label: 'Procesados' },
-            { id: 'Anulado', label: 'Anulados' }
-          ].map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setEstadoFiltro(f.id)}
-              className={`flex-1 lg:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer whitespace-nowrap ${
-                estadoFiltro === f.id
-                  ? f.id === 'Anulado'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800/60">
-            <span className="font-bold text-slate-500 dark:text-slate-400">Con comprobante:</span>
-            <span className="font-black text-[#01a59c]">S/ {resumen.total_con_comprobante.toFixed(2)}</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-            <span className="font-bold text-slate-500 dark:text-slate-400">Sin comprobante:</span>
-            <span className="font-black text-slate-700 dark:text-slate-200">S/ {resumen.total_sin_comprobante.toFixed(2)}</span>
-          </div>
-        </div>
-
-        <div className="relative w-full lg:w-72">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Buscar código, Nro. doc, proveedor..."
-            value={busq}
-            onChange={(e) => setBusq(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#01a59c] focus:bg-white dark:focus:bg-slate-900 outline-none text-xs dark:text-white transition-all"
-          />
-        </div>
-      </div>
-
       {/* ── CONTENEDOR IN-PLACE CUBRIENDO LA LISTA ── */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
         {ingresoPanel.open ? (
@@ -366,42 +376,130 @@ export default function MovimientosAlmacen() {
             onClose={() => setAuditoriaState({ mov: null, rows: [], loading: false })}
             title="Auditoría de Stock del Movimiento"
             subtitle={`Movimiento: ${auditoriaState.mov?.nro_documento_sunat || auditoriaState.mov?.numero || '-'}`}
+            size="5xl"
             variant="inline"
             hideConfirm
             cancelText="Volver"
           >
-            <div className="table-container max-h-[60vh] overflow-auto">
-              <table className="w-full text-sm">
-                <thead className="table-thead">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Producto</th>
-                    <th className="px-3 py-2 text-right">Cantidad Anterior</th>
-                    <th className="px-3 py-2 text-right">Cantidad Modificada</th>
-                    <th className="px-3 py-2 text-right">Cantidad Actual</th>
-                    <th className="px-3 py-2 text-right">Cantidad Grabada</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
-                  {auditoriaState.loading ? (
-                    <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">Cargando auditoría...</td></tr>
-                  ) : auditoriaState.rows.length === 0 ? (
-                    <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-500">Sin registros de auditoría.</td></tr>
-                  ) : (
-                    auditoriaState.rows.map((r) => {
-                      const mod = Number(r.cantidad_modificada || 0)
-                      return (
-                        <tr key={r.id}>
-                          <td className="px-3 py-2 font-medium">{r.producto_nombre || '-'} {r.presentacion_nombre ? `(${r.presentacion_nombre})` : ''}</td>
-                          <td className="px-3 py-2 text-right">{Number(r.cantidad_anterior || 0)}</td>
-                          <td className={`px-3 py-2 text-right font-bold ${mod >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{mod >= 0 ? `+${mod}` : mod}</td>
-                          <td className="px-3 py-2 text-right">{Number(r.cantidad_actual || 0)}</td>
-                          <td className="px-3 py-2 text-right font-semibold">{Number(r.cantidad_grabada || 0)}</td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
+            <div className="space-y-4">
+              {(() => {
+                const head = auditoriaState.rows[0] || {}
+                const mov = auditoriaState.mov || {}
+                const esIngreso = (head.tipo_movimiento ?? mov.tipo_movimiento) === 1
+                const fechaProc = head.fecha_procesamiento || mov.updated_at || head.created_at
+                return (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <div>
+                      <span className="text-slate-400 block">Tipo / Documento</span>
+                      <span className={`font-bold ${esIngreso ? 'text-[#01a59c]' : 'text-amber-600 dark:text-amber-400'}`}>
+                        {esIngreso ? 'Ingreso' : 'Salida'}
+                      </span>{' '}
+                      <span className="font-semibold text-slate-800 dark:text-white">
+                        · {head.numero_documento || mov.nro_documento_sunat || mov.numero || '-'}
+                      </span>
+                      <span className="block text-[11px] text-slate-500">{head.tipo_comprobante_desc || mov.tipo_comprobante_desc || '-'}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Almacén / Proveedor</span>
+                      <span className="font-bold text-slate-800 dark:text-white block truncate">{head.almacen_nombre || mov.almacen_nombre || '-'}</span>
+                      <span className="text-[11px] text-slate-500 block truncate">
+                        {head.proveedor_nombre || mov.proveedor_nombre || '-'}
+                        {head.proveedor_ruc ? ` (${head.proveedor_ruc})` : ''}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Fechas</span>
+                      <span className="font-semibold text-slate-800 dark:text-white block">
+                        Mov: {String(head.fecha_movimiento || mov.fecha_movimiento || '').slice(0, 10) || '-'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">
+                        Proc: {fechaProc ? String(fechaProc).replace('T', ' ').slice(0, 19) : '-'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block">Responsables</span>
+                      <span className="font-semibold text-slate-800 dark:text-white block truncate">
+                        Reg: {head.usuario_creador_nombre || '-'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 block truncate">
+                        Aprob: {head.usuario_aprobador_nombre || '-'}
+                      </span>
+                    </div>
+                    {(head.observacion || mov.observacion) && (
+                      <div className="col-span-2 md:col-span-4 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px] text-slate-600 dark:text-slate-300">
+                        <span className="font-bold text-slate-500">Glosa:</span> {head.observacion || mov.observacion}
+                      </div>
+                    )}
+                  </div>
+                )
+              })()}
+
+              <div className="table-container max-h-[55vh] overflow-auto">
+                <table className="w-full text-xs">
+                  <thead className="table-thead">
+                    <tr>
+                      <th className="px-3 py-2.5 text-left">Producto / Presentación</th>
+                      <th className="px-3 py-2.5 text-left">Transacción</th>
+                      <th className="px-3 py-2.5 text-left">Lote / F. Venc.</th>
+                      <th className="px-3 py-2.5 text-right">Cant. Mov.</th>
+                      <th className="px-3 py-2.5 text-right">Stock Anterior</th>
+                      <th className="px-3 py-2.5 text-right">Variación</th>
+                      <th className="px-3 py-2.5 text-right">Stock Actual</th>
+                      <th className="px-3 py-2.5 text-right">Grabado</th>
+                      <th className="px-3 py-2.5 text-right">Costo / Total</th>
+                      <th className="px-3 py-2.5 text-left">Registro</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
+                    {auditoriaState.loading ? (
+                      <tr><td colSpan={10} className="px-3 py-6 text-center text-slate-500">Cargando auditoría...</td></tr>
+                    ) : auditoriaState.rows.length === 0 ? (
+                      <tr><td colSpan={10} className="px-3 py-6 text-center text-slate-500">Sin registros de auditoría.</td></tr>
+                    ) : (
+                      auditoriaState.rows.map((r) => {
+                        const mod = Number(r.cantidad_modificada || 0)
+                        return (
+                          <tr key={r.id} className="odd:bg-white/70 even:bg-slate-50/80 dark:odd:bg-slate-900/40 dark:even:bg-slate-800/40">
+                            <td className="px-3 py-2">
+                              <span className="font-bold text-slate-800 dark:text-white block">{r.producto_nombre || '-'}</span>
+                              <span className="text-[11px] text-slate-500 block">
+                                {r.producto_codigo ? `${r.producto_codigo} · ` : ''}
+                                {r.presentacion_nombre || '-'}
+                                {r.multiplica_por && Number(r.multiplica_por) > 1 ? ` (x${r.multiplica_por})` : ''}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-slate-600 dark:text-slate-300 font-medium">{r.tipo_transaccion_nombre || '-'}</td>
+                            <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
+                              {r.codigo_lote ? (
+                                <>
+                                  <span className="font-semibold block">{r.codigo_lote}</span>
+                                  {r.fecha_vencimiento && (
+                                    <span className="text-[11px] text-slate-400">{String(r.fecha_vencimiento).slice(0, 10)}</span>
+                                  )}
+                                </>
+                              ) : '-'}
+                            </td>
+                            <td className="px-3 py-2 text-right font-semibold">{Number(r.cantidad_movimiento || 0)}</td>
+                            <td className="px-3 py-2 text-right">{Number(r.cantidad_anterior || 0)}</td>
+                            <td className={`px-3 py-2 text-right font-bold ${mod >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                              {mod >= 0 ? `+${mod}` : mod}
+                            </td>
+                            <td className="px-3 py-2 text-right font-semibold">{Number(r.cantidad_actual || 0)}</td>
+                            <td className="px-3 py-2 text-right font-bold text-[#01a59c] dark:text-teal-400">{Number(r.cantidad_grabada || 0)}</td>
+                            <td className="px-3 py-2 text-right">
+                              <span className="block">S/ {Number(r.precio_costo || 0).toFixed(2)}</span>
+                              <span className="text-[11px] text-slate-400 block">Tot: S/ {Number(r.total_linea || 0).toFixed(2)}</span>
+                            </td>
+                            <td className="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">
+                              {r.created_at ? String(r.created_at).replace('T', ' ').slice(0, 19) : '-'}
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </Modal>
         ) : (
@@ -456,6 +554,35 @@ export default function MovimientosAlmacen() {
             <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1">
               <div><span className="text-slate-400">Documento:</span> <strong>{movAAnular.nro_documento_sunat || movAAnular.numero}</strong></div>
               <div><span className="text-slate-400">Proveedor:</span> <strong>{movAAnular.proveedor_nombre || '-'}</strong></div>
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(egresoConfirmMov)}
+        onClose={() => !isProcesandoEgreso && setEgresoConfirmMov(null)}
+        title="Confirmar Procesamiento de Salida"
+        size="md"
+        variant="modal"
+        confirmText={isProcesandoEgreso ? 'Procesando...' : 'Sí, procesar salida'}
+        cancelText="Cancelar"
+        isProcessing={isProcesandoEgreso}
+        onConfirm={handleConfirmarProcesarEgreso}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50">
+            <ExclamationTriangleIcon className="h-6 w-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <p className="font-bold">¿Está seguro de confirmar y procesar esta salida de almacén?</p>
+              <p className="mt-1">Se descontará el stock correspondiente del almacén y el movimiento pasará a estado Procesado (al contado, sin registro de pagos).</p>
+            </div>
+          </div>
+          {egresoConfirmMov && (
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+              <div><span className="text-slate-400">Documento:</span> <strong>{egresoConfirmMov.nro_documento_sunat || egresoConfirmMov.numero}</strong></div>
+              <div><span className="text-slate-400">Proveedor:</span> <strong>{egresoConfirmMov.proveedor_nombre || '-'}</strong></div>
+              <div><span className="text-slate-400">Ítems:</span> <strong>{egresoConfirmMov.cant_movs || 0}</strong></div>
             </div>
           )}
         </div>

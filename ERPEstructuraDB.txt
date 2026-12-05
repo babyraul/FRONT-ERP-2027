@@ -1928,8 +1928,138 @@ Table mensajeticket {
 //      (`FRONT/src/components/ui/DataTable.jsx`). Tablas personalizadas en modales
 //      o resúmenes deben usar `.table-container` y `.table-thead` de `index.css`
 //      (prohibido usar contenedores `bg-white` planos).
+//
+//
+// MOVIMIENTO DE ALMACÉN (INGRESOS, SALIDAS, LOTES Y AUDITORÍA)
+//
+// R49. Separación Almacén vs. Compras (`/api/movalmacen`):
+//      El módulo de Movimiento de Almacén gestiona estrictamente ingresos
+//      (`tipo_movimiento = 1`) y salidas (`tipo_movimiento = 2`) de inventario
+//      por almacén/sucursal con tablas propias (`movimiento_almacen_pagos`,
+//      `auditoria_movimiento_stock`), manteniendo solo referencias opcionales
+//      por `uuid` a `compra_orden` o `compra`.
+//
+// R50. Ciclo de Vida en Dos Pasos, Cabecera y Acciones en Listado:
+//      Todo movimiento inicia en `'Sin procesar'`:
+//      - `id_proveedor` es obligatorio en todo movimiento (Ingreso y Salida).
+//      - `fecha_movimiento` es referencial de la fecha del documento.
+//      - En Ingresos, los documentos soportados son Factura Electrónica (`01`),
+//        Boleta de Venta (`03`), Guía de Remisión (`09`) y Nota de Ingreso
+//        (`52`). Los tres primeros exigen `serie` y `correlativo`; la Nota de
+//        Ingreso (`52`) no los solicita y genera su serie-correlativo desde
+//        `caja_serie_correlativo` registrándolo como parte del documento.
+//      - Un Ingreso puede asociarse a una Orden de Compra (`id_orden_compra`) o
+//        Nota de Egreso (`id_nota_egreso`) previamente creadas dentro de los
+//        últimos **15 días de antigüedad**.
+//      - Al guardar y terminar el registro de ítems, regresa automáticamente al
+//        listado principal, donde se puede exportar a PDF A4 o Ticket 80mm,
+//        editar (solo si `'Sin procesar'`), procesar (pasa a `'Procesado'`,
+//        bloqueando edición/anulación) o anular (`'Anulado'`).
+//
+// R51. Exclusión de Combos (`es_combo = false`):
+//      Los movimientos de almacén operan únicamente sobre productos físicos
+//      individuales. Tanto el selector Frontend como el Backend (`HTTP 400`)
+//      rechazan la inclusión de productos marcados con `es_combo = true`.
+//
+// R52. Cálculo Exacto en Enteros (Céntimos) y Total Flexible (*Bottom-Up*):
+//      Los cálculos de línea y totales se ejecutan en enteros escalados
+//      (`factorPrecio` y `factorVolumen` de `tipo_factores`), evitando deriva
+//      decimal. El Total de cabecera es referencial/opcional; al guardar ítems,
+//      `movimiento_almacen.total` se sincroniza automáticamente con la suma real
+//      de las líneas (excluyendo bonificaciones), indicando en UI la base
+//      aplicada (`Precio Costo` o `Precio Venta` según configuración).
+//
+// R53. Unicidad de Comprobante, Ítems y Baja Lógica:
+//      Para documentos distintos de Notas `52`/`53`, `(id_almacen_destino,
+//      nro_documento_sunat, id_proveedor)` es único entre registros no anulados
+//      (`uq_mov_almacen_comprobante_activo`). En `movimiento_almacen_detalle`,
+//      `(movimiento_almacen_id, presentacion_id, id_tipo_transaccion)` es único
+//      para filas activas (`uq_mov_almacen_det_pres_transaccion`), una
+//      presentación puede aparecer máximo 2 veces y toda eliminación es baja
+//      lógica (`activo = false`).
+//
+// R54. Lotes Opcionales, Visibilidad de Precios y Stock en Salidas:
+//      En Ingresos, el `codigo_lote` y la `fecha_vencimiento` son opcionales.
+//      Las columnas `P. Costo`, `P. Venta`, `Utilidad Bruta` y `Porcentaje de
+//      Ganancia` se muestran siempre en la tabla de ítems de ingreso. En
+//      sucursales con `abastecimiento = true`, si se registra lote en ingreso se
+//      crea en `lotes` al procesar, y las salidas validan el `lote_id`
+//      seleccionado (`cantidad_disponible >= cantidad_base`) o `stock_actual`.
+//
+// R55. Procesamiento Atómico, Pagos y Auditoría (`procesamiento.service.js`):
+//      Dentro de `db.transaction` con bloqueos `FOR UPDATE`, registra el pago en
+//      `movimiento_almacen_pagos` (Contado `'12'` `PAGADO` o Crédito `'6'` en
+//      `N` cuotas `PENDIENTE`), actualiza `stock_actual` y kárdex `stock`,
+//      asigna correlativo atómico en `caja_serie_correlativo` para Notas
+//      `52`/`53`, marca `compra_orden = 'Atendida'` si aplica y persiste la
+//      trazabilidad en `auditoria_movimiento_stock` (`cantidad_anterior`,
+//      `cantidad_modificada`, `cantidad_actual`, `cantidad_grabada`).
+//
+// R56. Validación de Caja al Momento de Registrar:
+//      La verificación de turno de caja abierto del día (`caja_turnos`) se
+//      ejecuta al intentar registrar un nuevo Ingreso o Salida, sin bloquear la
+//      carga ni consulta del listado principal.
+//
+// R57. Estándares UI del Módulo y Prevención de Condiciones de Carrera:
+//      Modales de formulario con `variant="inline"` por defecto cubriendo la
+//      lista (estilo `ProductoModal.jsx`), `variant="modal"` vía `createPortal`
+//      solo para diálogos o modales anidados (prohibido `drawer`),
+//      `<SearchableSelect />` obligatorio en lugar de `<select>` nativos,
+//      botones estándar de `ActionButtons.jsx` y selección rápida de pago en
+//      1 clic en `CreditFormModal.jsx`. Ante cada modificación en la tabla de
+//      ítems, se notifica que se está guardando el cambio indicando el producto
+//      y la variación para evitar condiciones de carrera.
+//
+// R58. Tipos de Transacción Permitidos en Ingresos:
+//      Cada producto agregado en un Ingreso se configura con su cantidad y uno
+//      de los siguientes tipos de transacción:
+//      - `COMPRA NACIONAL` (por defecto)
+//      - `DEVOLUCIÓN RECIBIDA`
+//      - `ENTRADA POR IDENTIFICACIÓN ERRÓNEA`
+//
+// R59. Generación de Movimiento de Almacén desde Compra / Orden de Compra:
+//      A partir de una `compra` o `compra_orden` previamente registrada, el
+//      sistema permite generar un `movimiento_almacen` de Ingreso con todos
+//      sus datos precargados (proveedor, documento/serie/correlativo/fecha,
+//      vínculo `id_compra` / `id_orden_compra` e ítems con cantidades y
+//      costos) listo para revisar, guardar y procesar el ingreso al almacén.
+//
+// R60. Cabecera de Egreso (`tipo_movimiento = 2`) y Caja Abierta:
+//      Todo egreso exige obligatoriamente `id_proveedor`, toma `fecha_movimiento`
+//      referencial (por defecto la fecha actual) y su documento asociado siempre
+//      es `NOTA DE EGRESO` (`53`), cuyo correlativo proviene de
+//      `caja_serie_correlativo`; por ello requiere turno de caja abierto del día
+//      para poder registrar o procesar el movimiento.
+//
+// R61. Tipos de Transacción Permitidos en Egresos:
+//      La selección de productos usa el mismo método que Ingreso (excluyendo
+//      combos `es_combo = false`, con cantidad rápida al agregar) y los tipos
+//      de transacción configurables por producto son:
+//      - `SALIDA A PRODUCCIÓN` (por defecto)
+//      - `SALIDA POR TRANSFERENCIA ENTRE ALMACENES`
+//      - `RETIRO`
+//      - `MERMAS`
+//      - `DESMEDROS`
+//      - `SALIDA POR IDENTIFICACIÓN ERRÓNEA`
+//      - `AJUSTE POR DIFERENCIA DE INVENTARIO`
+//
+// R62. Tabla de Egresos con Stock Actual y Restante en Tiempo Real:
+//      La tabla de ítems de egreso debe mostrar por cada producto el
+//      `Stock Actual` vigente en el almacén (o lote seleccionado), la
+//      `Cantidad` de salida y la `Cantidad Restante` calculada en tiempo real
+//      (`Stock Actual - Cantidad`), impidiendo procesar si el saldo resultante
+//      es negativo.
+//
+// R63. Egreso sin Registro de Pagos, Modal de Confirmación y Ciclo de Vida:
+//      Al guardar los cambios de ítems, el egreso regresa al listado en estado
+//      `'Sin procesar'` (pendiente de procesamiento). El egreso siempre se
+//      considera al contado, **no registra pagos** en `movimiento_almacen_pagos`
+//      y se procesa mediante un modal de confirmación de salida (sin modal de
+//      crédito). Mantiene las mismas reglas de edición y anulación (`'Anulado'`)
+//      solo mientras permanezca en `'Sin procesar'`.
+// ============================================================================
 
-// R49. Cobertura de Pruebas Unitarias:
+// RN. Cobertura de Pruebas Unitarias:
 //      Toda nueva regla de seguridad, cálculo fiscal, inventario o flujo de caja
 //      debe contar con pruebas unitarias en `BACK/tests/unit/` (Vitest + Fastify Inject)
 //      y verificarse con `npm run test` antes de desplegar.

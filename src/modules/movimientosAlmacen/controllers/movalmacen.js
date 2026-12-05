@@ -63,6 +63,18 @@ export const movalmacenController = {
     }
   },
 
+  createDesdeCompra: async (compraId) => {
+    try {
+      const response = await api.post(`/movalmacen/desde-compra/${compraId}`)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Error al generar movimiento desde compra'
+      }
+    }
+  },
+
   updateCabecera: async (id, payload) => {
     try {
       const response = await api.patch(`/movalmacen/${id}`, payload)

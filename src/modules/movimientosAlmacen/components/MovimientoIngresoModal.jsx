@@ -53,6 +53,7 @@ export default function MovimientoIngresoModal({
   const [saving, setSaving] = useState(false)
   const [saveLocked, setSaveLocked] = useState(false)
   const lockTimerRef = useRef(null)
+  const committedItemsRef = useRef({})
 
   const [form, setForm] = useState({
     id_proveedor: '',
@@ -93,8 +94,10 @@ export default function MovimientoIngresoModal({
     if (!detRes.success) return toast.error('Error', detRes.message)
 
     const mov = detRes.data.movimiento
+    const loadedItems = detRes.data.detalles || []
     setMovimiento(mov)
-    setItems(detRes.data.detalles || [])
+    setItems(loadedItems)
+    committedItemsRef.current = Object.fromEntries(loadedItems.map((it) => [it.id, { ...it }]))
     setForm({
       id_proveedor: mov.id_proveedor || '',
       fecha_movimiento: String(mov.fecha_movimiento || '').slice(0, 10) || getTodayStr(),
@@ -241,6 +244,7 @@ export default function MovimientoIngresoModal({
     if (!res.success) return toast.error('Error', res.message)
 
     setItems((prev) => [...prev, res.data])
+    committedItemsRef.current[res.data.id] = { ...res.data }
     setSelectedProdPres('')
     setSelectedCantidad('1')
   }
@@ -270,12 +274,35 @@ export default function MovimientoIngresoModal({
   const handleDeleteItem = async (detId) => {
     const res = await movalmacenController.deleteDetalle(currentId, detId)
     if (!res.success) return toast.error('Error', res.message)
+    delete committedItemsRef.current[detId]
     setItems((prev) => prev.filter((it) => it.id !== detId))
   }
 
   const handleChangeItem = (detId, field, value) => {
-    lockSave()
     setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: value } : it)))
+  }
+
+  const handleCommitItem = (detId, field, rawValue) => {
+    const isNumeric = field === 'cantidad' || field === 'precio_costo' || field === 'precio_venta'
+    const normalized = isNumeric ? Number(rawValue || 0) : String(rawValue || '').trim().toUpperCase()
+
+    setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: normalized } : it)))
+
+    const committed = committedItemsRef.current[detId]
+    const prevVal = committed ? (committed[field] ?? (isNumeric ? 0 : '')) : (isNumeric ? 0 : '')
+    if (normalized === prevVal) return
+
+    committedItemsRef.current[detId] = { ...(committed || {}), [field]: normalized }
+    const prodName = committed?.producto_nombre || items.find((it) => it.id === detId)?.producto_nombre || 'Producto'
+    const fieldLabel =
+      field === 'cantidad'
+        ? `Cantidad (${prevVal} → ${normalized})`
+        : field === 'precio_costo'
+        ? `P. Costo (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
+        : field === 'precio_venta'
+        ? `P. Venta (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
+        : `Lote (${normalized || '-'})`
+    toast.info('Cambio confirmado', `${prodName}: ${fieldLabel}`, 1800)
   }
 
   const handleSaveProveedor = async (provData) => {
@@ -570,7 +597,7 @@ export default function MovimientoIngresoModal({
                       <th className="px-3 py-2.5 text-right">Cantidad</th>
                       <th className="px-3 py-2.5 text-left">Cod. Lote</th>
                       <th className="px-3 py-2.5 text-right">Porcentaje</th>
-                      {!soloPrecioVenta && <th className="px-3 py-2.5 text-right">P. Costo</th>}
+                      <th className="px-3 py-2.5 text-right">P. Costo</th>
                       <th className="px-3 py-2.5 text-right">P. Venta</th>
                       <th className="px-3 py-2.5 text-right">Total</th>
                       <th className="px-3 py-2.5 text-right">U. Bruta</th>
@@ -608,19 +635,56 @@ export default function MovimientoIngresoModal({
                               {item.tipo_transaccion_nombre || item.id_tipo_transaccion}
                             </td>
                             <td className="px-3 py-2.5 text-right">
-                              <input type="number" min={0} step="0.01" disabled={readOnly} value={item.cantidad ?? 0} onChange={(e) => handleChangeItem(item.id, 'cantidad', Number(e.target.value || 0))} className={inputCellCls} />
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                disabled={readOnly}
+                                value={item.cantidad ?? ''}
+                                onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
+                                onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                className={inputCellCls}
+                              />
                             </td>
                             <td className="px-3 py-2.5">
-                              <input type="text" disabled={readOnly} placeholder={movimiento?.abastecimiento ? 'Requerido' : 'Opcional'} value={item.codigo_lote || ''} onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())} className="w-28 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 uppercase" />
+                              <input
+                                type="text"
+                                disabled={readOnly}
+                                placeholder={movimiento?.abastecimiento ? 'Requerido' : 'Opcional'}
+                                value={item.codigo_lote || ''}
+                                onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())}
+                                onBlur={(e) => handleCommitItem(item.id, 'codigo_lote', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                className="w-28 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 uppercase"
+                              />
                             </td>
                             <td className="px-3 py-2.5 text-right font-mono">{esBonif ? '-' : `${margen}%`}</td>
-                            {!soloPrecioVenta && (
-                              <td className="px-3 py-2.5 text-right">
-                                <input type="number" min={0} step="0.01" disabled={readOnly || !canEditCosto} value={item.precio_costo ?? 0} onChange={(e) => handleChangeItem(item.id, 'precio_costo', Number(e.target.value || 0))} className={inputCellCls} />
-                              </td>
-                            )}
                             <td className="px-3 py-2.5 text-right">
-                              <input type="number" min={0} step="0.01" disabled={readOnly || !canEditVenta} value={item.precio_venta ?? 0} onChange={(e) => handleChangeItem(item.id, 'precio_venta', Number(e.target.value || 0))} className={inputCellCls} />
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                disabled={readOnly || !canEditCosto}
+                                value={item.precio_costo ?? ''}
+                                onChange={(e) => handleChangeItem(item.id, 'precio_costo', e.target.value)}
+                                onBlur={(e) => handleCommitItem(item.id, 'precio_costo', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                className={inputCellCls}
+                              />
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                disabled={readOnly || !canEditVenta}
+                                value={item.precio_venta ?? ''}
+                                onChange={(e) => handleChangeItem(item.id, 'precio_venta', e.target.value)}
+                                onBlur={(e) => handleCommitItem(item.id, 'precio_venta', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                className={inputCellCls}
+                              />
                             </td>
                             <td className="px-3 py-2.5 text-right font-bold text-slate-800 dark:text-white">{esBonif ? '-' : totalLinea.toFixed(2)}</td>
                             <td className={`px-3 py-2.5 text-right font-bold ${utilidad >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{utilidad.toFixed(2)}</td>

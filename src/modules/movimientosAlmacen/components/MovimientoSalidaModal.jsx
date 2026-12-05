@@ -44,6 +44,7 @@ export default function MovimientoSalidaModal({
   const [saving, setSaving] = useState(false)
   const [saveLocked, setSaveLocked] = useState(false)
   const lockTimerRef = useRef(null)
+  const committedItemsRef = useRef({})
 
   const [form, setForm] = useState({
     id_proveedor: '',
@@ -76,8 +77,10 @@ export default function MovimientoSalidaModal({
     if (!detRes.success) return toast.error('Error', detRes.message)
 
     const mov = detRes.data.movimiento
+    const loadedItems = detRes.data.detalles || []
     setMovimiento(mov)
-    setItems(detRes.data.detalles || [])
+    setItems(loadedItems)
+    committedItemsRef.current = Object.fromEntries(loadedItems.map((it) => [it.id, { ...it }]))
     setLotesDisponibles(detRes.data.lotes_disponibles || [])
     setForm({
       id_proveedor: mov.id_proveedor || '',
@@ -182,6 +185,7 @@ export default function MovimientoSalidaModal({
     if (!res.success) return toast.error('Error', res.message)
 
     setItems((prev) => [...prev, res.data])
+    committedItemsRef.current[res.data.id] = { ...res.data }
     setSelectedProdPres('')
     setSelectedCantidad('1')
   }
@@ -208,12 +212,27 @@ export default function MovimientoSalidaModal({
   const handleDeleteItem = async (detId) => {
     const res = await movalmacenController.deleteDetalle(currentId, detId)
     if (!res.success) return toast.error('Error', res.message)
+    delete committedItemsRef.current[detId]
     setItems((prev) => prev.filter((it) => it.id !== detId))
   }
 
   const handleChangeItem = (detId, field, value) => {
-    lockSave()
     setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: value } : it)))
+  }
+
+  const handleCommitItem = (detId, field, rawValue) => {
+    const normalized = field === 'cantidad' ? Number(rawValue || 0) : rawValue
+    setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: normalized } : it)))
+
+    const committed = committedItemsRef.current[detId]
+    const prevVal = committed ? (committed[field] ?? 0) : 0
+    if (normalized === prevVal) return
+
+    committedItemsRef.current[detId] = { ...(committed || {}), [field]: normalized }
+    if (field === 'cantidad') {
+      const prodName = committed?.producto_nombre || items.find((it) => it.id === detId)?.producto_nombre || 'Producto'
+      toast.info('Cambio confirmado', `${prodName}: Cantidad (${prevVal} → ${normalized})`, 1800)
+    }
   }
 
   const handleSaveProveedor = async (provData) => {
@@ -420,16 +439,23 @@ export default function MovimientoSalidaModal({
                       <th className="px-3 py-2.5 text-left">Producto / Presentación</th>
                       <th className="px-3 py-2.5 text-left">Tipo Transacción</th>
                       {movimiento?.abastecimiento && <th className="px-3 py-2.5 text-left">Cod. Lote</th>}
+                      <th className="px-3 py-2.5 text-right">Stock Actual</th>
                       <th className="px-3 py-2.5 text-right">Cantidad</th>
+                      <th className="px-3 py-2.5 text-right">Cant. Restante</th>
                       {!readOnly && <th className="px-3 py-2.5 text-center">Acciones</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-700/70">
                     {items.length === 0 ? (
-                      <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
+                      <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
                     ) : (
                       items.map((item) => {
                         const lotesProd = lotesDisponibles.filter((l) => l.producto_id === item.producto_id)
+                        const loteSel = item.lote_id ? lotesProd.find((l) => l.id === item.lote_id) : null
+                        const stockActual = Number(
+                          loteSel ? loteSel.cantidad_disponible : (item.stock_actual ?? 0)
+                        )
+                        const cantRestante = stockActual - Number(item.cantidad || 0)
                         return (
                           <tr
                             key={item.id}
@@ -464,16 +490,30 @@ export default function MovimientoSalidaModal({
                                 />
                               </td>
                             )}
+                            <td className="px-3 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-200">
+                              {stockActual.toFixed(2)}
+                            </td>
                             <td className="px-3 py-2.5 text-right">
                               <input
                                 type="number"
                                 min={0}
                                 step="0.01"
                                 disabled={readOnly}
-                                value={item.cantidad ?? 0}
-                                onChange={(e) => handleChangeItem(item.id, 'cantidad', Number(e.target.value || 0))}
+                                value={item.cantidad ?? ''}
+                                onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
+                                onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
                                 className="w-24 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-right"
                               />
+                            </td>
+                            <td
+                              className={`px-3 py-2.5 text-right font-bold ${
+                                cantRestante >= 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              {cantRestante.toFixed(2)}
                             </td>
                             {!readOnly && (
                               <td className="px-3 py-2.5 text-center">
