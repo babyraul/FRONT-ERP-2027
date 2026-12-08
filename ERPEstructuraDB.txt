@@ -738,22 +738,8 @@ Table tipo_transaccion_almacen {
   created_at timestamp [default: `now()`]
 }
 
-Table movimiento_almacen_pagos {
-  id uuid [pk, not null, default: `gen_random_uuid()`]
-  branch_id uuid [not null]
-  movimiento_almacen_id uuid [not null]
-  id_usuario uuid [not null]
-  numero_cuota integer [not null, default: 1]
-  tipo_pago_id varchar(5) [not null]
-  metodo_pago_id varchar(5)
-  monto bigint [not null, default: 0]
-  fecha_programada date
-  fecha_pago timestamp
-  estado varchar(20) [not null, default: `'PAGADO'`]
-  sincronizado boolean [default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-}
+// Nota: La tabla `movimiento_almacen_pagos` fue reemplazada y centralizada en
+// `cuentas_por_pagar` y `cuentas_por_pagar_detalle` (Sección 7B).
 
 Table auditoria_movimiento_stock {
   id uuid [pk, not null, default: `gen_random_uuid()`]
@@ -968,6 +954,8 @@ Table ventas_pagos {
   fecha_programada date
   fecha_pago timestamp [default: `now()`]
   numero_operacion varchar(100)
+  grupo_pago_id uuid [note: 'Agrupa múltiples cuotas o facturas canceladas en una misma transferencia/pago masivo']
+  motivo_anulacion text [note: 'Obligatorio al extornar/anular un pago registrado']
   observacion text
   estado varchar(30) [not null, default: `'PAGADO'`]
   sincronizado boolean [default: false]
@@ -1396,26 +1384,38 @@ Table compra {
   id_usuario uuid [not null]
   tipo_comprobante_id varchar(2) [not null]
   serie varchar(10) [not null]
-  id_moneda varchar(3)
+  id_moneda varchar(3) [default: `'PEN'`]
   correlativo varchar(20) [not null]
   fecha_emision date [not null]
-  fecha_vencimiento date [not null]
+  fecha_vencimiento date
   tipo_cambio bigint [default: 1]
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
+  monto_flete bigint [not null, default: 0, note: 'Flete o gasto adicional prorrateable en el costo al ingresar a almacén (céntimos x100)']
+  ajuste_redondeo bigint [not null, default: 0, note: 'Ajuste (+/- céntimos) para cuadrar al céntimo con el total oficial XML/SUNAT']
   total bigint [not null, default: 0]
-  tipo_pago varchar(2) [not null, default: `'1'`]
+  tipo_pago varchar(5) [not null, default: `'12'`, note: '12=Contado, 6=Crédito']
+  aplica_detraccion boolean [not null, default: false]
+  codigo_detraccion varchar(10)
+  monto_detraccion bigint [not null, default: 0, note: 'Monto detraído al Banco de la Nación en céntimos (x100)']
+  compra_referencia_id uuid [note: 'Referencia a compra origen cuando tipo_comprobante_id = 07 (Nota de Crédito)']
+  es_formal boolean [not null, default: true, note: 'true=Comprobante SUNAT (01,03,07,etc.), false=Compra informal/minorista (ticket, nota de venta)']
+  tipo_origen varchar(20) [not null, default: `'MANUAL'`, note: 'MANUAL | XML | OCR | SIRE']
   estado varchar(30) [not null, default: `'ACEPTADO'`]
-  estado_pago varchar(30) [not null, default: `'PENDIENTE'`]
+  estado_pago varchar(30) [not null, default: `'PENDIENTE'`, note: 'Sincronizado con cuentas_por_pagar.estado (PENDIENTE, PARCIAL, PAGADO, ANULADO)']
+  estado_recepcion varchar(20) [not null, default: `'PENDIENTE'`, note: 'PENDIENTE | PARCIAL | RECIBIDO según ingresos en movimiento_almacen']
   estado_sunat varchar(30) [not null, default: `'REGISTRADO'`]
   archivo_xml text
   archivo_cdr text
   archivo_pdf text
+  observacion text
   sire_id uuid
   periodo varchar(6)
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
+
+  Note: 'Índice único parcial uq_compra_formal_comprobante sobre (branch_id, id_proveedor, tipo_comprobante_id, serie, correlativo) cuando es_formal = true AND estado != ANULADO.'
 }
 
 Table compra_detalle {
@@ -1423,7 +1423,10 @@ Table compra_detalle {
   id_compra uuid [not null]
   producto_id uuid [not null]
   presentacion_id uuid
+  tipo_afectacion_igv_id varchar(5) [default: `'10'`]
+  es_bonificacion boolean [not null, default: false, note: 'true=Ítem gratuito/bonificado: no suma a total ni a CxP; ingresa a almacén con costo 0']
   cantidad bigint [not null, default: 0]
+  cantidad_recibida bigint [not null, default: 0, note: 'Acumulado ingresado a almacén mediante movimiento_almacen']
   precio_unitario bigint [not null, default: 0]
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
@@ -1435,23 +1438,123 @@ Table compra_detalle {
   updated_at timestamp [default: `now()`]
 }
 
-Table compras_pagos {
+// ============================================================
+// 7B. CUENTAS POR PAGAR Y PAGOS CENTRALIZADOS (COMPRAS + ALMACÉN)
+// ============================================================
+
+Table cuentas_por_pagar {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid [not null]
   id_usuario uuid [not null]
-  compra_id uuid [not null]
-  numero_cuota integer [not null, default: 1]
-  metodo_pago_id varchar(5) [not null]
-  banco_id uuid
-  monto bigint [not null, default: 0]
-  fecha_programada date
-  fecha_pago timestamp
-  numero_operacion varchar(100)
+  id_proveedor uuid [not null]
+  origen varchar(30) [not null, note: 'COMPRA | MOVIMIENTO_ALMACEN']
+  compra_id uuid [ref: > compra.id, note: 'Exclusivo: si existe compra_id, movimiento_almacen_id debe ser NULL']
+  movimiento_almacen_id uuid [ref: > movimiento_almacen.id, note: 'Exclusivo: solo cuando el ingreso a almacén nace sin compra previa']
+  tipo_pago_id varchar(5) [not null, note: '12=Contado, 6=Crédito']
+  id_moneda varchar(3) [not null, default: `'PEN'`]
+  tipo_cambio bigint [default: 1]
+  monto_total bigint [not null, default: 0, note: 'Total de la obligación en céntimos (x100)']
+  monto_pagado bigint [not null, default: 0, note: 'Suma de pagos confirmados en cuentas_por_pagar_detalle']
+  saldo_pendiente bigint [not null, default: 0, note: 'monto_total - monto_pagado']
+  cant_cuotas integer [not null, default: 1]
+  fecha_emision date [not null]
+  fecha_vencimiento date
+  estado varchar(30) [not null, default: `'PENDIENTE'`, note: 'PENDIENTE | PARCIAL | PAGADO | ANULADO']
+  motivo_anulacion text [note: 'Motivo de anulación cuando el comprobante origen (compra o movimiento_almacen) es anulado']
+  usuario_anulacion_id uuid
+  fecha_anulacion timestamp
   observacion text
-  estado varchar(30) [not null, default: `'PAGADO'`]
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
+
+  indexes {
+    (branch_id, estado) [name: "idx_cxp_branch_estado"]
+    (id_proveedor, estado) [name: "idx_cxp_proveedor_estado"]
+    (compra_id) [unique, name: "uq_cxp_compra_id"]
+    (movimiento_almacen_id) [unique, name: "uq_cxp_movimiento_almacen_id"]
+  }
+
+  Note: 'CHECK ( (compra_id IS NOT NULL AND movimiento_almacen_id IS NULL) OR (compra_id IS NULL AND movimiento_almacen_id IS NOT NULL) ). Centraliza las antiguas compras_pagos y movimiento_almacen_pagos.'
+}
+
+Table cuentas_por_pagar_detalle {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  cuenta_por_pagar_id uuid [not null, ref: > cuentas_por_pagar.id]
+  cuota_padre_id uuid [ref: > cuentas_por_pagar_detalle.id, note: 'Referencia a la cuota original cuando un abono parcial desdobla el saldo restante con nueva fecha programada']
+  id_usuario uuid [not null]
+  numero_cuota integer [not null, default: 1]
+  subcuota integer [not null, default: 0, note: '0=Cuota original, >=1=Saldo remanente tras abono parcial']
+  metodo_pago_id varchar(5) [note: 'Nullable mientras la cuota esté PENDIENTE; obligatorio al marcar PAGADO']
+  origen_fondo varchar(20) [default: `'BANCO'`, note: 'BANCO | CAJA_TURNO | CAJA_CHICA | OTRO']
+  caja_movimiento_id uuid [note: 'Referencia a caja_movimientos o caja_chica_movimientos cuando el egreso sale de caja física']
+  banco_id uuid
+  monto bigint [not null, default: 0, note: 'Monto programado de la cuota o pago en céntimos (x100)']
+  monto_pagado bigint [not null, default: 0, note: 'Monto efectivamente abonado (soporta pagos parciales)']
+  fecha_programada date
+  fecha_pago timestamp
+  numero_operacion varchar(100)
+  grupo_pago_id uuid [note: 'Agrupa múltiples cuotas o facturas canceladas en una misma transferencia/pago masivo']
+  motivo_anulacion text [note: 'Obligatorio al extornar/anular un pago registrado']
+  observacion text
+  estado varchar(30) [not null, default: `'PENDIENTE'`, note: 'PENDIENTE | PARCIAL | PAGADO | ANULADO']
+  sincronizado boolean [default: false]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+
+  indexes {
+    (cuenta_por_pagar_id, numero_cuota) [name: "idx_cxp_det_cuenta_cuota"]
+    (branch_id, estado, fecha_programada) [name: "idx_cxp_det_vencimientos"]
+  }
+}
+
+Table auditoria_compras {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  compra_id uuid [not null, ref: > compra.id]
+  usuario_id uuid [not null]
+  accion varchar(40) [not null, note: 'CREACION | IMPORTACION_XML | IMPORTACION_OCR | CONVERSION_SIRE | CONCILIACION_SIRE | EDICION | RECEPCION_ALMACEN | NOTA_CREDITO | ANULACION']
+  estado_anterior varchar(30)
+  estado_nuevo varchar(30)
+  estado_recepcion_anterior varchar(20)
+  estado_recepcion_nuevo varchar(20)
+  datos_anteriores jsonb [note: 'Snapshot previo de cabecera/totales/ítems relevantes']
+  datos_nuevos jsonb [note: 'Snapshot posterior de cabecera/totales/ítems relevantes']
+  motivo text
+  ip_origen varchar(45)
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (compra_id, created_at) [name: "idx_aud_compras_compra"]
+    (branch_id, accion, created_at) [name: "idx_aud_compras_branch_accion"]
+  }
+}
+
+Table auditoria_cuentas_por_pagar {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  cuenta_por_pagar_id uuid [not null, ref: > cuentas_por_pagar.id]
+  detalle_id uuid [ref: > cuentas_por_pagar_detalle.id]
+  usuario_id uuid [not null]
+  accion varchar(40) [not null, note: 'CREACION_OBLIGACION | PAGO_CONTADO | PAGO_CUOTA | ABONO_PARCIAL | PAGO_MASIVO | REPROGRAMACION | APLICACION_NC | EXTORNO_PAGO | ANULACION_CASCADA']
+  saldo_anterior bigint [not null, default: 0, note: 'Saldo en céntimos (x100) antes de la operación']
+  monto_afectado bigint [not null, default: 0, note: 'Monto operado en céntimos (x100)']
+  saldo_nuevo bigint [not null, default: 0, note: 'Saldo en céntimos (x100) después de la operación']
+  estado_anterior varchar(30)
+  estado_nuevo varchar(30)
+  origen_fondo varchar(20)
+  banco_id uuid
+  numero_operacion varchar(100)
+  motivo text
+  metadata jsonb [note: 'Detalle extra: fecha_programada_anterior/nueva, grupo_pago_id, caja_movimiento_id']
+  ip_origen varchar(45)
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (cuenta_por_pagar_id, created_at) [name: "idx_aud_cxp_cuenta"]
+    (branch_id, accion, created_at) [name: "idx_aud_cxp_branch_accion"]
+  }
 }
 
 Table compras_sire {
@@ -1932,12 +2035,13 @@ Table mensajeticket {
 //
 // MOVIMIENTO DE ALMACÉN (INGRESOS, SALIDAS, LOTES Y AUDITORÍA)
 //
-// R49. Separación Almacén vs. Compras (`/api/movalmacen`):
-//      El módulo de Movimiento de Almacén gestiona estrictamente ingresos
-//      (`tipo_movimiento = 1`) y salidas (`tipo_movimiento = 2`) de inventario
-//      por almacén/sucursal con tablas propias (`movimiento_almacen_pagos`,
-//      `auditoria_movimiento_stock`), manteniendo solo referencias opcionales
-//      por `uuid` a `compra_orden` o `compra`.
+// R49. Separación Almacén vs. Compras y Centralización de Pagos:
+//      El módulo de Movimiento de Almacén gestiona ingresos (`tipo_movimiento = 1`)
+//      y salidas (`tipo_movimiento = 2`) de inventario por almacén/sucursal con
+//      auditoría propia (`auditoria_movimiento_stock`), manteniendo vínculo
+//      opcional por `uuid` a `compra_orden` o `compra` (`id_compra`).
+//      Los pagos (Contado o Crédito) de ambos módulos se centralizan en
+//      `cuentas_por_pagar` y `cuentas_por_pagar_detalle`.
 //
 // R50. Ciclo de Vida en Dos Pasos, Cabecera y Acciones en Listado:
 //      Todo movimiento inicia en `'Sin procesar'`:
@@ -1950,16 +2054,24 @@ Table mensajeticket {
 //        `caja_serie_correlativo` registrándolo como parte del documento.
 //      - Un Ingreso puede asociarse a una Orden de Compra (`id_orden_compra`) o
 //        Nota de Egreso (`id_nota_egreso`) previamente creadas dentro de los
-//        últimos **15 días de antigüedad**.
+//        últimos **15 días de antigüedad** (la ventana de 15 días aplica
+//        **únicamente** a Órdenes de Compra y Notas de Egreso; **no aplica** a
+//        `compra` / `id_compra`).
+//      - Si un ingreso `'Sin procesar'` vinculado a `id_compra` se anula
+//        (`'Anulado'`), debe liberar la cantidad reservada en la `compra` para
+//        permitir generar un nuevo ingreso. En flujo inverso (`R75`), se permite
+//        asignar `id_compra` sobre un movimiento ya `'Procesado'` (solo el
+//        vínculo, sin alterar ítems ni stock).
 //      - Al guardar y terminar el registro de ítems, regresa automáticamente al
 //        listado principal, donde se puede exportar a PDF A4 o Ticket 80mm,
 //        editar (solo si `'Sin procesar'`), procesar (pasa a `'Procesado'`,
 //        bloqueando edición/anulación) o anular (`'Anulado'`).
 //
-// R51. Exclusión de Combos (`es_combo = false`):
-//      Los movimientos de almacén operan únicamente sobre productos físicos
-//      individuales. Tanto el selector Frontend como el Backend (`HTTP 400`)
-//      rechazan la inclusión de productos marcados con `es_combo = true`.
+// R51. Exclusión de Combos (`es_combo = false`) en Almacén y Compras:
+//      Tanto los movimientos de almacén como el módulo de Compras (`compra_detalle`)
+//      operan únicamente sobre productos físicos o presentaciones reales. Tanto
+//      el selector Frontend como el Backend (`HTTP 400`) rechazan la inclusión
+//      de productos marcados con `es_combo = true` (los combos se arman al vender).
 //
 // R52. Cálculo Exacto en Enteros (Céntimos) y Total Flexible (*Bottom-Up*):
 //      Los cálculos de línea y totales se ejecutan en enteros escalados
@@ -1969,14 +2081,17 @@ Table mensajeticket {
 //      de las líneas (excluyendo bonificaciones), indicando en UI la base
 //      aplicada (`Precio Costo` o `Precio Venta` según configuración).
 //
-// R53. Unicidad de Comprobante, Ítems y Baja Lógica:
-//      Para documentos distintos de Notas `52`/`53`, `(id_almacen_destino,
-//      nro_documento_sunat, id_proveedor)` es único entre registros no anulados
-//      (`uq_mov_almacen_comprobante_activo`). En `movimiento_almacen_detalle`,
-//      `(movimiento_almacen_id, presentacion_id, id_tipo_transaccion)` es único
-//      para filas activas (`uq_mov_almacen_det_pres_transaccion`), una
-//      presentación puede aparecer máximo 2 veces y toda eliminación es baja
-//      lógica (`activo = false`).
+// R53. Unicidad de Comprobante, Recepciones Parciales, Ítems y Baja Lógica:
+//      Para documentos distintos de Notas `52`/`53` y movimientos sin `id_compra`,
+//      `(id_almacen_destino, nro_documento_sunat, id_proveedor)` es único entre
+//      registros no anulados (`uq_mov_almacen_comprobante_activo`).
+//      - **Excepción por Recepción Parcial (`id_compra`):** Se permiten múltiples
+//        ingresos vinculados a una misma `id_compra` (recepciones parciales)
+//        siempre que la suma recibida no supere `compra_detalle.cantidad` (`R67`).
+//      En `movimiento_almacen_detalle`, `(movimiento_almacen_id, presentacion_id,
+//      id_tipo_transaccion)` es único para filas activas
+//      (`uq_mov_almacen_det_pres_transaccion`), una presentación puede aparecer
+//      máximo 2 veces y toda eliminación es baja lógica (`activo = false`).
 //
 // R54. Lotes Opcionales, Visibilidad de Precios y Stock en Salidas:
 //      En Ingresos, el `codigo_lote` y la `fecha_vencimiento` son opcionales.
@@ -1986,19 +2101,27 @@ Table mensajeticket {
 //      crea en `lotes` al procesar, y las salidas validan el `lote_id`
 //      seleccionado (`cantidad_disponible >= cantidad_base`) o `stock_actual`.
 //
-// R55. Procesamiento Atómico, Pagos y Auditoría (`procesamiento.service.js`):
-//      Dentro de `db.transaction` con bloqueos `FOR UPDATE`, registra el pago en
-//      `movimiento_almacen_pagos` (Contado `'12'` `PAGADO` o Crédito `'6'` en
-//      `N` cuotas `PENDIENTE`), actualiza `stock_actual` y kárdex `stock`,
-//      asigna correlativo atómico en `caja_serie_correlativo` para Notas
-//      `52`/`53`, marca `compra_orden = 'Atendida'` si aplica y persiste la
-//      trazabilidad en `auditoria_movimiento_stock` (`cantidad_anterior`,
-//      `cantidad_modificada`, `cantidad_actual`, `cantidad_grabada`).
+// R55. Procesamiento Atómico, Pagos Centralizados y Auditoría (`procesamiento.service.js`):
+//      Dentro de `db.transaction` con bloqueos `FOR UPDATE`:
+//      - Si el ingreso NO tiene `id_compra` vinculado, registra la obligación y
+//        sus cuotas en `cuentas_por_pagar` + `cuentas_por_pagar_detalle`
+//        (`origen = 'MOVIMIENTO_ALMACEN'`, Contado `'12'` `PAGADO` o Crédito `'6'`
+//        en `N` cuotas `PENDIENTE`).
+//      - Si el ingreso SÍ tiene `id_compra` vinculado, omite la creación de pagos
+//        (la obligación ya existe en `cuentas_por_pagar` con `compra_id`), actualiza
+//        `compra_detalle.cantidad_recibida` y `compra.estado_recepcion`.
+//      - Actualiza `stock_actual` y kárdex `stock`, asigna correlativo atómico en
+//        `caja_serie_correlativo` para Notas `52`/`53`, marca `compra_orden = 'Atendida'`
+//        si aplica y persiste la trazabilidad en `auditoria_movimiento_stock`.
 //
 // R56. Validación de Caja al Momento de Registrar:
-//      La verificación de turno de caja abierto del día (`caja_turnos`) se
-//      ejecuta al intentar registrar un nuevo Ingreso o Salida, sin bloquear la
-//      carga ni consulta del listado principal.
+//      En Ingresos (`tipo_movimiento = 1`), la verificación de turno de caja
+//      abierto (`caja_turnos`) se exige **únicamente** cuando se trata de una
+//      `NOTA DE INGRESO` (`52`), el movimiento **no** tiene `id_compra`
+//      vinculado y su pago usa `origen_fondo = 'CAJA_TURNO'` (`R85`). Los
+//      ingresos nacidos de `compra` o pagados vía `BANCO` / `CAJA_CHICA` no
+//      dependen de `caja_turnos`. Las Salidas (`53`) mantienen `R60`. Esta
+//      validación nunca bloquea la carga ni consulta del listado principal.
 //
 // R57. Estándares UI del Módulo y Prevención de Condiciones de Carrera:
 //      Modales de formulario con `variant="inline"` por defecto cubriendo la
@@ -2053,10 +2176,327 @@ Table mensajeticket {
 // R63. Egreso sin Registro de Pagos, Modal de Confirmación y Ciclo de Vida:
 //      Al guardar los cambios de ítems, el egreso regresa al listado en estado
 //      `'Sin procesar'` (pendiente de procesamiento). El egreso siempre se
-//      considera al contado, **no registra pagos** en `movimiento_almacen_pagos`
+//      considera al contado, **no registra pagos** en `cuentas_por_pagar`
 //      y se procesa mediante un modal de confirmación de salida (sin modal de
 //      crédito). Mantiene las mismas reglas de edición y anulación (`'Anulado'`)
 //      solo mientras permanezca en `'Sin procesar'`.
+//
+//
+// COMPRAS, CUENTAS POR PAGAR CENTRALIZADAS E INTEGRACIÓN CON ALMACÉN
+//
+// R64. Centralización de Cuentas por Pagar y Regla de No Duplicidad:
+//      Todo pago al contado (`'12'`) o al crédito (`'6'`) originado por una
+//      `compra` o por un `movimiento_almacen` de ingreso vive exclusivamente en
+//      `cuentas_por_pagar` (cabecera) y `cuentas_por_pagar_detalle` (cuotas y
+//      amortizaciones). Rige exclusividad estricta de origen:
+//      - Flujo con Compra (`compra` -> `movimiento_almacen`): La obligación se
+//        crea una sola vez al registrar la `compra` (`compra_id` presente,
+//        `movimiento_almacen_id = NULL`). Al vincular o generar un
+//        `movimiento_almacen` con `id_compra`, el almacén NO solicita método de
+//        pago, NO pide cuotas y NO crea otra cuenta por pagar.
+//      - Flujo directo de Almacén (sin `id_compra`): La obligación se crea al
+//        procesar el `movimiento_almacen` de ingreso (`movimiento_almacen_id`
+//        presente, `compra_id = NULL`).
+//      - Prohibición de ambos: Nunca pueden coexistir dos registros en
+//        `cuentas_por_pagar` (uno por `compra_id` y otro por `movimiento_almacen_id`)
+//        para una misma operación, reforzado por `CHECK` y índices únicos parciales.
+//
+// R65. Flexibilidad por Habilitación de Módulo (`empresa_modulos`) y Permisos:
+//      El módulo de Compras está protegido por `empresa_modulos` (`compras`) y
+//      permisos RBAC (`compras.ver`, `compras.crear`, `compras.editar`,
+//      `compras.anular`, `compras.pagar`, `compras.sire_sync`).
+//      - Si `compras` está activo para la empresa: `movimiento_almacen` permite
+//        vincular compras pendientes o generarse desde una compra en 1 clic,
+//        heredando proveedor, documento, ítems y condición financiera sin
+//        re-capturar pagos.
+//      - Si `compras` NO está activo: `movimiento_almacen` opera de forma
+//        autónoma sin depender de `compra`, gestionando sus pagos directamente
+//        contra `cuentas_por_pagar` (`origen = 'MOVIMIENTO_ALMACEN'`).
+//
+// R66. Compras Formales e Informales (`es_formal`, `tipo_origen`):
+//      `compra` soporta tanto comprobantes electrónicos/tributarios SUNAT
+//      (`es_formal = true`: Factura `01`, Boleta `03`, Nota de Crédito `07`,
+//      importados vía `XML`, `SIRE`, `OCR` o `MANUAL`) como compras informales
+//      o minoristas (`es_formal = false`: Notas de venta, tickets o recibos sin
+//      validez fiscal, con adjunto opcional de foto/PDF). Ambas generan detalle
+//      en `compra_detalle`, obligación en `cuentas_por_pagar` y habilitan el
+//      ingreso rápido a `movimiento_almacen` para alimentar stock y costos.
+//
+// R67. Homologación de Productos por Proveedor y Recepción en Almacén:
+//      Al importar comprobantes (`XML`, `OCR`, `SIRE`), el mapeo de ítems del
+//      proveedor hacia `(producto_id, presentacion_id)` internos se persiste en
+//      `productos_proveedores` (`codigo_sku_proveedor`) para auto-emparejar
+//      futuras compras del mismo proveedor. Al procesar ingresos vinculados en
+//      `movimiento_almacen`, se actualiza `compra_detalle.cantidad_recibida` y
+//      `compra.estado_recepcion` (`PENDIENTE`, `PARCIAL`, `RECIBIDO`).
+//      - PERMITIDO: Recepciones parciales sucesivas hasta cubrir `cantidad`.
+//      - BLOQUEADO: Procesar un ingreso de almacén que exceda la cantidad
+//        pendiente por recibir (`cantidad - cantidad_recibida`) de la compra,
+//        salvo autorización explícita de excedente.
+//
+// R68. Unicidad de Comprobante Formal por Proveedor (Anti-Duplicidad):
+//      Para compras con `es_formal = true` y `estado != 'ANULADO'`, la
+//      combinación `(branch_id, id_proveedor, tipo_comprobante_id, serie,
+//      correlativo)` es única (`uq_compra_formal_comprobante`).
+//      - PERMITIDO: Re-importar o registrar un comprobante solo si el previo
+//        fue `'ANULADO'`, o registrar compras informales (`es_formal = false`)
+//        con tickets/notas internas sin restricción SUNAT.
+//      - BLOQUEADO (`HTTP 409`): Registrar dos veces la misma Factura/Boleta
+//        del mismo proveedor (por ejemplo, subir XML y luego duplicar desde
+//        SIRE o registro manual).
+//
+// R69. Conciliación Automática Compra <-> SIRE (`compras_sire`):
+//      Al registrar una compra formal (`MANUAL`, `XML`, `OCR`) o al sincronizar
+//      `compras_sire`, el backend cruza por `(branch_id, ruc, tipo_comprobante,
+//      serie, correlativo)`.
+//      - PERMITIDO: Enlazar `compra.sire_id`, marcar `compras_sire.estado_reconciliacion
+//        = 'CONCILIADO'` y convertir un registro SIRE pendiente en `compra`.
+//      - BLOQUEADO / ALERTA: Si el total o moneda difieren respecto a SUNAT
+//        SIRE, se marca discrepancia y se bloquea la conciliación silenciosa
+//        hasta confirmación del usuario; tampoco se puede convertir dos veces
+//        el mismo `compras_sire` ya conciliado (`HTTP 409`).
+//
+// R70. Manejo de Detracciones (SPOT Perú):
+//      Cuando `compra.aplica_detraccion = true` (`tipo_codigos_detraccion`),
+//      `monto_detraccion` se calcula sobre `total` según el porcentaje vigente.
+//      - PERMITIDO: Registrar la obligación neta al proveedor (`total -
+//        monto_detraccion`) en `cuentas_por_pagar` o desglosar la cuota de
+//        detracción (Banco de la Nación) para no inflar la deuda comercial.
+//      - BLOQUEADO (`HTTP 400`): Aplicar detracción negativa o mayor al `total`,
+//        o marcar `aplica_detraccion = true` sin `codigo_detraccion` válido.
+//
+// R71. Compras en Moneda Extranjera (`USD` -> `PEN`):
+//      Si `compra.id_moneda != 'PEN'`, se exige y congela `tipo_cambio > 0`
+//      de la fecha de emisión (`tipo_cambio`).
+//      - PERMITIDO: Mantener `cuentas_por_pagar` en la moneda original (`USD`)
+//        y convertir automáticamente `precio_costo` y kárdex a moneda funcional
+//        (`PEN`) al ingresar a `movimiento_almacen`.
+//      - BLOQUEADO (`HTTP 400`): Guardar o procesar una compra en moneda
+//        extranjera sin tipo de cambio válido (`<= 0`).
+//
+// R72. Origen del Egreso en Pagos al Contado / Amortizaciones (`origen_fondo`):
+//      Todo pago marcado como `'PAGADO'` en `cuentas_por_pagar_detalle` debe
+//      declarar su `origen_fondo` (`BANCO`, `CAJA_TURNO`, `CAJA_CHICA`, `OTRO`).
+//      - PERMITIDO: Pagar desde Banco/Gerencia sin afectar turnos de cajeros, o
+//        desde `CAJA_TURNO` / `CAJA_CHICA` generando su egreso trazable en
+//        `caja_movimientos` / `caja_chica_movimientos`.
+//      - BLOQUEADO (`HTTP 400`): Usar `origen_fondo = 'CAJA_TURNO'` sin turno
+//        `'ABIERTA'` en la sucursal o cuando el monto supera el efectivo
+//        disponible en gaveta (`R34`).
+//
+// R73. Prorrateo de Flete y Validación de Costos (`monto_flete`):
+//      Si `compra.monto_flete > 0`, al generar o vincular `movimiento_almacen`,
+//      el flete se prorratea proporcionalmente (por valor o cantidad) en
+//      `movimiento_almacen_detalle.monto_flete` y `precio_costo`.
+//      - PERMITIDO: Alertar variaciones de costo > ±10% respecto a
+//        `presentaciones.precio_costo` y actualizar precios según `empresa_configuraciones`.
+//      - BLOQUEADO (`HTTP 400`): Ingresar ítems con `cantidad <= 0` o `precio_unitario < 0`.
+//
+// R74. Ciclo de Vida, Bloqueo de Anulación y Notas de Crédito (`07`):
+//      Ninguna `compra` ni `cuentas_por_pagar` se elimina físicamente (`R46`).
+//      - PERMITIDO: Editar o anular (`estado = 'ANULADO'`) una compra **únicamente**
+//        mientras `estado_recepcion = 'PENDIENTE'` y `cuentas_por_pagar.monto_pagado = 0`
+//        (anulando en cascada su `cuentas_por_pagar`).
+//      - BLOQUEADO (`HTTP 409`): Editar montos/ítems o anular directamente una
+//        compra que ya tenga ingresos procesados en almacén (`PARCIAL`/`RECIBIDO`)
+//        o pagos confirmados (`monto_pagado > 0`). En ese caso debe emitirse una
+//        Nota de Crédito de Compra (`tipo_comprobante_id = '07'`, referenciando
+//        `compra_referencia_id`) que reduzca `cuentas_por_pagar` y/o genere salida
+//        de devolución en almacén.
+//
+// R75. Flujo Inverso (Guía de Remisión primero, Factura después):
+//      Cuando la mercadería llega con Guía de Remisión (`09`) antes de la factura:
+//      - PERMITIDO: Registrar y procesar el `movimiento_almacen` con Guía `09`
+//        dejándolo pendiente de compra (`id_compra = NULL`), y luego crear la
+//        `compra` (`01`) vinculándola a ese `movimiento_almacen` existente
+//        (actualizando `movimiento_almacen.id_compra`, `compra.estado_recepcion = 'RECIBIDO'`
+//        y migrando/creando una única `cuentas_por_pagar` bajo `compra_id`).
+//      - BLOQUEADO (`HTTP 409`): Volver a mover stock al vincular un movimiento
+//        ya `'Procesado'`, o vincular un movimiento cuya obligación ya tenga
+//        pagos conflictivos sin consolidar en `cuentas_por_pagar`.
+//
+//
+// CUENTAS POR PAGAR (OBLIGACIONES, AMORTIZACIONES, VENCIMIENTOS Y EXTORNOS)
+//
+// R76. Invariante de Saldos, Concurrencia y Sincronización de Estados:
+//      Toda modificación sobre `cuentas_por_pagar` debe ejecutarse dentro de
+//      `db.transaction` adquiriendo bloqueo pesimista `FOR UPDATE` sobre la
+//      cabecera para evitar pagos concurrentes duplicados. Siempre se cumple:
+//      `saldo_pendiente = monto_total - monto_pagado`, y `estado` se deriva
+//      automáticamente (`PENDIENTE` si `monto_pagado = 0`, `PARCIAL` si
+//      `0 < monto_pagado < monto_total`, `PAGADO` si `monto_pagado = monto_total`),
+//      sincronizando `compra.estado_pago` cuando `origen = 'COMPRA'`.
+//      - PERMITIDO: Recalcular `monto_pagado` exclusivamente desde filas activas
+//        (`estado IN ('PAGADO', 'PARCIAL')`) de `cuentas_por_pagar_detalle`.
+//      - BLOQUEADO (`HTTP 400`/`409`): Alterar `saldo_pendiente` o `estado`
+//        manualmente, o permitir `monto_pagado > monto_total`.
+//
+// R77. Pagos Totales, Amortizaciones Parciales y Pagos Masivos por Proveedor:
+//      El detalle `cuentas_por_pagar_detalle` soporta cuotas programadas al
+//      crédito, pagos al contado y amortizaciones parciales sobre una cuota.
+//      - PERMITIDO: Abonar parcial o totalmente una cuota, o liquidar varias
+//        cuotas/facturas de un mismo proveedor en una sola operación agrupadas
+//        mediante `grupo_pago_id` (ej. un único abono bancario).
+//      - BLOQUEADO (`HTTP 400`/`409`): Registrar pagos con `monto <= 0`, sin
+//        `metodo_pago_id` u `origen_fondo`, por encima del `saldo_pendiente`,
+//        o sobre cuentas en estado `'PAGADO'` o `'ANULADO'`.
+//
+// R78. Reprogramación y Refinanciación de Cuotas:
+//      Las fechas y montos de cuotas aún no pagadas pueden ajustarse según
+//      acuerdo con el proveedor.
+//      - PERMITIDO: Modificar `fecha_programada` o dividir/reprogramar cuotas en
+//        estado `'PENDIENTE'` siempre que la suma de cuotas cubra exactamente el
+//        `monto_total` de `cuentas_por_pagar`.
+//      - BLOQUEADO (`HTTP 409`): Modificar o eliminar cuotas en estado `'PAGADO'`
+//        o `'PARCIAL'`, o generar un cronograma cuya suma difiera del total.
+//
+// R79. Extorno / Anulación de Pagos Registrados (Trazabilidad Contable):
+//      Ningún pago registrado en `cuentas_por_pagar_detalle` se elimina
+//      físicamente (`R46`).
+//      - PERMITIDO: Extornar un pago pasando su detalle a `estado = 'ANULADO'`
+//        con `motivo_anulacion` obligatorio, recalculando `monto_pagado`,
+//        `saldo_pendiente` y `estado` de la cabecera (`PAGADO`/`PARCIAL` ->
+//        `PARCIAL`/`PENDIENTE`), y generando movimiento compensatorio en caja si
+//        salió de `CAJA_TURNO` o `CAJA_CHICA`.
+//      - BLOQUEADO (`HTTP 409`): Eliminar filas de pago físicamente o extornar
+//        un pago de `CAJA_TURNO` cuyo turno ya esté `'CERRADA'` sin registrar
+//        el ajuste en caja administrativa/banco.
+//
+// R80. Aplicación de Notas de Crédito (`07`) en Cuentas por Pagar:
+//      Cuando se registra una Nota de Crédito de proveedor (`compra_referencia_id`),
+//      su importe reduce la obligación de la compra original.
+//      - PERMITIDO: Aplicar la Nota de Crédito contra el `saldo_pendiente` de
+//        la cuenta por pagar referenciada (registrando el ajuste en
+//        `cuentas_por_pagar_detalle`).
+//      - BLOQUEADO (`HTTP 400`): Aplicar una Nota de Crédito por un monto mayor
+//        al `saldo_pendiente` vigente de la factura origen sin registrar el
+//        excedente como saldo a favor/devolución.
+//
+// R81. Antigüedad de Saldos, Vencimientos y Control RBAC:
+//      Las cuotas `'PENDIENTE'` o `'PARCIAL'` con `fecha_programada < CURRENT_DATE`
+//      se clasifican dinámicamente como **Vencidas** para reportes de antigüedad
+//      (Por vencer, 1–15d, 16–30d, +30d) y alertas (`notificaciones`).
+//      El acceso exige permisos granulares: `cuentas_pagar.ver`,
+//      `cuentas_pagar.pagar`, `cuentas_pagar.reprogramar` y `cuentas_pagar.extornar`.
+//
+// R82. Anulación de Comprobante y Cascada sobre Crédito (`estado = 'ANULADO'`):
+//      Si una `compra` o `movimiento_almacen` origen es anulado posteriormente
+//      (`R74`), su crédito asociado en `cuentas_por_pagar` y todas sus cuotas
+//      pendientes en `cuentas_por_pagar_detalle` pasan atómicamente a
+//      `estado = 'ANULADO'` (registrando `motivo_anulacion`, `usuario_anulacion_id`
+//      y `fecha_anulacion`, con `saldo_pendiente = 0` para no sumar deuda activa).
+//      - PERMITIDO: Consultar y auditar el listado de cuentas anuladas mediante
+//        filtro específico (`estado = 'ANULADO'`), diferenciándolas visual y
+//        contablemente de las cuentas vigentes (`PENDIENTE`, `PARCIAL`, `PAGADO`).
+//      - BLOQUEADO (`HTTP 409`): Anular un comprobante que tenga cuotas ya
+//        `'PAGADO'` sin extornar/devolver previamente esos pagos, o registrar
+//        nuevos abonos sobre una cuenta por pagar `'ANULADO'`.
+//
+// R83. Registro de Pago de Cuota, Cuenta Usada, Nro. Operación y Abonos con Recálculo:
+//      Al abrir el registro de pago sobre una cuota pendiente:
+//      - **Monto por defecto:** El formulario precarga el saldo exacto de la
+//        cuota fraccionada (`monto - monto_pagado`).
+//      - **Cuenta usada y Nro. Operación:** Es obligatorio especificar la cuenta
+//        de origen (`origen_fondo` + `banco_id` cuando es transferencia/depósito/
+//        tarjeta/billetera, o `CAJA_TURNO`/`CAJA_CHICA` cuando es efectivo) y el
+//        `numero_operacion` para métodos bancarios/electrónicos.
+//      - **Lógica recomendada para Abonos Parciales (Split Inmutable + Recálculo):**
+//        Si el usuario abona un monto menor al de la cuota (`0 < abono < saldo_cuota`):
+//        1) La fila del abono se cierra como `'PAGADO'` por el monto exacto
+//           abonado (`monto = abono`, `monto_pagado = abono`), conservando su
+//           `fecha_pago`, `banco_id` y `numero_operacion` propios para auditoría.
+//        2) Se crea automáticamente una fila remanente (`cuota_padre_id`,
+//           `subcuota + 1`, `estado = 'PENDIENTE'`) por el saldo restante
+//           (`saldo_cuota - abono`) con su **nueva `fecha_programada` recalculada**
+//           (fecha ingresada por el usuario o `+ días de prórroga`, o la fecha
+//           original si no se reprograma), manteniendo intacta la suma total.
+//      - BLOQUEADO (`HTTP 400`): Pagar vía transferencia/depósito sin `banco_id`
+//        ni `numero_operacion`, o abonar `<= 0` o más que el `saldo_pendiente`.
+//
+// R84. Exportación Contable de Cuentas por Pagar (y Cobrar) — Genérico y Detallado:
+//      El módulo debe permitir exportar reportes en **Excel** y **PDF** con
+//      filtros obligatorios opcionales por **rango de fechas** (emisión,
+//      vencimiento o fecha de pago), **estado** (incluyendo detalle explícito de
+//      `'ANULADO'`) y **proveedor** (o **cliente** en su equivalente de Cuentas
+//      por Cobrar):
+//      - **Reporte Genérico (Resumido):** Totales consolidados por proveedor/cliente
+//        y comprobante (`monto_total`, `monto_pagado`, `saldo_pendiente`, estado
+//        y condición de vencimiento).
+//      - **Reporte Detallado (Contable):** Desglose cuota por cuota y abono por
+//        abono, incluyendo `numero_cuota`/`subcuota`, `fecha_programada`,
+//        `fecha_pago`, cuenta/banco usado (`banco_id`/`origen_fondo`),
+//        `numero_operacion`, estado (vigente/anulado) y motivo de anulación.
+//
+// R85. Tesorería de Cuentas por Pagar y Criterios de Aceptación por Cuenta (`origen_fondo`):
+//      Todo pago o abono en `cuentas_por_pagar_detalle` debe vincularse a una
+//      fuente de fondos real (`origen_fondo`) cumpliendo estrictamente los
+//      criterios de aceptación siguientes dentro de `db.transaction`:
+//      1. **`CAJA_CHICA` (Recomendado para compras informales/menores):**
+//         - **Criterios de aceptación:** Debe existir una sesión activa en
+//           `caja_chica_sesiones` (`estado = 'ABIERTA'`) en la sucursal y saldo
+//           suficiente (`caja_chica.monto_actual >= monto_a_pagar`).
+//         - **Efecto:** Inserta el egreso en `caja_chica_movimientos` enlazado al
+//           comprobante/CxP, actualiza `caja_chica.monto_actual` y guarda la
+//           referencia en `caja_movimiento_id`.
+//         - **Bloqueo (`HTTP 400`/`409`):** No hay sesión abierta de caja chica o
+//           el saldo de caja chica es insuficiente (`monto_actual < monto_a_pagar`).
+//      2. **`CAJA_TURNO` (Caja física POS — Restringido por permiso):**
+//         - **Criterios de aceptación:** El usuario debe contar con el permiso
+//           `cuentas_pagar.pagar_desde_caja_turno`, debe existir un turno
+//           `'ABIERTA'` en `caja_turnos` en la sucursal y el efectivo teórico en
+//           gaveta (`R35`) debe cubrir el pago (`efectivo_disponible >= monto_a_pagar`).
+//         - **Efecto:** Inserta un movimiento `EGRESO` en `caja_movimientos`
+//           (con `caja_arqueos` si aplica) y guarda su ID en `caja_movimiento_id`
+//           para que el cierre de turno cuadre al céntimo.
+//         - **Bloqueo (`HTTP 403`/`400`):** Sin permiso, sin turno abierto o
+//           saldo en efectivo insuficiente en gaveta (prohibido saldo negativo).
+//      3. **`BANCO` (Transferencia, Depósito, Cheque, Yape/Plin empresa — Por defecto para formales):**
+//         - **Criterios de aceptación:** Debe seleccionar una cuenta registrada
+//           en `bancos` (`banco_id` activo) **o permitir crear una cuenta/banco
+//           nuevo en línea** desde el mismo modal de pago (`bancos`: banco,
+//           número de cuenta, moneda), y exigir obligatoriamente el
+//           `numero_operacion` / número de referencia bancaria (no vacío).
+//         - **Efecto:** Registra el pago sin afectar `caja_turnos` ni `caja_chica`.
+//         - **Bloqueo (`HTTP 400`):** `banco_id` nulo/inactivo o `numero_operacion`
+//           vacío; opcionalmente alertar/bloquear si `(banco_id, numero_operacion)`
+//           ya fue usado en otro pago no anulado (anti-duplicidad de voucher).
+//      4. **`OTRO` (Fondo propio de Gerencia / Compensación):**
+//         - **Criterios de aceptación:** Solo permitido con observación/sustento
+//           obligatorio y permiso `cuentas_pagar.pagar`; no mueve cajas ni bancos.
+//
+// R86. Auditoría Inmutable de Compras y Cuentas por Pagar (`auditoria_compras` / `auditoria_cuentas_por_pagar`):
+//      Toda operación de creación, importación (`XML`, `OCR`, `SIRE`), edición,
+//      recepción en almacén, pago, abono parcial, reprogramación, aplicación de
+//      Nota de Crédito (`07`), extorno o anulación debe insertar de forma atómica
+//      un registro inmutable en `auditoria_compras` o `auditoria_cuentas_por_pagar`
+//      con usuario, timestamp, IP, estado anterior/nuevo, saldos antes/después y
+//      motivo/metadata.
+//      - **Bloqueo:** Ningún endpoint puede modificar o eliminar filas de
+//        `auditoria_compras` ni `auditoria_cuentas_por_pagar` (solo inserción y
+//        consulta para reportes de auditoría contable).
+//
+// R87. Bonificaciones e Ítems Gratuitos en Compras (`es_bonificacion`):
+//      `compra_detalle` soporta ítems bonificados/gratuitos (`es_bonificacion = true`,
+//      códigos de afectación gratuitos `11`–`16` o `FreeOfChargeIndicator` en
+//      XML UBL 2.1).
+//      - **PERMITIDO:** Incluir ítems bonificados para que pasen al ingreso de
+//        `movimiento_almacen` con `precio_costo = 0` sumando unidades reales al
+//        stock/kárdex.
+//      - **BLOQUEADO / EXENTO:** Los ítems con `es_bonificacion = true` nunca
+//        suman a `compra.subtotal`, `compra.igv`, `compra.total` ni a
+//        `cuentas_por_pagar.monto_total`.
+//
+// R88. Tolerancia de Redondeo en Totales (XML/SUNAT vs Cálculo Interno):
+//      En comprobantes importados (`XML`, `SIRE`, `OCR`), pueden existir
+//      diferencias menores de redondeo (ej. ± S/ 0.01 a S/ 0.05) entre la suma
+//      línea por línea y el total oficial emitido por el proveedor.
+//      - **PERMITIDO:** Aplicar una tolerancia configurable (por defecto ± S/ 0.05)
+//        respetando el `total` oficial del XML/SUNAT y registrando la diferencia
+//        en `compra.ajuste_redondeo` para que `cuentas_por_pagar.monto_total`
+//        coincida al céntimo con la factura real.
+//      - **BLOQUEADO (`HTTP 400`):** Importar o guardar una compra cuya diferencia
+//        entre suma de líneas y total declarado supere la tolerancia permitida
+//        sin corrección manual del usuario.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
