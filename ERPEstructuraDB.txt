@@ -1269,6 +1269,31 @@ Table caja_chica_arqueos {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table auditoria_caja_chica {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  caja_chica_id uuid [not null, ref: > caja_chica.id]
+  caja_chica_sesion_id uuid [ref: > caja_chica_sesiones.id]
+  movimiento_id uuid [ref: > caja_chica_movimientos.id]
+  usuario_id uuid [not null]
+  accion varchar(40) [not null, note: 'CREACION_CAJA | AJUSTE_FONDO | APERTURA_SESION | EGRESO | REEMBOLSO | DEVOLUCION | ANULACION_MOVIMIENTO | CIERRE_SESION']
+  saldo_anterior bigint [not null, default: 0, note: 'Saldo en céntimos (x100) antes de la operación']
+  monto_afectado bigint [not null, default: 0, note: 'Monto operado en céntimos (x100)']
+  saldo_nuevo bigint [not null, default: 0, note: 'Saldo en céntimos (x100) después de la operación']
+  estado_anterior varchar(30)
+  estado_nuevo varchar(30)
+  motivo text
+  metadata jsonb [note: 'Detalle extra: comprobante_id, banco_id, numero_operacion, diferencia_arqueo']
+  ip_origen varchar(45)
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (caja_chica_id, created_at) [name: "idx_aud_caja_chica_caja"]
+    (caja_chica_sesion_id, created_at) [name: "idx_aud_caja_chica_sesion"]
+    (branch_id, accion, created_at) [name: "idx_aud_caja_chica_branch_accion"]
+  }
+}
+
 
 // ============================================================
 // 7. COMPRAS, ABASTECIMIENTO Y SIRE
@@ -2497,6 +2522,101 @@ Table mensajeticket {
 //      - **BLOQUEADO (`HTTP 400`):** Importar o guardar una compra cuya diferencia
 //        entre suma de líneas y total declarado supere la tolerancia permitida
 //        sin corrección manual del usuario.
+//
+//
+// CAJA CHICA (FONDO FIJO, GASTOS MENORES, REPOSICIONES Y RENDICIÓN)
+//
+// R89. Fondo Fijo, Responsable Único y Apertura de Sesión (`caja_chica`, `caja_chica_sesiones`):
+//      Cada `caja_chica` pertenece a una sucursal (`branch_id`), tiene un
+//      responsable (`usuario_id`), un tope de fondo fijo (`monto_fondo_fijo`)
+//      y su saldo vigente (`monto_actual`).
+//      - PERMITIDO: Aperturar sesión (`estado = 'ABIERTA'`) heredando
+//        `monto_inicial = caja_chica.monto_actual` cuando está `activo = true` y
+//        no tiene otra sesión abierta.
+//      - BLOQUEADO (`HTTP 403`/`409`): Mantener dos sesiones `'ABIERTA'`
+//        simultáneas para la misma `caja_chica`, o que un usuario distinto al
+//        responsable (salvo `es_super_admin` o permiso `caja_chica.administrar`)
+//        la aperture u opere.
+//
+// R90. Control Estricto de Egresos y Sustento de Gastos (`caja_chica_movimientos`):
+//      Todo egreso (`EGRESO`) requiere sesión `'ABIERTA'`, `concepto` claro,
+//      categoría/motivo (gasto operativo menor, movilidad, compra informal o
+//      pago de `cuentas_por_pagar` vía `R85`) y sustento documentario
+//      (`tipo_comprobante_id` + `serie`/`correlativo`, o `foto_comprobante`/
+//      `archivo_pdf` obligatorio cuando supere el monto mínimo sin comprobante).
+//      - PERMITIDO: Registrar egresos dentro de `db.transaction` con bloqueo
+//        `FOR UPDATE` sobre `caja_chica`, descontando `monto_actual` y sumando
+//        `caja_chica_sesiones.monto_gastado` (con soporte opcional de desglose
+//        `subtotal` + `igv` = `total` para contabilidad).
+//      - BLOQUEADO (`HTTP 400`): Registrar un egreso con `total <= 0`, sin
+//        `concepto`, sin sesión `'ABIERTA'`, o mayor al saldo disponible
+//        (`total > monto_actual`, prohibido saldo negativo).
+//
+// R91. Control de Ingresos: Reposiciones, Devoluciones de Vuelto y Extornos:
+//      Todo ingreso a Caja Chica debe clasificarse por tipo de movimiento:
+//      1) `REEMBOLSO` / Reposición desde Banco o Caja Principal para restablecer
+//         el fondo operativo.
+//      2) `DEVOLUCION` (vuelto de una entrega a rendir o gasto menor previo).
+//      3) `EXTORNO` (ingreso compensatorio automático generado al extornar un
+//         pago en `cuentas_por_pagar` según `R79`).
+//      - PERMITIDO: Sumar a `caja_chica.monto_actual` y `caja_chica_sesiones.monto_reembolsado`
+//        (en `REEMBOLSO`, hasta restablecer `monto_fondo_fijo`, exigiendo
+//        `banco_id` y `numero_operacion` si proviene de transferencia bancaria).
+//      - BLOQUEADO (`HTTP 400`): Registrar ingresos `<= 0`, sin `concepto`/origen,
+//        o reponer por encima de `monto_fondo_fijo` sin autorización explícita
+//        de ampliación de fondo (`caja_chica.administrar`).
+//
+// R92. Integración sin Duplicidad con Compras y Cuentas por Pagar (`comprobante_id`):
+//      - PERMITIDO: Pagar compras o cuotas desde Cuentas por Pagar usando
+//        `origen_fondo = 'CAJA_CHICA'` (`R85`), insertando automáticamente el
+//        egreso en `caja_chica_movimientos` enlazado a `comprobante_id`; o
+//        registrar gastos directos con foto/comprobante.
+//      - BLOQUEADO (`HTTP 409`): Anular desde Caja Chica un movimiento que nació
+//        de `cuentas_por_pagar`; debe hacerse mediante **Extorno en Cuentas por
+//        Pagar (`R79`)**, el cual genera el ingreso compensatorio en Caja Chica
+//        automáticamente.
+//
+// R93. Arqueo, Rendición y Cierre de Sesión (`caja_chica_arqueos`, `caja_chica_totales`):
+//      Al cerrar (`estado = 'CERRADA'`), el sistema calcula
+//      `monto_sistema = monto_inicial + monto_reembolsado - monto_gastado`,
+//      registra el conteo físico en `caja_chica_arqueos` y persiste
+//      `diferencia = monto_declarado - monto_sistema` en `caja_chica_totales`.
+//      - PERMITIDO: Cerrar la sesión con arqueo completo y exportar el reporte
+//        de rendición de gastos (con adjuntos para contabilidad).
+//      - BLOQUEADO (`HTTP 400`/`409`): Cerrar una sesión ya `'CERRADA'`,
+//        declarar `monto_declarado = 0` cuando `monto_sistema > 0` sin
+//        justificación, o modificar movimientos de una sesión ya cerrada.
+//
+// R94. Anulación Lógica de Movimientos y Permisos RBAC:
+//      Ningún movimiento de `caja_chica_movimientos` se elimina físicamente
+//      (`R46`). Solo se anula (`estado = 'ANULADO'`) mientras la sesión siga
+//      `'ABIERTA'` (revirtiendo `monto_actual` y `monto_gastado` atómicamente).
+//      Exige permisos granulares: `caja_chica.ver`, `caja_chica.aperturar`,
+//      `caja_chica.gastar`, `caja_chica.reembolsar`, `caja_chica.cerrar`,
+//      `caja_chica.anular` y `caja_chica.administrar`.
+//
+// R95. Reportes y Exportación Contable de Caja Chica (Excel y PDF):
+//      El módulo debe exportar reportes filtrables por **rango de fechas**,
+//      **caja chica / sesión**, **usuario responsable**, **tipo de movimiento**
+//      (`EGRESO`, `REEMBOLSO`, `DEVOLUCION`, `EXTORNO`), **proveedor** y
+//      **estado** (incluyendo detalle explícito de `'ANULADO'`):
+//      - **Reporte Genérico (Resumen de Sesión / Rendición):** Fondo fijo,
+//        saldo inicial, total reposiciones, total gastos, saldo teórico vs
+//        arqueo declarado y diferencia (`sobrante`/`faltante`).
+//      - **Reporte Detallado (Contable / Libro de Gastos):** Movimiento por
+//        movimiento con fecha/hora, tipo, concepto, proveedor/RUC, comprobante
+//        (`tipo`, `serie-correlativo`), `subtotal`/`igv`/`total`, método/banco
+//        y `numero_operacion`, indicador de sustento adjunto (`foto_comprobante`
+//        /`archivo_pdf`) y estado (vigente/anulado).
+//
+// R96. Auditoría Inmutable de Caja Chica (`auditoria_caja_chica`):
+//      Toda creación o ajuste de fondo fijo, apertura o cierre de sesión,
+//      egreso, reembolso, devolución o anulación de movimiento debe registrar
+//      atómicamente una fila inmutable en `auditoria_caja_chica` con usuario,
+//      timestamp, IP, `saldo_anterior`, `monto_afectado`, `saldo_nuevo`, estados
+//      y `metadata`.
+//      - **Bloqueo:** Ningún endpoint puede modificar o eliminar filas de
+//        `auditoria_caja_chica` (solo inserción y consulta de auditoría).
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
