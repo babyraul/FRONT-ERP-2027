@@ -15,15 +15,14 @@ FRONT/
 │   └── MODAL_ACTION_SECTION_GUIDE.md
 ├── public/                       # Activos estáticos públicos (logos, favicons e íconos)
 │   ├── images/                   # Logotipos de la aplicación, marcas y medios de pago
-│   ├── rive/                     # Activos de animación Rive
 │   └── icon.ico                  # Favicon del sistema
 ├── server/                       # Microservicio Node.js auxiliar para envíos de correo
 │   └── emailServer.js            # Servidor Express + Nodemailer (puerto 3001)
 ├── src/                          # Código fuente principal de la aplicación React
 │   ├── components/               # Componentes reutilizables de UI y layout general
-│   │   ├── layout/               # Componentes estructurales (Layout, Navbar, Sidebar, ProtectedRoute)
+│   │   ├── layout/               # Componentes estructurales (Layout, Navbar, Sidebar, ProtectedRoute, menuUtils)
 │   │   ├── ThemeToggle.jsx       # Selector de tema claro/oscuro
-│   │   └── ui/                   # Componentes atómicos (DataTable, Modal, Can, Button, PageHeader, etc.)
+│   │   └── ui/                   # Componentes atómicos (DataTable, Modal, ActionSection, RowActionMenu, Can, Button, PageHeader, etc.)
 │   ├── hooks/                    # Hooks personalizados (usePermission.js, useTheme.js)
 │   ├── modules/                  # Arquitectura modular por dominios de negocio
 │   │   ├── auth/                 # Autenticación y Login
@@ -35,7 +34,9 @@ FRONT/
 │   │   ├── facturacion/          # Emisión y gestión de facturación electrónica
 │   │   ├── gestionVentas/        # Listado de ventas, vales y preventas
 │   │   ├── manager/              # Administración del Sistema (Multi-tenant, roles, permisos, sedes)
-│   │   ├── productos/            # Gestión de Catálogo y presentaciones
+│   │   ├── movimientosAlmacen/   # Gestión de ingresos/salidas de almacén, compras y auditoría
+│   │   ├── notificaciones/       # Campana y centro de notificaciones in-app
+│   │   ├── productos/            # Gestión de Catálogo, presentaciones, precios masivos y consultador
 │   │   ├── proveedores/          # Directorio de Proveedores
 │   │   ├── reportes/             # Reportes analíticos y gráficos
 │   │   ├── stock/                # Control de Stock y Kárdex
@@ -85,9 +86,12 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 | `/vender` | `<Vender />` (`modules/vender`) | Dentro de `<Layout />` | Punto de venta (POS) para armado de pedidos y pre-ventas. |
 | `/vender/pagar`, `/pagar` | `<Pagar />` (`modules/vender`) | Dentro de `<Layout />` | Pantalla de cobro, medios de pago y emisión de comprobante. |
 | `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos, filtros por categoría, búsqueda y CRUD básico. |
+| `/precios` | `<PreciosMasivos />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.editar">` | Edición masiva atómica de precios por presentación. |
+| `/consulta-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.ver">` | Consultador rápido de precios de productos y presentaciones. |
+| `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute>` | Alias protegido dinámicamente del consultador de precios. |
 | `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de paquetes comerciales/combos, stock dinámico, precios y edición de composición. |
 | `/stock` | `<Stock />` (`modules/stock`) | `<ProtectedRoute requirePermission="stock.ver">` | Control de stock actual, ajustes manuales, carga masiva y kárdex. |
-| `/movimientos-almacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute requirePermission="movalmacen.ver">` | Gestión de ingresos y salidas de almacén, control de lotes, pagos/crédito, auditoría de stock e impresión. |
+| `/movalmacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute>` | Gestión de ingresos y salidas de almacén, control de lotes, pagos/crédito, auditoría de stock e impresión. |
 | `/clientes` | `<Clientes />` (`modules/clientes`) | `<ProtectedRoute>` | Directorio de clientes con filtros por RUC/Nombre y exportación. |
 | `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y listado de comprobantes emitidos con DataTable y filtros de fecha. |
 | `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` | Gestión y consulta de comprobantes electrónicos. |
@@ -114,9 +118,10 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 
 ### A. Layout y Estructura Global
 * **`<Layout />`** ([`FRONT/src/components/layout/Layout.jsx`](FRONT/src/components/layout/Layout.jsx)): Envoltorio principal que estructura el `Sidebar` lateral colapsable, el `Navbar` superior y el área de contenido (`<Outlet />`).
-* **`<Navbar />`** ([`FRONT/src/components/layout/Navbar.jsx`](FRONT/src/components/layout/Navbar.jsx)): Barra de navegación superior con selector dinámico de sucursales activas, switch de tema claro/oscuro y menú de perfil de usuario.
+* **`<Navbar />`** ([`FRONT/src/components/layout/Navbar.jsx`](FRONT/src/components/layout/Navbar.jsx)): Barra de navegación superior con breadcrumb dinámico, paleta de comandos (`Ctrl+K`), campana de notificaciones (`<NotificacionesBell />`), selector de sucursales activas, switch de tema claro/oscuro y menú de perfil de usuario.
 * **`<Sidebar />`** ([`FRONT/src/components/layout/Sidebar.jsx`](FRONT/src/components/layout/Sidebar.jsx)): Menú lateral dinámico que renderiza las opciones según los permisos devueltos por el backend (`/auth/menu`).
 * **`<ProtectedRoute />`** ([`FRONT/src/components/layout/ProtectedRoute.jsx`](FRONT/src/components/layout/ProtectedRoute.jsx)): Componente guardián que bloquea el acceso si no hay token o si el usuario no tiene permisos suficientes.
+* **`menuUtils.js`** ([`FRONT/src/components/layout/menuUtils.js`](FRONT/src/components/layout/menuUtils.js)): Utilidades para normalizar el árbol de navegación (`buildNavData`) y resolver breadcrumbs (`resolveBreadcrumb`).
 * **`<ThemeToggle />`** ([`FRONT/src/components/ThemeToggle.jsx`](FRONT/src/components/ThemeToggle.jsx)): Botón de alternancia entre tema visual claro y oscuro con persistencia en `localStorage`.
 
 ### B. Componentes Reutilizables de UI (`components/ui`)
@@ -126,11 +131,12 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 * **`<Can />`** ([`FRONT/src/components/ui/Can.jsx`](FRONT/src/components/ui/Can.jsx)): Renderizador condicional según permisos de usuario (`hasPermission(permission)`).
 * **`<ErrorBoundary />` / `<RouteErrorBoundary />`** ([`FRONT/src/components/ui/ErrorBoundary.jsx`](FRONT/src/components/ui/ErrorBoundary.jsx)): Captura y recuperación ante excepciones imprevistas en el ciclo de vida de React o en las rutas.
 * **`<ToastContainer />`** ([`FRONT/src/components/ui/ToastContainer.jsx`](FRONT/src/components/ui/ToastContainer.jsx)): Contenedor flotante de notificaciones informativas, de éxito o error.
-* **Otros primitivos UI (`components/ui`):** `ActionButtons.jsx`, `ActionSection.jsx`, `Button.jsx`, `DateRangeFilter.jsx`, `PageHeader.jsx` y `SearchableSelect.jsx`.
+* **Otros primitivos UI (`components/ui`):** `ActionButtons.jsx`, `Button.jsx`, `DateRangeFilter.jsx`, `PageHeader.jsx`, `RowActionMenu.jsx` y `SearchableSelect.jsx`.
 
 ### C. Modales de Gestión Administrativa (`modules/manager/components`)
 * **`<EmpresaModal />`**: Alta y edición de empresas con consulta automática de RUC en SUNAT vía API.
 * **`<EmpresaModulosModal />`**: Modal interactivo de asignación de módulos contratados por empresa.
+* **`<EmpresaConfiguracionesModal />`**: Gestión de flags y configuraciones específicas por empresa.
 * **`<SucursalModal />`**: Formulario de creación y modificación de sucursales/sedes.
 * **`<AlmacenModal />`**: Creación y edición de almacenes físicos.
 * **`<CajaModal />`**: Mantenimiento de cajas registradoras y vinculación con tipos de comprobantes.
@@ -139,12 +145,17 @@ La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](
 * **`<RolModal />`**: Gestión del catálogo de roles del sistema.
 * **`<RolPermisosModal />`**: Matriz de permisos por módulo asignables a roles.
 * **`<ModuloModal />`**: Catálogo de módulos y rutas del sistema.
+* **`<ModuloPermisosModal />`**: Gestión de permisos asociados a un módulo específico.
 
 ### D. Modales del Módulo de Caja (`modules/caja/components`)
 * **`<AperturaTurnoModal />`**: Identificación de caja física, verificación de series fiscales e inicialización de fondo en efectivo (`monto_apertura`).
 * **`<MovimientoModal />`**: Registro transaccional de ingresos o egresos manuales con desglose de denominaciones (`caja_arqueos`) y validación de saldo disponible.
 * **`<CierreTurnoModal />`**: Cierre de turno y liquidación con desglose interactivo de billetes/monedas (Opción 1), validación de efectivo físico (VAL-DUR-02 Opción B) y declaración por método de pago.
 * **`<DetalleTurnoModal />`**: Visualización del balance del turno por métodos de pago (`caja_turno_pagos`), fondo de apertura y tarjetas analíticas del snapshot de cierre (`caja_turnos_resumen`).
+
+### E. Componentes de Movimientos de Almacén y Notificaciones
+* **`<MovimientoIngresoModal />`**, **`<MovimientoSalidaModal />`** y **`<CreditFormModal />`** (`modules/movimientosAlmacen/components`): Registro y procesamiento de ingresos, salidas y condiciones de crédito/cuotas de almacén (apoyado por `utils/movimientoPrint.js`).
+* **`<NotificacionesBell />`** ([`FRONT/src/modules/notificaciones/components/NotificacionesBell.jsx`](FRONT/src/modules/notificaciones/components/NotificacionesBell.jsx)): Campana en el `Navbar` con badge de no leídas, listado desplegable y marcado individual/masivo como leídas.
 
 ---
 
@@ -197,7 +208,9 @@ Los módulos de gestión (`modules/manager/controllers/`) implementan la arquite
 | **`combosController`** | [`FRONT/src/modules/combos/controller/combos.js`](FRONT/src/modules/combos/controller/combos.js) | CRUD de combos promocionales (`/combos`). |
 | **`facturacionController`** | [`FRONT/src/modules/facturacion/controllers/facturacion.js`](FRONT/src/modules/facturacion/controllers/facturacion.js) | Operaciones de facturación electrónica. |
 | **`stockController`** | [`FRONT/src/modules/stock/controllers/stock.js`](FRONT/src/modules/stock/controllers/stock.js) | Control de stock, ajustes, reinicio masivo, carga masiva y kárdex (`/stock/*`). |
-| **`productoController`** | [`FRONT/src/modules/productos/controllers/producto.js`](FRONT/src/modules/productos/controllers/producto.js) | `GET /productos`<br>`GET /productos/:id`<br>`POST /productos`<br>`PUT /productos/:id`<br>`DELETE /productos/:id` |
+| **`movalmacenController`** | [`FRONT/src/modules/movimientosAlmacen/controllers/movalmacen.js`](FRONT/src/modules/movimientosAlmacen/controllers/movalmacen.js) | `GET /movalmacen`<br>`GET /movalmacen/catalogos`<br>`GET /movalmacen/:id`<br>`GET /movalmacen/:id/auditoria`<br>`POST /movalmacen`<br>`POST /movalmacen/desde-compra/:compraId`<br>`PATCH /movalmacen/:id`<br>`DELETE /movalmacen/:id`<br>`POST /movalmacen/:id/detalles`<br>`PUT /movalmacen/:id/detalles/bulk`<br>`DELETE /movalmacen/:id/detalles/:detId`<br>`POST /movalmacen/:id/procesar` |
+| **`notificacionesController`** | [`FRONT/src/modules/notificaciones/controllers/notificaciones.js`](FRONT/src/modules/notificaciones/controllers/notificaciones.js) | `GET /notificaciones`<br>`GET /notificaciones/resumen`<br>`POST /notificaciones/:id/marcar-leida`<br>`POST /notificaciones/marcar-todas-leidas` |
+| **`productoController`** | [`FRONT/src/modules/productos/controllers/producto.js`](FRONT/src/modules/productos/controllers/producto.js) | `GET /productos`<br>`GET /productos/:id`<br>`GET /productos/:id/kardex`<br>`GET /productos/precios`<br>`PUT /productos/precios/masivo`<br>`POST /productos`<br>`PUT /productos/:id`<br>`DELETE /productos/:id` |
 | **`clienteController`** | [`FRONT/src/modules/clientes/controllers/cliente.js`](FRONT/src/modules/clientes/controllers/cliente.js) | `GET /clientes`<br>`GET /clientes/:id`<br>`POST /clientes`<br>`PUT /clientes/:id`<br>`DELETE /clientes/:id` |
 | **`proveedorController`** | [`FRONT/src/modules/proveedores/controllers/proveedor.js`](FRONT/src/modules/proveedores/controllers/proveedor.js) | `GET /proveedores`<br>`GET /proveedores/:id`<br>`POST /proveedores`<br>`PUT /proveedores/:id`<br>`DELETE /proveedores/:id` |
 | **`venderController`** | [`FRONT/src/modules/vender/controllers/venderController.js`](FRONT/src/modules/vender/controllers/venderController.js) | `POST /preventas`<br>`PUT /preventas/:id`<br>`POST /ventas`<br>`GET /clientes?q=`<br>`GET /utils/consulta-documento/:tipo/:numero` |
