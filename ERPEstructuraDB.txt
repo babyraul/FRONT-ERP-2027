@@ -1,7 +1,7 @@
 // ============================================================================
 // pERP-2027 — ESTRUCTURA DE BASE DE DATOS Y REGLAS DE NEGOCIO
 // Motor: PostgreSQL 18 | ORM: Drizzle ORM (BACK/src/db/schema.js)
-// Escala monetaria: PRECIO = x100 (céntimos) | VOLUMEN = x1,000,000
+// Escala monetaria: PRECIO = x100 (céntimos) | COSTO_UNITARIO = x10,000 (4 dec.) | VOLUMEN = x1,000,000
 // ============================================================================
 
 
@@ -366,7 +366,7 @@ Table tipo_stock {
 
 Table tipo_factores {
   id serial [pk, not null]
-  codigo varchar(50) [not null, unique, note: 'PRECIO=100, VOLUMEN=1000000']
+  codigo varchar(50) [not null, unique, note: 'PRECIO=100, COSTO_UNITARIO=10000, VOLUMEN=1000000']
   valor integer [not null]
   descripcion text
   updated_at timestamp [default: `now()`]
@@ -521,6 +521,9 @@ Table productos {
   es_insumo boolean [default: false]
   es_producido boolean [default: false]
   es_combo boolean [default: false]
+  maneja_lotes boolean [not null, default: false, note: 'Exige codigo_lote y fecha_vencimiento en ingresos y despacho FEFO (R136, R141)']
+  maneja_series boolean [not null, default: false, note: 'Exige número de serie/IMEI único 1-a-1 en lotes con es_serie=true (R138, R141)']
+  dias_alerta_vencimiento integer [not null, default: 30, note: 'Días previos al vencimiento para alertas en notificaciones (R137)']
   unidad_medida_id varchar(5)
   activo boolean [default: true]
   sincronizado boolean [default: false]
@@ -550,10 +553,15 @@ Table presentaciones {
   precio_especial bigint [default: 0, note: 'En céntimos (x100)']
   precio_otros bigint [default: 0, note: 'En céntimos (x100)']
   descuento_predefinido bigint [default: 0]
+  fecha_inicio_descuento timestamptz [note: 'Vigencia opcional de descuento/promoción validada por reloj del servidor (R117)']
+  fecha_fin_descuento timestamptz [note: 'Fecha de fin automática de descuento/promoción (R117)']
+  margen_minimo_porcentaje numeric(6,2) [default: 0, note: 'Margen mínimo permitido sobre costo para alertas/bloqueos (R115)']
   activo boolean [default: true]
   sincronizado boolean [default: false]
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
+
+  Note: 'Única fuente de verdad de precios, márgenes y descuentos vigentes por presentación. Restricciones: multiplica_por >= 1, UNIQUE (producto_uuid, UPPER(TRIM(nombre))) WHERE activo = true y cod_barra único por empresa (R115-R117, R122, R127).'
 }
 
 Table productos_proveedores {
@@ -610,13 +618,16 @@ Table recetas_detalles {
 
 Table lotes {
   id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid [not null]
   branch_id uuid [not null]
   almacen_id uuid
   producto_id uuid [not null]
   id_usuario uuid [not null]
   movimiento_almacen_id uuid
   movimiento_almacen_detalle_id uuid
-  codigo_lote varchar(100) [not null]
+  codigo_lote varchar(100) [not null, note: 'Código de lote o número de serie/IMEI cuando es_serie = true']
+  es_serie boolean [not null, default: false, note: 'true = trazabilidad individual 1-a-1 (cantidad_inicial = 1 * factorVolumen, R138)']
+  documento_salida_id uuid [note: 'ID de venta/salida que despachó la serie (trazabilidad de garantía/devolución, R138)']
   fecha_fabricacion date
   fecha_vencimiento date
   costo_unitario bigint [not null, default: 0]
@@ -625,6 +636,14 @@ Table lotes {
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
+
+  indexes {
+    (branch_id, almacen_id, producto_id, codigo_lote) [unique, name: "uq_lotes_almacen_producto_codigo"]
+    (empresa_id, producto_id, codigo_lote) [unique, name: "uq_lotes_serie_empresa", note: 'Índice único parcial WHERE es_serie = true (R138)']
+    (branch_id, almacen_id, producto_id, fecha_vencimiento) [name: "idx_lotes_fefo"]
+  }
+
+  Note: 'Control unificado de Lotes (FEFO/vencimientos) y Números de Serie/IMEI (es_serie=true) sin tablas paralelas (R121, R136-R138).'
 }
 
 Table stock {
@@ -635,7 +654,7 @@ Table stock {
   cantidad bigint [not null, default: 0]
   multiplica_por integer [default: 1]
   cantidad_base bigint [default: 0, note: 'Escalado por factorVolumen (x1,000,000)']
-  saldo bigint [default: 0, note: 'Saldo histórico en kárdex tras movimiento']
+  saldo bigint [default: 0, note: 'Saldo histórico físico en kárdex operativo tras movimiento']
   documento_id uuid
   documento varchar(100)
   tipo_mov integer [note: '1=Entrada, 2=Salida/Venta, etc.']
@@ -643,11 +662,12 @@ Table stock {
   usuario_id uuid
   branch_id uuid
   almacen_id uuid
+  idempotency_key varchar(128) [note: 'Restricción única parcial por (branch_id, idempotency_key) en ajustes/cargas manuales (R113)']
   sincronizado boolean [default: false]
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 
-  Note: 'Kárdex inmutable de movimientos de inventario.'
+  Note: 'Kárdex Operativo / Físico inmutable (stock puro en tiempo real: incluye formales, vales VL, compras informales, mermas y ajustes).'
 }
 
 Table stock_actual {
@@ -657,10 +677,175 @@ Table stock_actual {
   producto_id uuid [not null]
   presentacion_id uuid [not null]
   lotes_id uuid
-  saldo_actual bigint [not null, default: 0, note: 'Saldo vigente en unidades base escaladas (x1,000,000)']
+  saldo_actual bigint [not null, default: 0, note: 'Saldo físico vigente en unidades base escaladas (x1,000,000)']
   sincronizado boolean [default: false]
   created_at timestamptz [default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  Note: 'Saldo físico operativo en tiempo real para POS y almacén. Índice único UNIQUE NULLS NOT DISTINCT (branch_id, almacen_id, producto_id, presentacion_id, lotes_id) y CHECK (saldo_actual >= 0) (R120).'
+}
+
+
+// ============================================================
+// 4B. KÁRDEX TRIBUTARIO VALORIZADO (FORMATO 13.1 SUNAT + OUTBOX)
+// ============================================================
+
+Table kardex_tributario_outbox {
+  id bigserial [pk, not null]
+  empresa_id uuid [not null]
+  branch_id uuid [not null]
+  almacen_id uuid [not null]
+  producto_id uuid [not null]
+  stock_operativo_id uuid [note: 'Vínculo opcional 1-a-1 con stock (Kárdex Operativo)']
+  documento_id uuid [not null]
+  tipo_origen varchar(30) [not null, note: 'VENTA | ANULACION_VENTA | COMPRA | MOV_ALMACEN | TRANSFERENCIA | SALDO_INICIAL | AJUSTE_TRIBUTARIO']
+  fecha_documento timestamp [not null]
+  payload_jsonb jsonb [not null, note: 'Snapshot inmutable de cantidades base, presentación, costos PEN, tipo comprobante, serie/número y operación SUNAT']
+  estado varchar(25) [not null, default: `'PENDIENTE'`, note: 'PENDIENTE | PROCESANDO | PROCESADO | ERROR | RECALCULO_PENDIENTE']
+  intentos integer [not null, default: 0]
+  ultimo_error text
+  created_at timestamptz [not null, default: `now()`]
+  processed_at timestamptz
+
+  indexes {
+    (estado, fecha_documento, id) [name: "idx_kardex_outbox_cola"]
+    (branch_id, almacen_id, producto_id, estado) [name: "idx_kardex_outbox_producto"]
+    (stock_operativo_id) [unique, name: "uq_kardex_outbox_stock_op"]
+  }
+
+  Note: 'Cola transaccional ACID (Transactional Outbox). Se inserta dentro de la misma db.transaction del POS/Almacén sin bloquear capas PEPS ni saldos tributarios.'
+}
+
+Table kardex_tributario_saldo {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid [not null]
+  branch_id uuid [not null]
+  almacen_id uuid [not null]
+  producto_id uuid [not null]
+  saldo_fisico_tributario bigint [not null, default: 0, note: 'Saldo tributario vigente en unidad base (x1,000,000)']
+  costo_promedio_actual bigint [not null, default: 0, note: 'Costo promedio ponderado vigente por unidad base en PEN (x10,000)']
+  costo_total_actual bigint [not null, default: 0, note: 'Valorización tributaria vigente en PEN (x100)']
+  ultima_fecha_documento timestamp [note: 'Permite detectar automáticamente documentos rezagados que requieren recálculo asíncrono']
+  ultima_secuencia_kardex bigint [not null, default: 0]
+  requiere_recalculo boolean [not null, default: false]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (branch_id, almacen_id, producto_id) [unique, name: "uq_kardex_trib_saldo_clave"]
+    (requiere_recalculo) [name: "idx_kardex_trib_saldo_recalculo"]
+  }
+
+  Note: 'Estado valorizado vigente O(1) por producto/almacén. Evita escanear particiones históricas al procesar cada movimiento.'
+}
+
+Table kardex_tributario {
+  id uuid [not null, default: `gen_random_uuid()`]
+  secuencia_kardex bigserial [not null, note: 'Orden cronológico determinístico para Formato 13.1 SUNAT']
+  empresa_id uuid [not null]
+  branch_id uuid [not null]
+  almacen_id uuid [not null]
+  producto_id uuid [not null]
+  presentacion_id uuid [note: 'Referencia comercial de la presentación operada']
+  multiplica_por integer [not null, default: 1, note: 'Snapshot de presentaciones.multiplica_por']
+  lotes_id uuid
+  stock_operativo_id uuid [note: 'Trazabilidad hacia stock (Kárdex Operativo)']
+  outbox_id bigint [not null, note: 'Idempotencia estricta: cada evento de outbox genera un asiento único']
+  kardex_origen_id uuid [note: 'Referencia al asiento tributario original en anulaciones/devoluciones para heredar costo histórico']
+  documento_id uuid
+  fecha_documento timestamp [not null, note: 'Clave de particionamiento mensual (PARTITION BY RANGE) y orden tributario']
+  tipo_comprobante_id varchar(2) [not null, note: 'Tabla 10 SUNAT: 01 Factura, 03 Boleta, 07 NC, 09 Guía, 00 Otros']
+  serie_documento varchar(10)
+  numero_documento varchar(20)
+  codigo_operacion_sunat varchar(2) [not null, note: 'Tabla 12 SUNAT: 01 Venta, 02 Compra, 05 Dev. recibida, 06 Dev. entregada, 11 Transferencia, 16 Saldo inicial, 99 Otros']
+  tipo_mov integer [not null, note: '1=Entrada, 2=Salida']
+  metodo_valuacion varchar(20) [not null, default: `'PROMEDIO_PONDERADO'`, note: 'PROMEDIO_PONDERADO | PEPS (congelado por ejercicio fiscal)']
+  cantidad_presentacion bigint [not null, default: 0, note: 'Cantidad en la presentación comercial operada']
+  cantidad_base bigint [not null, default: 0, note: 'Cantidad convertida a unidad base del producto (x1,000,000)']
+  costo_unitario_base bigint [not null, default: 0, note: 'Costo unitario base en PEN (x10,000 - 4 decimales)']
+  costo_total bigint [not null, default: 0, note: 'Costo total del movimiento en PEN (x100 - céntimos)']
+  saldo_fisico_tributario bigint [not null, default: 0, note: 'Saldo físico tributario tras movimiento en unidad base (x1,000,000)']
+  saldo_costo_unitario bigint [not null, default: 0, note: 'Costo unitario resultante del saldo en PEN (x10,000)']
+  saldo_costo_total bigint [not null, default: 0, note: 'Valor total del inventario tras movimiento en PEN (x100)']
+  moneda_funcional varchar(3) [not null, default: `'PEN'`]
+  concepto varchar(255)
+  usuario_id uuid
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (id, fecha_documento) [pk]
+    (branch_id, almacen_id, producto_id, fecha_documento, secuencia_kardex) [name: "idx_kardex_trib_13_1"]
+    (outbox_id, fecha_documento) [unique, name: "uq_kardex_trib_outbox"]
+    (documento_id) [name: "idx_kardex_trib_documento"]
+  }
+
+  Note: 'Libro de Inventario Permanente Valorizado (Formato 13.1 SUNAT). Particionado mensualmente por fecha_documento en PostgreSQL 18 para soportar >30,000 filas/día (~11M/año) sin degradación.'
+}
+
+Table kardex_capas_fifo {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid [not null]
+  branch_id uuid [not null]
+  almacen_id uuid [not null]
+  producto_id uuid [not null]
+  lote_id uuid
+  kardex_entrada_id uuid [not null, note: 'Referencia al movimiento de entrada en kardex_tributario que originó esta capa']
+  fecha_ingreso timestamp [not null, default: `now()`]
+  secuencia_kardex bigint [not null, note: 'Secuencia de ordenamiento FIFO determinístico']
+  cantidad_inicial_base bigint [not null, default: 0, note: 'Unidades base iniciales (x1,000,000)']
+  cantidad_disponible_base bigint [not null, default: 0, note: 'Unidades base aún disponibles para consumo FIFO (x1,000,000)']
+  costo_unitario_base bigint [not null, default: 0, note: 'Costo unitario de la capa en unidad base PEN (x10,000)']
+  costo_total_inicial bigint [not null, default: 0, note: 'Costo total original de la capa en PEN (x100)']
+  costo_total_disponible bigint [not null, default: 0, note: 'Saldo valorizado restante de la capa en PEN (x100)']
+  estado varchar(20) [not null, default: `'ACTIVA'`, note: 'ACTIVA | AGOTADA | ANULADA']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (branch_id, almacen_id, producto_id, fecha_ingreso, secuencia_kardex) [name: "idx_kardex_capas_fifo_activas", note: 'Índice parcial WHERE estado = ACTIVA para acceso O(1) a las capas vigentes sin escanear históricas agotadas']
+    (kardex_entrada_id) [name: "idx_kardex_capas_fifo_entrada"]
+  }
+
+  Note: 'Capas de costo para valuación PEPS/FIFO en unidad base del producto. Nunca se eliminan físicamente.'
+}
+
+Table kardex_consumo_capas {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  kardex_salida_id uuid [not null, note: 'Movimiento de salida en kardex_tributario']
+  capa_id uuid [not null, note: 'Capa PEPS consumida en kardex_capas_fifo']
+  cantidad_consumida_base bigint [not null, default: 0, note: 'Unidades base consumidas de esta capa (x1,000,000)']
+  costo_unitario_base bigint [not null, default: 0, note: 'Costo unitario base aplicado de la capa (x10,000)']
+  costo_total bigint [not null, default: 0, note: 'Costo total atribuido a esta porción de salida en PEN (x100)']
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (kardex_salida_id) [name: "idx_kardex_consumo_salida"]
+    (capa_id) [name: "idx_kardex_consumo_capa"]
+  }
+
+  Note: 'Trazabilidad inmutable de consumo de capas PEPS por cada salida; permite revertir costos exactos en anulaciones/devoluciones.'
+}
+
+Table kardex_periodos {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid [not null]
+  branch_id uuid [not null]
+  ejercicio_anio integer [not null, note: 'Año fiscal (ej. 2026). El método de valuación es inmutable dentro del mismo ejercicio (Art. 62 LIR)']
+  periodo_mes integer [not null, note: 'Mes 1..12']
+  periodo_sunat varchar(8) [not null, note: 'Formato PLE SUNAT YYYYMM00 (ej. 20261200)']
+  metodo_valuacion varchar(20) [not null, default: `'PROMEDIO_PONDERADO'`, note: 'PROMEDIO_PONDERADO | PEPS']
+  estado varchar(20) [not null, default: `'ABIERTO'`, note: 'ABIERTO | CERRADO']
+  usuario_cierre_id uuid
+  fecha_cierre timestamptz
+  hash_integridad varchar(128) [note: 'SHA-256 del consolidado de cierre mensual para auditoría tributaria']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (empresa_id, branch_id, ejercicio_anio, periodo_mes) [unique, name: "uq_kardex_periodo_branch"]
+    (empresa_id, ejercicio_anio) [name: "idx_kardex_periodo_ejercicio"]
+  }
+
+  Note: 'Control de periodos contables de Kárdex Tributario Valorizado (Formato 13.1 SUNAT) y bloqueo de asientos retroactivos.'
 }
 
 Table movimiento_almacen {
@@ -692,6 +877,7 @@ Table movimiento_almacen {
   total bigint [not null, default: 0]
   observacion text
   estado varchar(30) [not null, default: `'Sin procesar'`]
+  idempotency_key varchar(128) [note: 'Restricción única parcial por (branch_id, idempotency_key) al procesar movimiento (R113)']
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
@@ -724,7 +910,7 @@ Table movimiento_almacen_detalle {
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
 
-  Note: 'Índice único parcial uq_mov_almacen_det_pres_transaccion sobre (movimiento_almacen_id, presentacion_id, id_tipo_transaccion) cuando activo = true.'
+  Note: 'Índice único parcial uq_mov_almacen_det_pres_transaccion sobre (movimiento_almacen_id, presentacion_id, id_tipo_transaccion, COALESCE(codigo_lote, \'\')) cuando activo = true (permite recibir múltiples lotes del mismo producto en un mismo ingreso, R136).'
 }
 
 Table tipo_transaccion_almacen {
@@ -743,17 +929,32 @@ Table tipo_transaccion_almacen {
 
 Table auditoria_movimiento_stock {
   id uuid [pk, not null, default: `gen_random_uuid()`]
-  movimiento_almacen_id uuid [not null]
-  movimiento_detalle_id uuid [not null]
+  tipo_evento varchar(30) [not null, default: `'MOVIMIENTO_ALMACEN'`, note: 'MOVIMIENTO_ALMACEN | AJUSTE_MANUAL | CARGA_MASIVA | REINICIO_STOCK | CONTEO_FISICO | CAMBIO_PRECIO | OVERRIDE_MARGEN | FALTANTE_TRANSITO']
+  movimiento_almacen_id uuid [note: 'Presente cuando proviene de movimiento_almacen']
+  movimiento_detalle_id uuid [note: 'Presente cuando proviene de movimiento_almacen_detalle']
   almacen_id uuid [not null]
   producto_id uuid [not null]
   presentacion_id uuid
   lote_id uuid
+  usuario_id uuid [not null, note: 'Usuario responsable que ejecutó la acción']
+  token_autorizacion_id uuid [note: 'Referencia a tokens_autorizacion si hubo aprobación de supervisor (ej. venta/precio bajo costo)']
   cantidad_anterior bigint [not null, default: 0]
   cantidad_modificada bigint [not null, default: 0]
   cantidad_actual bigint [not null, default: 0]
   cantidad_grabada bigint [not null, default: 0]
+  precio_anterior bigint [note: 'Precio/costo previo en céntimos (x100) en eventos CAMBIO_PRECIO / OVERRIDE_MARGEN']
+  precio_nuevo bigint [note: 'Precio/costo nuevo en céntimos (x100) en eventos CAMBIO_PRECIO / OVERRIDE_MARGEN']
+  motivo text [note: 'Sustento obligatorio para ajustes, reinicios, diferencias de conteo o cambios de precio']
+  ip_origen varchar(45)
   created_at timestamp [default: `now()`]
+
+  indexes {
+    (almacen_id, producto_id, created_at) [name: "idx_aud_mov_stock_prod_fecha"]
+    (tipo_evento, created_at) [name: "idx_aud_mov_stock_tipo"]
+    (usuario_id, created_at) [name: "idx_aud_mov_stock_usuario"]
+  }
+
+  Note: 'Auditoría especializada e inmutable de Stock, Movimientos de Almacén, Conteos Físicos y Cambios de Precio/Margen (R114).'
 }
 
 
@@ -1729,32 +1930,72 @@ Table detalle_guias_remision {
 // ============================================================
 
 Table notificaciones {
-  id uuid [pk, not null]
-  branch_id uuid
-  usuario_id uuid
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid
+  branch_id uuid [not null]
+  usuario_id uuid [note: 'Destinatario específico resuelto por permiso RBAC; evita bug de broadcast compartido (R142)']
+  categoria varchar(40) [not null, default: `'SISTEMA'`, note: 'VENCIMIENTO_LOTE | STOCK_MINIMO | TRANSFERENCIA_TRANSITO | KARDEX_ERROR | CXP_VENCIDA | COMPROBANTE_EMITIDO | ENVIO_WHATSAPP_FALLIDO | RECORDATORIO_COBRANZA | SISTEMA']
+  severidad varchar(20) [not null, default: `'INFO'`, note: 'INFO | WARNING | CRITICAL']
+  tipo varchar(50) [default: `'info'`, note: 'Compatibilidad UI: info | warning | error | success']
+  canal varchar(20) [not null, default: `'IN_APP'`, note: 'IN_APP | WHATSAPP | AMBOS — unifica bandeja In-App y bitácora forense WhatsApp sin tablas adicionales (R149)']
   titulo varchar(255) [not null]
   mensaje text [not null]
-  tipo varchar(50) [default: `'info'`]
-  leido boolean [default: false]
-  created_at timestamp [default: `now()`]
+  entidad_tipo varchar(40) [note: 'lote | producto | movimiento_almacen | venta | cuenta_por_pagar | kardex_outbox']
+  entidad_id uuid [note: 'UUID de la entidad/documento origen para auto-resolución, validación anti-anulado y navegación directa (R144, R145, R152)']
+  clave_deduplicacion varchar(150) [note: 'Clave determinística por tramo/evento (ej. VENC_LOTE:<lote_id>:URGENTE) para cero spam (R143)']
+  estado varchar(20) [not null, default: `'ACTIVA'`, note: 'Estado In-App: ACTIVA | ATENDIDA | EXPIRADA']
+  destinatario_whatsapp varchar(30) [note: 'Teléfono normalizado sin + (ej. 51999888777, 10-15 dígitos, R152)']
+  estado_envio varchar(20) [note: 'Ciclo WhatsApp monotónico: PENDIENTE | PROCESANDO | ENVIADO | ENTREGADO | LEIDO | FALLIDO | CANCELADO (R150, R153)']
+  numero_intento integer [not null, default: 0, note: 'Contador forense de intentos de envío WhatsApp']
+  proveedor_referencia varchar(150) [note: 'Message ID retornado por Evolution API v1/v2 para cruce de Webhook y ticks (R153)']
+  contenido_snapshot text [note: 'Copia exacta inmutable del mensaje renderizado enviado por WhatsApp (R150)']
+  error_codigo varchar(50) [note: 'Código controlado: TELEFONO_INVALIDO | COMPROBANTE_ANULADO | EVOLUTION_SIN_CREDENCIALES | HTTP_429 | TIMEOUT']
+  error_resumen text
+  programado_para timestamptz [note: 'Despacho diferido / escalonado anti-ban (R151)']
+  fecha_envio timestamptz
+  fecha_entrega timestamptz
+  fecha_lectura timestamptz
+  accion_url varchar(255) [note: 'Ruta SPA directa para actuar en 1 clic desde NotificacionesBell (R145)']
+  metadata jsonb [note: 'Contexto estructurado: almacen_id, codigo_lote, fecha_vencimiento, dias_restantes, plantilla_codigo, adjuntos, etc.']
+  leido boolean [not null, default: false]
+  leido_at timestamptz
+  atendida_at timestamptz
+  expires_at timestamptz [note: 'Fecha de expiración automática para purga y retención (R147)']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 
   indexes {
+    (branch_id, usuario_id, clave_deduplicacion) [unique, name: "uq_notificaciones_dedup_activa", note: 'Índice único parcial WHERE estado = ACTIVA AND clave_deduplicacion IS NOT NULL (R143)']
+    (usuario_id, branch_id, created_at) [name: "idx_notificaciones_activas_usuario", note: 'Índice parcial WHERE leido = false AND estado = ACTIVA para polling O(1) (R147)']
+    (entidad_tipo, entidad_id) [name: "idx_notificaciones_entidad_activa", note: 'Índice parcial WHERE estado = ACTIVA para auto-resolución inmediata (R144)']
+    (estado_envio, programado_para, created_at) [name: "idx_notificaciones_wa_cola", note: 'Índice parcial WHERE canal IN (WHATSAPP, AMBOS) AND estado_envio = PENDIENTE para worker SKIP LOCKED (R150)']
+    (proveedor_referencia) [name: "idx_notificaciones_wa_ref", note: 'Búsqueda O(1) para webhooks y sincronización de ticks Evolution API (R153)']
     (branch_id) [name: "idx_notificaciones_branch"]
-    (leido) [name: "idx_notificaciones_leido"]
-    (usuario_id) [name: "idx_notificaciones_usuario"]
   }
+
+  Note: 'Motor Unificado de Notificaciones In-App y Bitácora/Cola Forense de Envíos WhatsApp Evolution API (R142-R156). Sin tablas paralelas.'
 }
 
 Table conf_envio_whatsapp {
   id uuid [pk, not null, default: `gen_random_uuid()`]
-  branch_id uuid [not null]
+  empresa_id uuid [note: 'NULL junto con branch_id NULL representa configuración Global / Fallback (R149)']
+  branch_id uuid [note: 'NULL = configuración por empresa o global; si tiene valor aplica a la sucursal específica (R149)']
   instancia varchar(100) [default: `'admin'`]
-  url varchar(255) [not null]
-  apikey varchar(255) [not null]
+  url varchar(255) [not null, note: 'URL base normalizada sin barras finales ni sufijos /message/sendText (R152)']
+  apikey varchar(255) [not null, note: 'Write-only en API: nunca se expone en GET (solo apikey_enmascarada); PATCH vacío no sobrescribe (R156)']
+  plantillas_jsonb jsonb [note: 'Plantillas dinámicas versionadas por tipo_documento/evento con placeholders {{variable}} sin tabla adicional (R149)']
+  rate_limit_por_minuto integer [not null, default: 15, note: 'Tope anti-ban de mensajes por minuto por instancia (R151)']
+  ventana_anti_spam_horas integer [not null, default: 48, note: 'Ventana mínima entre recordatorios automáticos del mismo documento (R154)']
   activo boolean [not null, default: true]
   fecharegistro timestamp [default: `now()`]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (empresa_id, branch_id, activo) [name: "idx_conf_wa_tenant_activo"]
+  }
+
+  Note: 'Configuración multi-tenant (Sucursal -> Empresa -> Global -> .env) de Evolution API v1/v2 y plantillas versionadas (R149-R156).'
 }
 
 Table mensajeticket {
@@ -2617,6 +2858,962 @@ Table mensajeticket {
 //      y `metadata`.
 //      - **Bloqueo:** Ningún endpoint puede modificar o eliminar filas de
 //        `auditoria_caja_chica` (solo inserción y consulta de auditoría).
+//
+//
+// KÁRDEX DUAL: OPERATIVO VS TRIBUTARIO VALORIZADO (FORMATO 13.1 SUNAT — ALTA ESCALA)
+//
+// R97. Arquitectura de Doble Kárdex (Operativo Puro vs Tributario Valorizado):
+//      El ERP mantiene dos kárdex independientes y trazables entre sí:
+//      1. **Kárdex Operativo (`stock` + `stock_actual`):** Control físico puro
+//         en tiempo real. Registra **toda** entrada/salida física de tienda o
+//         almacén (Facturas, Boletas, Vales `VL`, compras informales `R66`,
+//         mermas rápidas, ajustes y reinicio masivo) sin bloqueos contables.
+//      2. **Kárdex Tributario Valorizado (`kardex_tributario` + `kardex_tributario_saldo`
+//         + `kardex_capas_fifo`):** Cumplimiento estricto **Formato 13.1 SUNAT**
+//         (Art. 62° LIR, NIC 2, PLE 13.1). Registra **exclusivamente** operaciones
+//         con sustento tributario formal, valorizadas por `PEPS` o
+//         `PROMEDIO_PONDERADO` en unidad base del producto.
+//      - **PERMITIDO:** Conciliar en cualquier momento la brecha entre
+//        `stock_actual` (Físico Real) y `kardex_tributario_saldo` (Declarado
+//        SUNAT) mediante reporte gerencial de diferencias.
+//      - **BLOQUEADO:** Mezclar documentos no tributarios (Vales `VL`, compras
+//        informales `es_formal = false`, reinicios masivos sin sustento) en
+//        `kardex_tributario`, o bloquear el POS por cierres contables mensuales.
+//
+// R98. Patrón Transactional Outbox (`kardex_tributario_outbox` — Cero Cuello de Botella):
+//      Diseñado para soportar **>30,000 movimientos diarios (~11M filas/año)** sin
+//      degradar la latencia del POS ni generar contención de locks:
+//      - Dentro de la **misma `db.transaction`** de la operación comercial
+//        (Venta, Anulación, Compra formal, Movimiento de Almacén formal), el
+//        backend actualiza `stock_actual` + `stock` (Operativo) e inserta un
+//        registro liviano (`estado = 'PENDIENTE'`) en `kardex_tributario_outbox`
+//        con el snapshot inmutable en `payload_jsonb`.
+//      - **Garantía ACID:** Si la venta/compra hace `COMMIT`, el evento tributario
+//        queda persistido de forma garantizada (cero pérdida de datos y cero doble
+//        digitación); si hace `ROLLBACK`, tampoco existe en la outbox.
+//      - **PROHIBIDO:** Ejecutar consumo de capas PEPS (`kardex_capas_fifo`),
+//        cálculo de saldos tributarios o recálculos cronológicos de forma síncrona
+//        dentro del request HTTP del POS.
+//
+// R99. Worker Asíncrono por Lotes, Orden Determinístico y Anti-Deadlocks:
+//      Un worker dedicado (`kardexTributarioWorker.js`) consume la cola
+//      `kardex_tributario_outbox` en micro-lotes (ej. 100–500 eventos cada 1–2s):
+//      - Adquiere filas con `SELECT ... FOR UPDATE SKIP LOCKED` para permitir
+//        escalado horizontal sin colisiones entre instancias PM2.
+//      - Agrupa y procesa los eventos ordenados determinísticamente por
+//        `(branch_id, almacen_id, producto_id, fecha_documento ASC, id ASC)`,
+//        bloqueando únicamente `kardex_tributario_saldo` por producto (`FOR UPDATE`)
+//        para garantizar serialización estricta por existencia y cero deadlocks.
+//      - **Idempotencia:** La restricción única `uq_kardex_trib_outbox` sobre
+//        `(outbox_id, fecha_documento)` impide duplicar asientos ante reintentos.
+//      - Ante fallos transitorios reintenta con *backoff* exponencial (`intentos`);
+//        si supera el límite, marca `estado = 'ERROR'` y emite alerta automática
+//        en `notificaciones` para revisión contable sin frenar otros productos.
+//
+// R100. Consolidación Canónica por Unidad Base (Presentaciones) y Precisión NIC 2:
+//       Aunque el negocio opere con múltiples `presentaciones` (`multiplica_por`,
+//       ej. Caja x12, Blíster x6, Unidad x1), `kardex_tributario` consolida
+//       siempre a nivel de **`(branch_id, almacen_id, producto_id)`** en la unidad
+//       de medida base (`productos.unidad_medida_id`, Tabla 6 SUNAT):
+//       - `cantidad_base = cantidad_presentacion * multiplica_por` (escala `x1,000,000`).
+//       - `costo_unitario_base = costo_unitario_presentacion / multiplica_por`
+//         almacenado en `bigint` con escala **`COSTO_UNITARIO = 10,000` (4 decimales)**,
+//         y costos totales en **`PRECIO = 100` (céntimos)** en moneda funcional `PEN`.
+//       - El costo de ingreso sigue NIC 2: valor neto sin IGV recuperable + flete
+//         prorrateado (`R73`) convertido a `PEN` al `tipo_cambio` congelado (`R71`).
+//       - Invariante contable en toda fila:
+//         `saldo_costo_total = saldo_anterior_costo_total + entrada_costo_total - salida_costo_total`.
+//         Cuando `saldo_fisico_tributario = 0`, `saldo_costo_total` y
+//         `saldo_costo_unitario` quedan exactamente en `0` (ajuste de céntimo residual).
+//
+// R101. Método de Valuación por Ejercicio Fiscal e Inmutabilidad (Art. 62° LIR):
+//       Cada empresa define su método oficial en `kardex_periodos`
+//       (`PROMEDIO_PONDERADO` o `PEPS`). Conforme al Art. 62° de la Ley del
+//       Impuesto a la Renta (Perú), el método rige para todo el `ejercicio_anio`
+//       y queda congelado en `kardex_tributario.metodo_valuacion`.
+//       - **PERMITIDO:** Cambiar de método solo al iniciar un nuevo `ejercicio_anio`
+//         (periodo `01` sin movimientos), trasladando el saldo final del ejercicio
+//         anterior como Saldo Inicial (`Tabla 12 = 16`).
+//       - **BLOQUEADO (`HTTP 409`):** Cambiar entre `PEPS` y `PROMEDIO_PONDERADO`
+//         a mitad de un ejercicio fiscal con movimientos asentados.
+//
+// R102. Valuación por Promedio Ponderado Móvil (`PROMEDIO_PONDERADO` — Acceso O(1)):
+//       El worker lee y bloquea `kardex_tributario_saldo` (`FOR UPDATE`) en $O(1)$
+//       sin escanear el histórico:
+//       - **Entrada (`tipo_mov = 1`):**
+//         `nuevo_saldo_cant = saldo_anterior + cantidad_base`
+//         `nuevo_saldo_total = costo_total_anterior + costo_total_entrada`
+//         `nuevo_costo_promedio = round((nuevo_saldo_total / nuevo_saldo_cant) * 10000)`
+//       - **Bonificaciones / Gratuitos (`R87`):** Ingresan `cantidad_base > 0`
+//         con `costo_total_entrada = 0`, diluyendo legítimamente el promedio.
+//       - **Salida (`tipo_mov = 2`):** Valorizada al `costo_promedio_actual`
+//         vigente, actualizando `kardex_tributario_saldo` e insertando en
+//         `kardex_tributario`.
+//
+// R103. Valuación PEPS / FIFO (`PEPS` — Capas con Índice Parcial):
+//       Opera sobre `kardex_capas_fifo` usando el índice parcial `WHERE estado = 'ACTIVA'`
+//       para mantener lectura rápida incluso con millones de capas históricas agotadas:
+//       - **Entrada (`tipo_mov = 1`):** Crea una capa inmutable en
+//         `kardex_capas_fifo` (`estado = 'ACTIVA'`).
+//       - **Salida (`tipo_mov = 2`):** Consume capas `'ACTIVA'` en orden
+//         `(fecha_ingreso ASC, secuencia_kardex ASC, id ASC)` hasta cubrir
+//         `cantidad_base`, marcando `'AGOTADA'` las capas consumidas y registrando
+//         cada porción en `kardex_consumo_capas`.
+//       - **BLOQUEADO:** Consumir más que `SUM(cantidad_disponible_base)` en capas
+//         activas (prohibido saldo o capa negativa; si falta sustento de ingreso, el
+//         evento pasa a `estado = 'ERROR'` con alerta contable para regularización).
+//
+// R104. Costeo de Anulaciones, Devoluciones, Combos y Transferencias:
+//       - **Anulación / Devolución de Venta (`Tabla 12 = 05`, `R29`):** Consulta
+//         `kardex_origen_id` (y `kardex_consumo_capas` en `PEPS`) para reingresar
+//         al **costo histórico exacto** con el que salió la venta original.
+//       - **Devolución a Proveedor / NC Compra (`Tabla 12 = 06`, `R74`):** Sale al
+//         costo histórico del ingreso origen (o al promedio vigente si la capa ya
+//         fue consumida).
+//       - **Combos (`R18`, `R23`):** El producto combo (`es_combo = true`) nunca
+//         entra a `kardex_tributario`; se encola un evento por cada componente
+//         físico en su unidad base.
+//       - **Transferencia entre Almacenes (`Tabla 12 = 11` / `21`):** La salida del
+//         almacén origen se valoriza con el método activo y el ingreso en destino
+//         hereda ese **exacto mismo `costo_total` y `costo_unitario_base`** (efecto
+//         neto cero consolidado).
+//
+// R105. Elegibilidad Tributaria y Metadatos SUNAT (Tablas 5, 6, 10 y 12):
+//       Solo encolan en `kardex_tributario_outbox` los documentos tributariamente
+//       válidos: Factura (`01`), Boleta (`03`), Nota de Crédito (`07`), Guía de
+//       Remisión (`09`), Compras formales (`es_formal = true`), Saldo Inicial (`16`)
+//       y Ajustes tributarios sustentados.
+//       - Cada asiento exige `fecha_documento`, `tipo_comprobante_id` (Tabla 10),
+//         `serie_documento`, `numero_documento`, `codigo_operacion_sunat` (Tabla 12),
+//         `productos.tipo_existencia` (Tabla 5) y `productos.unidad_medida_id` (Tabla 6).
+//       - **BLOQUEADO (`HTTP 400`):** Asentar en `kardex_tributario` filas sin
+//         metadatos SUNAT válidos.
+//
+// R106. Particionamiento Mensual, Cierre de Periodo y Recálculo de Rezagados:
+//       - `kardex_tributario` se particiona mensualmente por `fecha_documento`
+//         (`PARTITION BY RANGE`, ej. `kardex_tributario_2026_12`) en PostgreSQL 18
+//         para que consultas y cierres mensuales lean una sola partición.
+//       - **Detección de Documentos Rezagados:** Si el worker recibe un evento con
+//         `fecha_documento < kardex_tributario_saldo.ultima_fecha_documento` dentro
+//         de un periodo `'ABIERTO'`, marca `requiere_recalculo = true` y programa un
+//         job asíncrono de recálculo cronológico **únicamente para ese `producto_id`**
+//         en ese almacén (nunca recalcula toda la base de datos ni bloquea el POS).
+//       - **Cierre Mensual (`kardex_periodos`):** Al cerrar (`estado = 'CERRADO'`),
+//         exige 0 eventos `'PENDIENTE'`/`'ERROR'` en `kardex_tributario_outbox` para
+//         ese periodo y persiste `hash_integridad` (SHA-256).
+//       - **BLOQUEADO (`HTTP 409`):** Asentar, anular o recalcular movimientos con
+//         `fecha_documento` dentro de un periodo `'CERRADO'`.
+//
+// R107. Exportación Streaming Formato 13.1 SUNAT, Conciliación y RBAC:
+//       Para evitar picos de memoria RAM al exportar >900k filas mensuales, los
+//       reportes y el archivo PLE se generan mediante **cursos/streaming SQL**
+//       (lectura en bloques de 5,000 filas sobre la partición del periodo):
+//       - **PLE 13.1 (`.txt`):** Formato oficial delimitado por `|` con nomenclatura
+//         `LE<RUC><YYYYMM>00130100001111.txt`.
+//       - **Excel / PDF Contable:** Reporte por producto con cabecera oficial SUNAT
+//         y resumen de Costo de Ventas; además del reporte de **Conciliación
+//         Operativo (`stock_actual`) vs Tributario (`kardex_tributario_saldo`)**.
+//       - **Permisos RBAC:** `kardex.ver_valorizado`, `kardex.exportar_sunat`,
+//         `kardex.cerrar_periodo`, `kardex.recalcular`, `kardex.configurar_metodo`
+//         y `kardex.conciliar`.
+//       - **BLOQUEADO (`HTTP 403`):** Exponer costos unitarios o márgenes a usuarios
+//         que solo posean `stock.ver` / `kardexprod.ver` (Kárdex Operativo).
+//
+// R108. Funcionamiento Detallado — Flujo de una Entrada Tributaria (Paso a Paso):
+//       Aplica a Compras Formales (`es_formal = true`), Ingresos de Almacén con
+//       comprobante formal (`01`, `03`, `09`), Saldos Iniciales (`16`) y
+//       Transferencias de entrada (`21`):
+//       1. **En la transacción origen (`db.transaction`):**
+//          - Valida elegibilidad tributaria y existencia de `tipo_existencia`
+//            (Tabla 5) y `unidad_medida_id` (Tabla 6) en `productos`.
+//          - Convierte `cantidad_base = cantidad * multiplica_por` y calcula el
+//            costo neto de ingreso en `PEN` (valor de compra sin IGV recuperable
+//            + flete prorrateado `R73`, convertido al `tipo_cambio` congelado `R71`).
+//          - Actualiza `stock_actual` + `stock` (Kárdex Operativo) e inserta 1
+//            fila `estado = 'PENDIENTE'` en `kardex_tributario_outbox` con el
+//            snapshot inmutable (`payload_jsonb`).
+//       2. **En el worker asíncrono (`kardexTributarioWorker.js`):**
+//          - Toma micro-lotes con `FOR UPDATE SKIP LOCKED`, verifica que el
+//            periodo de `fecha_documento` esté `'ABIERTO'` en `kardex_periodos`
+//            y bloquea `kardex_tributario_saldo` (`FOR UPDATE`) del producto.
+//          - Si `fecha_documento < ultima_fecha_documento`, asienta el evento y
+//            marca `requiere_recalculo = true` (`R111`).
+//          - Inserta el asiento de entrada en la partición mensual correspondiente
+//            de `kardex_tributario` (idempotente por `outbox_id`).
+//          - Si el método del ejercicio es `PROMEDIO_PONDERADO`, recalcula
+//            `costo_promedio_actual` y `costo_total_actual`; si es `PEPS`, crea
+//            una capa `'ACTIVA'` en `kardex_capas_fifo`.
+//          - Actualiza `kardex_tributario_saldo` y marca `outbox.estado = 'PROCESADO'`.
+//
+// R109. Funcionamiento Detallado — Flujo de una Salida Tributaria (Paso a Paso):
+//       Aplica a Ventas con comprobante formal (`01` Factura, `03` Boleta),
+//       Devoluciones a proveedor (`06`), Transferencias de salida (`11`) y
+//       Salidas tributarias sustentadas (`19` producción, mermas/desmedros con
+//       sustento):
+//       1. **En la transacción del POS / Almacén (`db.transaction`):**
+//          - Descuenta `stock_actual` + inserta en `stock` (Operativo). Si el
+//            ítem vendido es un combo (`es_combo = true`), se descompone en sus
+//            componentes físicos (`R23`).
+//          - Solo si el documento es tributario (excluye Vales `VL`), inserta 1
+//            fila `'PENDIENTE'` por componente físico en `kardex_tributario_outbox`
+//            sin calcular costos PEPS en el request del POS.
+//       2. **En el worker asíncrono (`kardexTributarioWorker.js`):**
+//          - Verifica periodo `'ABIERTO'` y bloquea `kardex_tributario_saldo`
+//            (`FOR UPDATE`) del producto.
+//          - **Si `PROMEDIO_PONDERADO`:** valoriza la salida al
+//            `costo_promedio_actual` vigente; si el saldo físico llega a `0`,
+//            asigna `costo_total = costo_total_actual` para absorber el céntimo
+//            residual y dejar saldo exacto `0`.
+//          - **Si `PEPS`:** consume capas `'ACTIVA'` de `kardex_capas_fifo` en
+//            orden FIFO, marca `'AGOTADA'` las agotadas, registra cada porción en
+//            `kardex_consumo_capas` y suma sus costos totales.
+//          - Inserta el asiento de salida en `kardex_tributario`, actualiza
+//            `kardex_tributario_saldo` y marca `outbox.estado = 'PROCESADO'`.
+//          - **Si falta stock/capas tributarias** (ej. se vendió con boleta antes
+//            de registrar la factura de compra): NO revierte la venta física del
+//            POS; marca `outbox.estado = 'ERROR'` con detalle claro y genera
+//            alerta en `notificaciones` para la Bandeja de Excepciones (`R110`).
+//
+// R110. Funcionamiento Detallado — Anulaciones, Devoluciones y Bandeja de Excepciones:
+//       - **Anulación de Venta / Nota de Crédito (`Tabla 12 = 05`):**
+//         1) Al anular una venta formal (`R29`), se encola un evento
+//            `ANULACION_VENTA` en `kardex_tributario_outbox` enlazando el
+//            `documento_id` / `stock_operativo_id` de la salida original.
+//         2) El worker verifica que la salida original ya esté asentada en
+//            `kardex_tributario` (`kardex_origen_id`) y genera un asiento
+//            compensatorio de entrada al **costo histórico exacto** (en `PEPS`
+//            reconstruye capa compensatoria desde `kardex_consumo_capas`; en
+//            `PROMEDIO_PONDERADO` reingresa al `costo_unitario_base` original).
+//       - **Bandeja de Excepciones Contables (UI):**
+//         Muestra en tiempo real todos los eventos de `kardex_tributario_outbox`
+//         en estado `'ERROR'` (por falta de factura de compra previa, datos SUNAT
+//         incompletos o saldo tributario insuficiente). Una vez que Contabilidad
+//         registra el sustento faltante, ejecuta **"Reprocesar"** (permiso
+//         `kardex.recalcular`) y el worker retoma el orden cronológico sin perder
+//         ningún movimiento.
+//
+// R111. Funcionamiento Detallado — Recálculo Cronológico por Documentos Rezagados:
+//       Cuando Contabilidad registra una factura de compra o nota con
+//       `fecha_documento` anterior al último movimiento asentado dentro de un
+//       periodo `'ABIERTO'`:
+//       1. El worker detecta `fecha_documento < kardex_tributario_saldo.ultima_fecha_documento`
+//          y marca `kardex_tributario_saldo.requiere_recalculo = true`.
+//       2. El job de recálculo bloquea **exclusivamente** `(branch_id, almacen_id,
+//          producto_id)` (sin afectar otros productos ni bloquear el POS).
+//       3. Toma como base el saldo de cierre del último periodo `'CERRADO'` (o
+//          Saldo Inicial `16`), resetea las capas PEPS generadas dentro del periodo
+//          abierto y reprocesa en memoria/transacción todos los asientos del
+//          periodo abierto ordenados por `(fecha_documento ASC, secuencia_kardex ASC)`,
+//          actualizando `costo_unitario_base`, `costo_total`, `saldo_fisico_tributario`,
+//          `saldo_costo_unitario`, `saldo_costo_total`, `kardex_capas_fifo` y
+//          `kardex_consumo_capas`.
+//       4. Actualiza `kardex_tributario_saldo` y limpia `requiere_recalculo = false`
+//          en una única transacción atómica.
+//
+// R112. Funcionamiento Detallado — Cierre Mensual, Conciliación y Generación PLE 13.1:
+//       Al finalizar cada mes contable (`YYYYMM`), el contador ejecuta el flujo
+//       guiado de 4 pasos desde el módulo de Kárdex Tributario:
+//       1. **Validación de Pre-Cierre:** El backend verifica que existan **0**
+//          eventos `'PENDIENTE'`/`'PROCESANDO'`/`'ERROR'` en `kardex_tributario_outbox`
+//          y **0** productos con `requiere_recalculo = true` para el periodo.
+//       2. **Panel de Conciliación Físico vs Tributario:** Compara por producto
+//          `stock_actual` (Físico Operativo) vs `kardex_tributario_saldo`
+//          (Tributario SUNAT), desglosando el origen de la brecha (Vales `VL`,
+//          compras informales o mermas no sustentadas) para decisión gerencial.
+//       3. **Cierre del Periodo (`kardex_periodos`):** Cambia `estado` de
+//          `'ABIERTO'` a `'CERRADO'`, calcula y guarda `hash_integridad` (SHA-256)
+//          del consolidado mensual y bloquea definitivamente asientos retroactivos
+//          en ese mes (`HTTP 409`).
+//       4. **Exportación Streaming Formato 13.1 SUNAT:** Genera bajo demanda el
+//          archivo PLE `.txt` (`LE<RUC><YYYYMM>00130100001111.txt`), Excel y PDF
+//          leyendo únicamente la partición mensual en bloques de 5,000 filas.
+//
+//
+// GOBIERNO TRANSACCIONAL, AUDITORÍA TRANSVERSAL Y OPERACIÓN AVANZADA DE INVENTARIO
+//
+// R113. Idempotencia Obligatoria mediante Restricciones Directas (Amplía `R30`):
+//       Sin crear tablas genéricas adicionales, la idempotencia se aplica como
+//       **restricción directa sobre cada tabla operativa crítica** y validación
+//       de cabecera HTTP `Idempotency-Key` (UUID v4 generado por el cliente en
+//       cada intento de usuario):
+//       - **Endpoints cubiertos:** `POST /api/ventas`, `POST /api/ventas/:id/anular`,
+//         `POST /api/movalmacen/:id/procesar`, `POST /api/stock/ajuste`,
+//         `POST /api/stock/carga-masiva`, `POST /api/stock/reiniciar-masivo` y
+//         pagos/abonos de `cuentas_por_pagar`.
+//       - **Restricción en BD y Middleware:**
+//         1) Cada tabla transaccional involucrada (`ventas`, `movimiento_almacen`,
+//            `stock`, `cuentas_por_pagar_detalle`) aplica índice único parcial
+//            sobre `(branch_id, idempotency_key)` donde `idempotency_key IS NOT NULL`,
+//            garantizando a nivel de PostgreSQL que jamás se inserte o procese
+//            dos veces la misma operación.
+//         2) El middleware de Fastify valida presencia de `Idempotency-Key`,
+//            retiene en caché corta (en curso / completado con `request_hash`
+//            SHA-256) y ante reintento con la misma llave devuelve el resultado
+//            ya persistido (`X-Idempotent-Replayed: true`).
+//       - **BLOQUEADO:**
+//         - `HTTP 400`: Falta cabecera `Idempotency-Key` en endpoints críticos.
+//         - `HTTP 425 Too Early`: Misma llave en ejecución concurrente (doble clic).
+//         - `HTTP 409 Conflict`: Reutilización de `Idempotency-Key` con payload
+//           distinto o violación del índice único parcial.
+//
+// R114. Auditoría Especializada de Stock/Precios (`auditoria_movimiento_stock`) y Trazabilidad en Maestros:
+//       Sin introducir tablas genéricas de auditoría, toda trazabilidad se
+//       mantiene especializada por dominio dentro de sus propias tablas:
+//       - **Stock, Almacén, Conteos y Precios (`auditoria_movimiento_stock`):**
+//         Centraliza de forma inmutable (solo `INSERT` y `SELECT`) cada cambio
+//         de stock (`MOVIMIENTO_ALMACEN`, `AJUSTE_MANUAL`, `CARGA_MASIVA`,
+//         `REINICIO_STOCK`, `CONTEO_FISICO`) y cada alteración sensible de
+//         precios/costos/márgenes (`CAMBIO_PRECIO`, `OVERRIDE_MARGEN`), exigiendo
+//         `usuario_id`, `motivo` obligatorio, `precio_anterior`/`precio_nuevo`,
+//         `cantidad_anterior`/`cantidad_actual`, `ip_origen` y
+//         `token_autorizacion_id` cuando aplique.
+//       - **Trazabilidad obligatoria dentro de cada operación y maestro sensible:**
+//         Todo movimiento en `stock` y `movimiento_almacen` debe detallar
+//         obligatoriamente `usuario_id`, `concepto`/`observacion` y documento
+//         respaldo; en cambios de `clientes` (crédito), `roles`/`permisos` y
+//         credenciales SIRE en `sucursales` se exige `updated_at`, usuario
+//         responsable, sustento/motivo y enmascaramiento de secretos en logs.
+//       - **BLOQUEADO:** Ejecutar `UPDATE` o `DELETE` sobre `auditoria_movimiento_stock`
+//         o registrar ajustes manuales/cambios masivos de precio sin `motivo` y
+//         `usuario_id`.
+//
+// R115. Control de Margen Mínimo en Tiempo Real (POS y Edición Masiva de Precios):
+//       Para evitar pérdidas silenciosas por errores de digitación o descuentos
+//       abusivos, el backend evalúa el margen antes de confirmar precios o ventas:
+//       - **Base de costo vigente:** Usa `kardex_tributario_saldo.costo_promedio_actual *
+//         multiplica_por` (o `presentaciones.precio_costo` como respaldo si aún no
+//         tiene saldo tributario), comparando el `precio_neto_sin_igv` resultante
+//         frente al costo y a `presentaciones.margen_minimo_porcentaje`.
+//       - **Nivel Alerta:** En `/precios` (edición masiva) y `/vender` (POS), la
+//         UI resalta advertencia visual cuando el margen cae por debajo del
+//         `margen_minimo_porcentaje`.
+//       - **Nivel Bloqueo (`HTTP 422`):** Se prohíbe guardar un precio o emitir
+//         una venta por debajo del costo (`precio_neto < costo_vigente`), **salvo**
+//         autorización *Maker-Checker* mediante `tokens_autorizacion` (`tipo_uso =
+//         'VENTA_BAJO_COSTO'` o `'PRECIO_BAJO_COSTO'`) o permiso explícito
+//         `productos.vender_bajo_costo`, dejando registro obligatorio en
+//         `auditoria_movimiento_stock` (`tipo_evento = 'OVERRIDE_MARGEN'`).
+//
+// R116. Única Fuente de Verdad en Precios (`presentaciones`) y Unicidad de Barras:
+//       `presentaciones` es la **única fuente de verdad** de precios (`precio_costo`,
+//       `precio_venta`, `precio_mayor`, `precio_especial`, `precio_otros`) y
+//       descuentos (`descuento_predefinido`) para evitar tablas paralelas
+//       desincronizadas entre POS, Consultador y Edición Masiva:
+//       - Todo cambio masivo (`/api/productos/precios/masivo`) o individual
+//         actualiza directamente `presentaciones` dentro de `db.transaction` y
+//         registra la traza en `auditoria_movimiento_stock` (`CAMBIO_PRECIO`).
+//       - **Restricción de Unicidad:** Dentro de una misma empresa, no pueden
+//         existir dos presentaciones activas con el mismo `cod_barra` (cuando no es
+//         nulo ni vacío) ni dos presentaciones activas idénticas para el mismo
+//         `producto_uuid` y `unidad_medida_id` + `multiplica_por`.
+//
+// R117. Vigencia Automática de Descuentos en `presentaciones`:
+//       Los descuentos o promociones temporales se gestionan directamente sobre
+//       `presentaciones` mediante `descuento_predefinido`, `fecha_inicio_descuento`
+//       y `fecha_fin_descuento` (sin tablas paralelas):
+//       - **Reloj del Servidor:** Si tiene rango de fechas definido, el backend
+//         solo aplica `descuento_predefinido` cuando `fecha_inicio_descuento <=
+//         NOW() <= fecha_fin_descuento` (evaluado en PostgreSQL, nunca con el
+//         reloj del navegador). Al vencer `fecha_fin_descuento`, vuelve
+//         automáticamente al precio regular sin intervención manual.
+//       - **BLOQUEADO (`HTTP 400`/`422`):** Registrar `fecha_fin_descuento <=
+//         fecha_inicio_descuento`, descuento negativo o mayor al precio de venta,
+//         o precio neto resultante por debajo del costo sin override (`R115`).
+//
+// R118. Toma de Inventario Físico y Conteo Cíclico sobre Tablas Existentes (Única Fuente de Verdad):
+//       Sin crear tablas paralelas de inventario que puedan desincronizarse,
+//       el conteo físico/cíclico se ejecuta directamente sobre el flujo de
+//       `movimiento_almacen` + `movimiento_almacen_detalle` + `stock_actual` +
+//       `auditoria_movimiento_stock`:
+//       1) **Única Fuente de Verdad del Saldo:** `stock_actual` (único por
+//          `(branch_id, almacen_id, producto_id, presentacion_id, lotes_id)`) es
+//          el único saldo físico válido del sistema; cualquier conteo compara la
+//          cantidad contada directamente contra `stock_actual.saldo_actual`.
+//       2) **Registro y Aprobación (*Maker-Checker*):** Un conteo con diferencias
+//          se registra como `movimiento_almacen` en estado `'Sin procesar'` con
+//          tipo de transacción `AJUSTE POR DIFERENCIA DE INVENTARIO` (`R61`) y
+//          `observacion` obligatoria; para procesarlo requiere `id_usuario_aprobador`
+//          distinto a `id_usuario` (permiso `stock.aprobar_ajuste`) y
+//          `Idempotency-Key` (`R113`).
+//       3) **Asiento Atómico y Auditoría:** Al procesar dentro de `db.transaction`
+//          con `FOR UPDATE` sobre `stock_actual`, asienta la diferencia en `stock`
+//          (Operativo), registra la foto exacta (`cantidad_anterior`,
+//          `cantidad_modificada`, `cantidad_actual`, `cantidad_grabada`, `motivo`)
+//          en `auditoria_movimiento_stock` (`tipo_evento = 'CONTEO_FISICO'`) y, si
+//          cuenta con sustento tributario, encola en `kardex_tributario_outbox`
+//          (`Tabla 12 = 28`).
+//       - **BLOQUEADO (`HTTP 409`):** Procesar ajustes de conteo sin
+//         `id_usuario_aprobador` distinto al creador (salvo SuperAdmin), sin
+//         `motivo` o manteniendo dos movimientos de ajuste `'Sin procesar'`
+//         solapados sobre el mismo almacén y presentación.
+//
+// R119. Alertas Inteligentes de Reposición y Vencimientos (`inventarioAlertasWorker.js`):
+//       Un worker programado diario evalúa por cada `(branch_id, almacen_id)` activo:
+//       1) **Alerta de Stock Mínimo / Quiebre:** Productos activos con
+//          `stock_minimo > 0` cuya suma física en `stock_actual` sea
+//          `<= stock_minimo * factorVolumen`.
+//       2) **Alerta de Vencimiento de Lotes:** Filas de `lotes` con
+//          `cantidad_disponible > 0` y `fecha_vencimiento` dentro de ventanas
+//          configurables (`30d` preventiva, `15d` media, `<= 7d` o vencido crítica).
+//       - **Deduplicación y Acción Directa:** Inserta alertas en `notificaciones`
+//         evitando duplicar notificaciones no leídas del mismo producto/lote en el
+//         día, e incluye metadata para que desde la UI el usuario pueda generar
+//         un borrador de `compra_requerimiento` o `compra_orden` en 1 clic con la
+//         cantidad sugerida de reposición.
+//
+//
+// REGLAS RESTRICTIVAS, UNICIDAD E INTEGRIDAD DE FLUJO (ANTI-BUGS EN PRODUCCIÓN)
+//
+// R120. Unicidad Real en `stock_actual` (Prevención de Duplicados con `NULL`):
+//       En PostgreSQL estándar, un índice `UNIQUE` permite múltiples filas con
+//       `lotes_id IS NULL` (`NULL != NULL`), causando saldos duplicados.
+//       - **Restricción obligatoria (PostgreSQL 18):**
+//         `UNIQUE NULLS NOT DISTINCT (branch_id, almacen_id, producto_id, presentacion_id, lotes_id)`
+//         garantizando exactamente **una sola fila** por combinación en `stock_actual`.
+//       - **Restricción de Saldo:** `CHECK (saldo_actual >= 0)` en BD (prohibido
+//         stock físico negativo, salvo configuración explícita por empresa).
+//
+// R121. Unicidad de Lotes, Consistencia de Fechas y Bloqueo de Vencidos (`lotes`):
+//       - **Unicidad:** `UNIQUE (branch_id, almacen_id, producto_id, codigo_lote)`.
+//       - **Integridad de Cantidades y Fechas:**
+//         `CHECK (cantidad_disponible >= 0 AND cantidad_disponible <= cantidad_inicial)`
+//         y `CHECK (fecha_vencimiento IS NULL OR fecha_fabricacion IS NULL OR
+//         fecha_vencimiento >= fecha_fabricacion)`.
+//       - **BLOQUEADO (`HTTP 422`):** Despachar o vender lotes vencidos
+//         (`fecha_vencimiento < CURRENT_DATE`); su única salida permitida es por
+//         `MERMAS` o `DESMEDROS` en `movimiento_almacen`.
+//
+// R122. Unicidad de Catálogo y Protección de Presentación Base (`productos`, `presentaciones`, `categorias`):
+//       - En `productos`: índice único parcial sobre `(empresa_id, codigo)` y
+//         `(empresa_id, codigo_barra)` cuando `activo = true` y no nulo/vacío.
+//       - En `categorias` y `subcategoria`: `UNIQUE (empresa_id, LOWER(TRIM(nombre)))
+//         WHERE activo = true` (impide duplicados por mayúsculas o espacios).
+//       - En `presentaciones`: `CHECK (multiplica_por >= 1)` y precios `>= 0`.
+//       - **BLOQUEADO (`HTTP 409`):** Inactivar la única presentación base
+//         (`multiplica_por = 1`) de un producto físico que mantenga `saldo_actual > 0`.
+//
+// R123. Anti-Duplicidad y Anti-Ciclos en Combos (`combo_detalles`):
+//       - **Unicidad:** `UNIQUE (presentacion_combo_id, presentacion_componente_id)
+//         WHERE activo = true`.
+//       - **Integridad:** `CHECK (presentacion_combo_id != presentacion_componente_id)`,
+//         `CHECK (cantidad > 0)` y `CHECK (precio_final >= 0)`.
+//       - **BLOQUEADO (`HTTP 400`):** Incluir una presentación cuyo producto tenga
+//         `es_combo = true` como componente dentro de otro combo (previene ciclos
+//         infinitos al descomponer stock en ventas).
+//
+// R124. Integridad de Almacenes y Transferencias (`almacenes`, `movimiento_almacen`):
+//       - En `almacenes`: `UNIQUE (branch_id) WHERE es_principal = true AND activo = true`
+//         (máximo un almacén principal activo por sucursal).
+//       - En `movimiento_almacen`: `CHECK (id_almacen_origen IS NULL OR
+//         id_almacen_origen != id_almacen_destino)` (prohibido transferir de un
+//         almacén hacia sí mismo).
+//       - En `movimiento_almacen_detalle`: `CHECK (cantidad > 0 AND precio_unitario >= 0
+//         AND precio_costo >= 0 AND monto_flete >= 0)`.
+//       - **BLOQUEADO (`HTTP 409`):** Agregar, editar o inactivar detalles cuando
+//         la cabecera `movimiento_almacen.estado != 'Sin procesar'`.
+//
+// R125. Máquina de Estados Irreversible y Update Condicional (Anti-Race Condition):
+//       Toda entidad transaccional solo avanza en direcciones válidas:
+//       - `movimiento_almacen`: `'Sin procesar' -> 'En transito' | 'Procesado' | 'Anulado'`,
+//         y `'En transito' -> 'Procesado' | 'Anulado'` (recepción o reversión de tránsito, `R139`).
+//       - `pre_ventas`: `'PENDIENTE' / 'GENERADO' -> 'PROCESADO' | 'ANULADO'`.
+//       - `ventas`: `'EMITIDO' -> 'ANULADO'`.
+//       - `caja_turnos` / `kardex_periodos`: `'ABIERTA'/'ABIERTO' -> 'CERRADA'/'CERRADO'`.
+//       - **Patrón Obligatorio:** Todo cambio de estado debe ejecutarse con
+//         `UPDATE ... SET estado = $nuevo WHERE id = $id AND estado = $esperado
+//         RETURNING id` dentro de `db.transaction`; si retorna `0` filas, abortar
+//         con `HTTP 409 Conflict` (evita doble procesamiento concurrente).
+//
+// R126. Integridad Referencial Multi-Tenant (Anti-Fuga Cruzada de UUIDs):
+//       Antes de persistir ventas, movimientos de almacén, ajustes de stock o
+//       combos, el backend debe validar que todos los UUIDs referenciados
+//       (`almacen_id`, `producto_id`, `presentacion_id`, `lote_id`, `cliente_id`,
+//       `proveedor_id`) pertenezcan a la misma `empresa_id` / `branch_id` del JWT
+//       (`R02`), rechazando con `HTTP 403`/`404` cualquier referencia cruzada.
+//
+// R127. Convención Canónica de Nombres de Presentaciones (Fin de Dualidad `UNIDAD` vs `PRINCIPAL`):
+//       Para eliminar la ambigüedad entre `'PRINCIPAL'` (usado en formularios UI)
+//       y `'UNIDAD'` (usado en fallbacks de Backend/Stock/POS):
+//       1) **Identificación Estructural (Nunca por Nombre):** La presentación base
+//          de un producto se determina **exclusivamente** por `multiplica_por = 1`
+//          (y `unidad_medida_id = productos.unidad_medida_id`), jamás comparando
+//          strings `'PRINCIPAL'` o `'UNIDAD'`.
+//       2) **Nomenclatura Canónica Unificada (`UPPER(TRIM(nombre))`):**
+//          - Para la presentación base (`multiplica_por = 1`): el nombre por
+//            defecto debe reflejar la unidad base del producto (`'UNIDAD'` para
+//            `NIU`, `'KILOGRAMO'` para `KGM`, `'LITRO'` para `LTR`, etc.; por
+//            defecto `'UNIDAD'`). Queda **deprecado** guardar `'PRINCIPAL'` como
+//            nombre literal de presentación (en UI se muestra un badge visual
+//            `BASE` aparte del nombre).
+//          - Para presentaciones derivadas (`multiplica_por > 1`): nombre
+//            comercial descriptivo en mayúsculas (ej. `'CAJA x12'`, `'PAQUETE x6'`,
+//            `'DISPLAY x24'`, `'SACO x50'`).
+//       3) **Restricciones de Unicidad en `presentaciones`:**
+//          - `UNIQUE (producto_uuid, UPPER(TRIM(nombre))) WHERE activo = true`:
+//            impide duplicar nombres en un mismo producto.
+//          - `UNIQUE (producto_uuid, unidad_medida_id, multiplica_por) WHERE activo = true`:
+//            impide crear dos presentaciones base equivalentes (ej. una llamada
+//            `'UNIDAD'` y otra `'PRINCIPAL'` ambas con `multiplica_por = 1`).
+//       - **BLOQUEADO (`HTTP 400`):** Guardar una presentación con `multiplica_por > 1`
+//         llamada `'UNIDAD'` o `'PRINCIPAL'`, o registrar una presentación sin
+//         normalizar `UPPER(TRIM(nombre))`.
+//
+// R128. Integridad de Ventas, Comprobantes, Pagos y Cuadre al Céntimo (`ventas`, `detalle_ventas`, `ventas_pagos`):
+//       - **Unicidad de Comprobante:** `UNIQUE (branch_id, tipo_comprobante_id, serie,
+//         correlativo)` en `ventas` (impide duplicar un mismo comprobante en la
+//         sucursal).
+//       - **Integridad de Importes:** `CHECK (total >= 0 AND gravadas >= 0 AND
+//         exoneradas >= 0 AND inafectas >= 0 AND igv >= 0 AND descuento >= 0)`.
+//       - **Cuadre Obligatorio:** Toda venta exige al menos 1 fila en
+//         `detalle_ventas` (`cantidad > 0`, `precio_unitario >= 0`) y
+//         `ventas.total` debe coincidir con `SUM(detalle_ventas.total) - descuento_global`
+//         (tolerancia máxima `±1` céntimo por redondeo SUNAT).
+//       - **Contado vs Crédito:** Al contado, `SUM(ventas_pagos.monto) >= ventas.total`
+//         con `monto > 0`; al crédito, exige cliente identificado (prohibido
+//         `99999999`/`00000000`), `estado_credito = 'NORMAL'` y
+//         `saldo_utilizado_int + ventas.total <= limite_credito_int` (bloqueando
+//         `clientes` con `FOR UPDATE`).
+//
+// R129. Unicidad Multi-Tenant y Validación de Identidad (`clientes`, `proveedores`):
+//       - **Normalización y Formato:** `TRIM(numero_documento)` sin espacios;
+//         DNI (`tipo_documento_id = '1'`) exige exactamente 8 dígitos numéricos y
+//         RUC (`tipo_documento_id = '6'`) exige 11 dígitos iniciando en `10`, `15`,
+//         `17` o `20`.
+//       - **Unicidad Multi-Tenant:** `UNIQUE (empresa_id, tipo_documento_id,
+//         numero_documento)` en `clientes` y `UNIQUE (empresa_id, ruc)` en
+//         `proveedores` (permite que dos empresas distintas del SaaS compartan el
+//         mismo cliente/proveedor sin colisionar entre tenants).
+//       - **Integridad de Crédito:** `CHECK (limite_credito_int >= 0 AND
+//         saldo_utilizado_int >= 0 AND dias_credito_pactado >= 0 AND
+//         cantidad_cuotas >= 1)`. Al anular una venta a crédito, revertir
+//         `saldo_utilizado_int = GREATEST(0, saldo_utilizado_int - monto_credito)`
+//         dentro de la misma transacción.
+//
+// R130. Blindaje de Turnos de Caja, Series SUNAT y Cuadre de Arqueos (`caja_turnos`, `caja_serie_correlativo`):
+//       - **Exclusividad a Nivel de BD (Índices Únicos Parciales):**
+//         - `UNIQUE (branch_id, usuario_id) WHERE estado = 'ABIERTA'` (un usuario
+//           no puede tener dos turnos abiertos por doble clic).
+//         - `UNIQUE (branch_id, identificador_caja) WHERE estado = 'ABIERTA'` (una
+//           caja física no puede ser operada por dos cajeros simultáneamente).
+//       - **Formato de Serie SUNAT:** Validar prefijo oficial (`Fxxx` para `01`,
+//         `Bxxx` para `03`, `FCxx`/`BCxx` para `07`, `Txxx` para `09`) y
+//         `CHECK (correlativo >= 0)`.
+//       - **Cuadre de Arqueo:** En `caja_movimientos` y `caja_arqueos`,
+//         `CHECK (monto > 0)`, `CHECK (cantidad >= 0)` y `SUM(denominacion * cantidad)`
+//         debe cuadrar exactamente con el efectivo declarado.
+//
+// R131. Unicidad de Accesos y Prevención de Bloqueos de Seguridad (`usuarios`, `usuario_accesos`, `roles`):
+//       - En `usuarios`: `UNIQUE (LOWER(TRIM(usuario)))` (evita duplicados por
+//         mayúsculas/espacios como `'Admin'` vs `'admin'`).
+//       - En `usuario_accesos`:
+//         - `UNIQUE (usuario_id, empresa_id, branch_id) WHERE activo = true`.
+//         - `UNIQUE (usuario_id) WHERE es_predeterminado = true AND activo = true`.
+//       - En pivotes RBAC: `UNIQUE (empresa_id, modulo_id)` en `empresa_modulos`,
+//         `UNIQUE (rol_id, permiso_id)` en `rol_permisos` y `UNIQUE (acceso_id,
+//         permiso_id)` en `usuario_permisos`.
+//       - **BLOQUEADO (`HTTP 409`):** Auto-inactivarse (`target_id = request.user.id`),
+//         inactivar al último administrador activo de una empresa, o editar/eliminar
+//         un rol con `es_sistema = true` sin ser SuperAdmin.
+//
+// R132. Consistencia Temporal, Zona Horaria (`America/Lima`) y Bloqueo de Fechas Anómalas:
+//       - Toda fecha operativa (`fecha_emision`, `fecha_movimiento`, `fecha_apertura`,
+//         `fecha_cierre`, `fecha_documento`) se genera y valida con el reloj del
+//         servidor en zona **`America/Lima` (UTC-5)**, evitando saltos de día por
+//         UTC en cierres nocturnos o relojes desconfigurados en clientes.
+//       - **BLOQUEADO (`HTTP 400`):** Registrar ventas, turnos o movimientos de
+//         almacén con fecha futura superior a `NOW() + 5 minutos` (excepto campos
+//         planificados: `fecha_vencimiento`, `fecha_traslado`, `fecha_programada`).
+//
+// R133. Orden Canónico Global de Bloqueos `FOR UPDATE` y `lock_timeout` Defensivo:
+//       Para eliminar deadlocks cruzados bajo alta concurrencia (>30k ops/día),
+//       toda `db.transaction` que bloquee múltiples entidades debe adquirir `FOR UPDATE`
+//       estrictamente en este orden jerárquico:
+//       1) `clientes` / `proveedores` (si aplica línea de crédito)
+//       2) `stock_actual` / `lotes` (ordenados por `(almacen_id, producto_id,
+//          presentacion_id, lotes_id)` ascendente)
+//       3) `caja_turnos` / `caja_chica`
+//       4) `caja_serie_correlativo` (siempre al final para minimizar tiempo de lock)
+//       - Configurar `SET LOCAL lock_timeout = '8s'` en transacciones críticas
+//         para fallar rápido con `HTTP 409`/`503` reintentable sin saturar el pool.
+//
+// R134. Protección de Inactivación con Dependencias Activas (Anti-Registros Huérfanos):
+//       Ninguna baja lógica (`activo = false`) puede dejar operaciones vivas en
+//       estado inconsistente:
+//       - **BLOQUEADO (`HTTP 409`):**
+//         - Inactivar un `almacen` con `SUM(stock_actual.saldo_actual) > 0` o
+//           movimientos `'Sin procesar'`.
+//         - Inactivar una `sucursal` con turnos de caja `'ABIERTA'`, sesiones de
+//           caja chica `'ABIERTA'` o almacenes activos con stock `> 0`.
+//         - Inactivar un `producto` que sea componente activo (`combo_detalles.activo
+//           = true`) de un combo activo sin desvincular o inactivar antes el combo.
+//
+// R135. Validación Numérica Estricta, Monedas y No-Mezcla de Escalas:
+//       - Todo payload de entrada con montos o cantidades debe validar valores
+//         finitos (`Number.isFinite`), rechazando `NaN`, `Infinity`, negativos no
+//         permitidos o strings malformados con `HTTP 400`.
+//       - Prohibido sumar montos de distinta moneda (`id_moneda`) en cierres,
+//         reportes o CxP sin conversión explícita al `tipo_cambio` congelado (`R71`).
+//       - Ningún contrato API puede mezclar escalas (`céntimos` vs `visual`) en el
+//         mismo campo; todo campo en enteros escalados debe usar sufijo `_int` o
+//         convertirse consistentemente en la capa de servicio.
+//
+//
+// CONTROL AVANZADO DE ALMACÉN: LOTES, VENCIMIENTOS, SERIES, TRANSFERENCIAS Y CONTEO
+//
+// R136. Control Integral de Lotes de Punta a Punta (Compras → Almacén → Stock → Ventas → Anulaciones):
+//       Cuando un producto tiene `productos.maneja_lotes = true`, el control de
+//       lotes impacta obligatoriamente todos los módulos del ciclo comercial:
+//       1) **Compras y Recepción en Almacén (`compra` → `movimiento_almacen`):**
+//          - Al registrar la factura en `compra_detalle`, el lote puede omitirse;
+//            pero al crear/procesar el ingreso en `movimiento_almacen_detalle`,
+//            `codigo_lote` (`UPPER(TRIM)`) y `fecha_vencimiento` son **obligatorios**
+//            (`HTTP 400`).
+//          - El índice único parcial `uq_mov_almacen_det_pres_transaccion` incluye
+//            `COALESCE(codigo_lote, '')` para permitir ingresar 2 o más lotes
+//            distintos del mismo producto dentro de una misma factura de compra.
+//          - Si `(branch_id, almacen_id, producto_id, codigo_lote)` ya existe en
+//            `lotes`, valida que `fecha_vencimiento` coincida (`HTTP 409` si
+//            difiere) y acumula `cantidad_disponible`; si no existe, lo crea en
+//            unidad base (`x1,000,000`) con `costo_unitario` neto de ingreso.
+//       2) **Invariante de Stock (`lotes` ↔ `stock_actual`):**
+//          - Para productos con `maneja_lotes = true` está **prohibido** crear o
+//            mantener filas en `stock_actual` con `lotes_id IS NULL`.
+//          - En todo instante debe cumplirse `lotes.cantidad_disponible ==
+//            SUM(stock_actual.saldo_actual)` para ese lote. Todo ajuste manual
+//            (`POST /api/stock/ajuste`) o carga masiva exige `lote_id` (o
+//            `codigo_lote` + `fecha_vencimiento` en entradas).
+//       3) **Pre-Ventas y Ventas POS (`registrarVenta.service.js`, FEFO y Split Multi-Lote):**
+//          - En `detalle_pre_ventas`, `lote_id` es referencial/opcional para no
+//            bloquear lotes por preventas no cobradas.
+//          - Al cobrar en `POST /api/ventas`, el motor adquiere `FOR UPDATE` sobre
+//            los lotes vigentes (`fecha_vencimiento >= CURRENT_DATE`,
+//            `cantidad_disponible > 0`) ordenados por `fecha_vencimiento ASC,
+//            created_at ASC` (**FEFO**).
+//          - **Split Automático Multi-Lote:** si la cantidad vendida supera el
+//            saldo del lote más próximo a vencer, descuenta el saldo restante de
+//            ese lote hasta `0` y toma la diferencia del siguiente lote vigente,
+//            asentando cada porción con su `lotes_id` exacto en `stock`,
+//            `detalle_ventas` / `combo_detalle_ventas` y `kardex_tributario_outbox`.
+//       4) **Anulación / Devolución de Venta (`anularVenta.service.js`):**
+//          - Toda reversión restituye `cantidad_base` exactamente sobre el mismo
+//            `lote_id` registrado en `detalle_ventas` / `combo_detalle_ventas`
+//            (nunca sobre `lotes_id = NULL` ni creando un lote genérico).
+//
+// R137. Control de Vencimientos y Cuarentena Automática (`lotes.fecha_vencimiento`):
+//       Todo lote con `fecha_vencimiento < CURRENT_DATE` y `cantidad_disponible > 0`
+//       queda automáticamente en **Cuarentena (Vencido)**:
+//       - **BLOQUEADO (`HTTP 422`):** Despachar lotes vencidos en ventas POS
+//         (`/api/ventas`), pre-ventas (`/api/preventas`) o transferencias
+//         comerciales a tiendas.
+//       - **PERMITIDO únicamente:** Egresar lotes vencidos mediante
+//         `movimiento_almacen` de salida por `MERMAS`, `DESMEDROS` o devolución
+//         al proveedor (`Tabla 12 = 06`), dejando traza en `auditoria_movimiento_stock`.
+//       - **Alertas preventivas:** `inventarioAlertasWorker.js` (`R119`) usa
+//         `productos.dias_alerta_vencimiento` (default `30` días) para emitir
+//         alertas escalonadas en `notificaciones`.
+//
+// R138. Control de Números de Serie / IMEI (`productos.maneja_series`, `lotes.es_serie = true`):
+//       Reutilizando `lotes` (sin tablas paralelas) para productos serializados
+//       (equipos, electrónicos, herramientas, garantías):
+//       - **Unicidad por Empresa:** Índice único parcial `uq_lotes_serie_empresa`
+//         sobre `(empresa_id, producto_id, UPPER(TRIM(codigo_lote))) WHERE es_serie = true`.
+//       - **Indivisibilidad 1-a-1:** Cada fila con `es_serie = true` representa
+//         exactamente **1 unidad base** (`cantidad_inicial = 1 * factorVolumen`,
+//         `cantidad_disponible IN (0, 1 * factorVolumen)`).
+//       - **Flujo Obligatorio:** Al ingresar `N` unidades se capturan exactamente
+//         `N` series distintas; al vender o transferir se exige seleccionar cada
+//         serie específica, marcando `cantidad_disponible = 0` y guardando
+//         `documento_salida_id` para trazabilidad de garantías y devoluciones.
+//       - **BLOQUEADO (`HTTP 400`/`409`):** Vender cantidades fraccionadas de un
+//         producto `maneja_series = true`, despachar una serie ya vendida
+//         (`cantidad_disponible = 0`), o combinar `maneja_series = true` con
+//         `es_combo = true`.
+//
+// R139. Transferencias Internas entre Almacenes (Diseño Completo Intra e Inter-Sucursal):
+//       Opera íntegramente sobre `movimiento_almacen`, `movimiento_almacen_detalle`,
+//       `stock_actual`, `stock`, `lotes`, `auditoria_movimiento_stock` y
+//       `kardex_tributario_outbox` (sin tablas paralelas, sin `cuentas_por_pagar`,
+//       sin exigir `id_proveedor` ni turno de caja abierto):
+//       1) **Modalidad Intra-Sucursal (`almacen_origen.branch_id == almacen_destino.branch_id`):**
+//          - Se ejecuta de forma atómica en **1 paso** (`'Sin procesar' -> 'Procesado'`)
+//            dentro de una sola `db.transaction` bloqueando ambos almacenes en
+//            orden canónico (`R133`). No exige Guía de Remisión SUNAT.
+//       2) **Modalidad Inter-Sucursal (`almacen_origen.branch_id != almacen_destino.branch_id`):**
+//          - Exige flujo en **2 pasos** (`'Sin procesar' -> 'En transito' -> 'Procesado'`)
+//            y vinculación obligatoria a Guía de Remisión (`id_guia_remision`, `09`)
+//            cuando traslada mercadería entre distintos `codigo_anexo` SUNAT.
+//          - **Paso A — Despacho en Origen (`POST /api/movalmacen/:id/despachar`):**
+//            Valida que `id_almacen_origen` pertenezca al `branch_id` del usuario,
+//            `id_almacen_origen != id_almacen_destino` y misma `empresa_id`.
+//            Descuenta `stock_actual` y `lotes`/series en origen con `FOR UPDATE`
+//            (bloqueando vencidos `R137`), asienta salida en `stock` operativo,
+//            congela en `movimiento_almacen_detalle.precio_costo` el costo real de
+//            salida (Promedio o PEPS) y encola en `kardex_tributario_outbox`
+//            (`Tabla 12 = 11`). Cambia estado con `UPDATE ... WHERE estado = 'Sin procesar'`
+//            a `'En transito'`.
+//          - **Paso B — Recepción en Destino (`POST /api/movalmacen/:id/recepcionar`):**
+//            Solo ejecutable por usuario con acceso al `branch_id` de
+//            `id_almacen_destino`, `id_usuario_aprobador != id_usuario` y
+//            `Idempotency-Key` (`R113`). Por cada ítem confirma `cantidad_recibida`
+//            (`0 <= cantidad_recibida <= cantidad_despachada`):
+//            - Suma a `stock_actual` en destino y crea/acumula el `lote` en destino
+//              heredando `codigo_lote`, `fecha_fabricacion`, `fecha_vencimiento` y
+//              `costo_unitario` (en series `es_serie = true`, traslada `branch_id`
+//              y `almacen_id` sobre la misma fila en `lotes` sin duplicar la serie).
+//            - Inserta entrada en `stock` operativo y encola en
+//              `kardex_tributario_outbox` (`Tabla 12 = 21`) con el **exacto costo
+//              congelado en Paso A** (efecto neto cero consolidado).
+//            - Si `cantidad_recibida < cantidad_despachada` (faltante en tránsito):
+//              exige `motivo` obligatorio y registra la merma/incidencia en
+//              `auditoria_movimiento_stock` (`tipo_evento = 'FALTANTE_TRANSITO'`)
+//              sin acreditar stock fantasma en destino.
+//            - Marca `'Procesado'` con `UPDATE ... WHERE estado = 'En transito'`.
+//          - **Reversión de Tránsito (`POST /api/movalmacen/:id/revertir-transito`):**
+//            Si el envío se cancela antes de recepcionarse, devuelve atómicamente
+//            unidades y `lotes`/series a `id_almacen_origen` (compensación en
+//            `stock` y `kardex_tributario_outbox`) y pasa a `'Anulado'`.
+//       3) **Bloqueos y Cierre Contable:**
+//          - **BLOQUEADO (`HTTP 409`):** Recepcionar desde otra sucursal distinta
+//            a `id_almacen_destino`, anular una transferencia ya `'Procesado'`, o
+//            cerrar `kardex_periodos` sin conciliar transferencias `'En transito'`
+//            del mes.
+//
+// R140. Toma de Inventario Físico — Conteo Ciego, Delta Neto y Tope de Aprobación:
+//       Complementa `R118` sobre `movimiento_almacen` + `stock_actual` +
+//       `auditoria_movimiento_stock`:
+//       - **Conteo Ciego (*Blind Count*):** Los operadores sin permiso
+//         `stock.ver_teorico_conteo` registran la cantidad física sin visualizar
+//         `stock_actual.saldo_actual` (evita copiar el stock teórico).
+//       - **Ajuste por Delta Neto (No Sobreescritura):** Si ocurrieron ventas o
+//         ingresos entre la toma del conteo y su aprobación, al procesar se
+//         aplica el **delta neto** (`contado - teorico_al_corte`) sobre el
+//         `stock_actual` vigente con `FOR UPDATE`, jamás pisando operaciones
+//         concurrentes del POS.
+//       - **Tope Valorizado:** Si el valor absoluto de la diferencia supera el
+//         umbral configurado por empresa, exige `tokens_autorizacion` de Gerencia/
+//         Supervisor antes de pasar a `'Procesado'`.
+//
+// R141. Inmutabilidad de Flags de Control del Producto (`maneja_lotes`, `maneja_series`, `es_combo`, `unidad_medida_id`):
+//       Cambiar el modelo de trazabilidad o la unidad base de un producto con
+//       historial corrompe las conversiones `multiplica_por` y el Kárdex 13.1.
+//       - **BLOQUEADO (`HTTP 409`):** Modificar `unidad_medida_id`, `es_combo`,
+//         `maneja_lotes` o `maneja_series` en `productos` si el SKU ya tiene
+//         movimientos en `stock` o `kardex_tributario`, o mantiene `saldo_actual > 0`.
+//         Para cambiar el tipo de control se debe inactivar (`activo = false`) el
+//         SKU histórico y crear un nuevo producto.
+//
+//
+// MOTOR DE NOTIFICACIONES ENTERPRISE Y ALERTAS DE INVENTARIO (VENCIMIENTOS / STOCK)
+//
+// R142. Enrutamiento por Permiso RBAC y Lectura Independiente por Usuario (Fin del Bug Broadcast):
+//       Una notificación con `usuario_id IS NULL` y un único booleano `leido`
+//       genera un defecto grave: si un usuario la marca como leída, desaparece
+//       para el resto del personal autorizado.
+//       - **Regla Obligatoria:** Toda notificación operativa o crítica
+//         (`VENCIMIENTO_LOTE`, `STOCK_MINIMO`, `TRANSFERENCIA_TRANSITO`,
+//         `KARDEX_ERROR`, `CXP_VENCIDA`) debe emitirse dirigida a `usuario_id NOT NULL`,
+//         resolviendo los usuarios activos en `usuario_accesos` de la `branch_id`
+//         afectada que posean el permiso del dominio:
+//         - `VENCIMIENTO_LOTE` / `STOCK_MINIMO` -> `stock.ver` o `movalmacen.ver`.
+//         - `TRANSFERENCIA_TRANSITO` -> `movalmacen.aprobar` en la sucursal destino.
+//         - `KARDEX_ERROR` -> `kardex.recalcular`.
+//         - `CXP_VENCIDA` -> `cuentas_pagar.ver`.
+//       - Garantiza lectura independiente por usuario y privacidad RBAC (un
+//         cajero POS jamás recibe alertas contables o de tesorería).
+//
+// R143. Motor Escalonado de Vencimientos por `productos.dias_alerta_vencimiento` (Cero Spam):
+//       Para evitar crear alertas repetidas cada día sobre el mismo lote, el
+//       worker `inventarioAlertasWorker.js` evalúa `lotes` con
+//       `cantidad_disponible > 0` y `fecha_vencimiento IS NOT NULL` contra
+//       `D = COALESCE(productos.dias_alerta_vencimiento, 30)` en zona `America/Lima`,
+//       generando **máximo 4 escalamientos discretos** en toda la vida del lote:
+//       1) **Tramo 1 (`PREVENTIVO` / `INFO`):** `ceil(D / 2) < dias_restantes <= D`
+//          -> `clave_deduplicacion = 'VENC_LOTE:<lote_id>:PREVENTIVO'`.
+//       2) **Tramo 2 (`PROXIMO` / `WARNING`):** `7 < dias_restantes <= ceil(D / 2)`
+//          -> `clave_deduplicacion = 'VENC_LOTE:<lote_id>:PROXIMO'` (cierra tramo 1).
+//       3) **Tramo 3 (`URGENTE` / `CRITICAL`):** `0 <= dias_restantes <= 7`
+//          -> `clave_deduplicacion = 'VENC_LOTE:<lote_id>:URGENTE'` (cierra tramo 2).
+//       4) **Tramo 4 (`VENCIDO` / `CRITICAL` — Cuarentena):** `dias_restantes < 0`
+//          -> `clave_deduplicacion = 'VENC_LOTE:<lote_id>:VENCIDO'`, indicando
+//          bloqueo automático en ventas (`R137`) y acción directa de baja por
+//          `MERMAS` / `DESMEDROS`.
+//       - **Deduplicación a nivel de BD:** `uq_notificaciones_dedup_activa`
+//         impide duplicar alertas aunque el worker se ejecute varias veces al día.
+//
+// R144. Auto-Resolución Automática (*Self-Healing* — Cero Alertas Fantasma):
+//       Para evitar fatiga de alertas y pérdida de confianza en la campana, las
+//       notificaciones se cierran automáticamente en cuanto desaparece su causa
+//       raíz (`estado = 'ATENDIDA'`, `leido = true`, `atendida_at = NOW()`):
+//       - Cuando un `lote` alcanza `cantidad_disponible = 0` (por venta FEFO,
+//         transferencia o baja por merma), se auto-atienden todas las alertas
+//         `'ACTIVA'` con `(entidad_tipo = 'lote', entidad_id = lote.id)`.
+//       - Cuando un producto recupera `stock_actual > stock_minimo * factorVolumen`,
+//         se auto-atienden sus alertas `'ACTIVA'` de `STOCK_MINIMO`.
+//       - Cuando una transferencia `'En transito'` es recepcionada o revertida, o
+//         un evento `'ERROR'` de `kardex_tributario_outbox` es reprocesado, sus
+//         alertas asociadas se auto-cierran atómicamente.
+//
+// R145. Notificaciones Accionables en 1 Clic (`accion_url` + `metadata`) y Prioridad Visual:
+//       Toda notificación de negocio debe incluir `accion_url` y `metadata`
+//       estructurada para que el usuario resuelva el incidente desde la campana:
+//       - `VENCIMIENTO_LOTE`: incluye `{ almacen_id, producto_id, codigo_lote,
+//         fecha_vencimiento, dias_restantes, cantidad_disponible }` y navega a
+//         `/stock?lote_id=<id>` o `/movalmacen?accion=merma&lote_id=<id>`.
+//       - `STOCK_MINIMO`: incluye `{ almacen_id, producto_id, stock_actual,
+//         stock_minimo, cantidad_sugerida }` y navega a `/stock?producto_id=<id>`
+//         con acción rápida para crear borrador de compra/requerimiento.
+//       - `TRANSFERENCIA_TRANSITO`: navega directo a `/movalmacen?id=<mov_id>`
+//         para confirmar recepción en destino.
+//       - En `NotificacionesBell`, el listado prioriza `CRITICAL` > `WARNING` >
+//         `INFO` y luego `created_at DESC`.
+//
+// R146. Protección Anti-Inundación (Modo Resumen *Digest*) y Exclusividad en Clúster PM2:
+//       - **Modo Digest:** Si en una corrida diaria un mismo almacén supera **15
+//         alertas** nuevas de la misma categoría (ej. carga masiva inicial con 80
+//         productos bajo stock mínimo), el motor consolida los excedentes en **1
+//         notificación resumen (`DIGEST`)** por categoría/almacén con el total y
+//         enlace al listado filtrado, evitando saturar la campana y la tabla.
+//       - **Lock de Clúster (`pg_try_advisory_lock`):** El worker diario adquiere
+//         un *advisory lock* en PostgreSQL antes de evaluar para garantizar que,
+//         con múltiples instancias PM2 corriendo en paralelo, **solo 1 instancia**
+//         ejecute la generación de alertas.
+//
+// R147. Polling $O(1)$ en Campana y Política de Retención / Purga (>30k ops/día):
+//       - `GET /api/notificaciones/resumen` consulta el conteo y últimas alertas
+//         exclusivamente mediante el índice parcial `idx_notificaciones_activas_usuario`
+//         (`WHERE leido = false AND estado = 'ACTIVA'`), manteniendo latencia
+//         constante sin escanear históricos.
+//       - **Purga Programada:** Las notificaciones en estado `'ATENDIDA'` o
+//         `'EXPIRADA'` (o `leido = true`) con antigüedad `> 90 días` o
+//         `expires_at < NOW()` se depuran periódicamente para mantener la tabla
+//         compacta y rápida.
+//
+// R148. Integridad, Aislamiento y No-Bloqueo Transaccional del Módulo de Notificaciones:
+//       - **Aislamiento Estricto (`HTTP 403`/`404`):** Ningún usuario puede leer
+//         ni marcar como leída una notificación de otro `usuario_id` o de otra
+//         `branch_id` fuera de su `active_acceso` en el JWT.
+//       - **Validación Obligatoria (`HTTP 400`):** Toda emisión exige `branch_id`,
+//         `categoria`, `severidad`, `titulo` y `mensaje` válidos.
+//       - **Resiliencia (No-Rollback por Notificación):** Un fallo secundario al
+//         emitir una notificación nunca debe abortar ni revertir una transacción
+//         comercial crítica (venta, cobro o recepción de almacén); debe capturarse
+//         con log estructurado sin tumbar la operación principal.
+//
+//
+// COMUNICACIONES WHATSAPP EVOLUTION API v1/v2 (SIN TABLAS ADICIONALES)
+//
+// R149. Resolución Híbrida de Credenciales, Caché y Plantillas (`conf_envio_whatsapp`):
+//       Toda configuración de Evolution API y plantillas dinámicas vive en
+//       `conf_envio_whatsapp` (sin crear tablas paralelas), resolviendo
+//       credenciales con caché por tenant e invalidación inmediata al guardar:
+//       1) **Prioridad 1 (Sucursal):** registro `activo = true` para `branch_id`
+//          (ordenado por `updated_at DESC`).
+//       2) **Prioridad 2 (Empresa):** registro `activo = true` con `empresa_id`
+//          y `branch_id IS NULL`.
+//       3) **Prioridad 3 (Global / Fallback BD):** registro `activo = true` con
+//          `empresa_id IS NULL AND branch_id IS NULL`.
+//       4) **Prioridad 4 (Fallback `.env`):** `EVOLUTION_API_URL`,
+//          `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE`.
+//       - Si ninguno posee URL + APIKey + Instancia válidos, falla con código
+//         controlado `EVOLUTION_SIN_CREDENCIALES`.
+//       - **Plantillas en `plantillas_jsonb`:** soportan versionado y reemplazo
+//         de placeholders (`{{empresa}}`, `{{cliente}}`, `{{ruc}}`,
+//         `{{tipo_documento}}`, `{{serie_correlativo}}`, `{{total}}`, `{{fecha_emision}}`,
+//         `{{fecha_vencimiento}}`) con plantilla por defecto si no existe en JSONB.
+//
+// R150. Despacho Seguro Sin Locks en HTTP, Bitácora Forense y Cancelación Atómica (`notificaciones`):
+//       Todo envío WhatsApp se registra en `notificaciones` (`canal IN ('WHATSAPP',
+//       'AMBOS')`) conservando `contenido_snapshot`, `numero_intento`,
+//       `error_codigo` y `error_resumen`:
+//       - **Bloqueo Atómico Corto (`FOR UPDATE SKIP LOCKED`):** Al tomar un envío
+//         `'PENDIENTE'` (o `'FALLIDO'` reintentable), el worker abre una
+//         transacción **corta**, adquiere `FOR UPDATE SKIP LOCKED`, omite si está
+//         en `'ENVIADO' | 'ENTREGADO' | 'LEIDO' | 'CANCELADO' | 'PROCESANDO'`,
+//         incrementa `numero_intento`, marca `estado_envio = 'PROCESANDO'` y
+//         **cierra la transacción ANTES de ejecutar la petición HTTP** a Evolution
+//         API (prohibido mantener locks de PostgreSQL durante llamadas HTTP externas).
+//       - **Cancelación Atómica:** `UPDATE notificaciones SET estado_envio =
+//         'CANCELADO' WHERE id = $1 AND estado_envio = 'PENDIENTE' RETURNING id`;
+//         si devuelve 0 filas, rechaza con `HTTP 400` informando el estado actual.
+//
+// R151. Protección Anti-Ban (Rate Limiting) y Backoff Selectivo de Reintentos:
+//       - **Rate Limiting:** Cola FIFO secuencial en worker Node.js con pausa
+//         mínima de **3.0s** entre mensajes (`rate_limit_por_minuto = 15` por
+//         instancia), escalonamiento `programado_para = NOW() + (idx * 3s)` cuando
+//         un cliente tiene múltiples teléfonos (`idx * 5s` en cobranzas masivas),
+//         `delay: 1200ms` en `sendMedia` principal (`800ms` en adjuntos secundarios)
+//         y tope duro de **máximo 50 envíos** en `POST /envios/procesar-cola`.
+//       - **Reintentos Inteligentes (`max_retries = 3`, backoff `30s * 2^n`):**
+//         Solo reintenta automáticamente ante errores transitorios (`TIMEOUT`,
+//         errores de red/conexión, `HTTP 429`, `5xx`).
+//       - **PROHIBIDO reintentar automáticamente** errores definitivos
+//         (`TELEFONO_INVALIDO`, `COMPROBANTE_ANULADO`, `EVOLUTION_SIN_CREDENCIALES`,
+//         errores `4xx` de API Key/instancia).
+//
+// R152. Validación Estricta de Teléfonos, URLs y Estado Comercial Pre-Envío:
+//       - **Normalización de Teléfono:** Eliminar todo carácter no numérico (`\D`).
+//         Si tiene exactamente 9 dígitos (Perú), anteponer automáticamente `'51'`.
+//         Exigir longitud final entre **10 y 15 dígitos**; de lo contrario marcar
+//         `error_codigo = 'TELEFONO_INVALIDO'`. Deduplicar teléfonos normalizados
+//         antes de encolar para no enviar el mismo mensaje dos veces al mismo celular.
+//       - **Limpieza de URL Base:** Recortar espacios, barras finales (`/`) y
+//         eliminar sufijos pegados por error (`/message/sendText/...`,
+//         `/message/sendMedia/...`, `/chat/findStatusMessage/...`).
+//       - **Validación de Documento Activo Justo Antes de Despachar:** Si
+//         `entidad_tipo = 'venta'` (o comprobante vinculado) pasó a `'ANULADO'`
+//         entre el encolado y el despacho, abortar inmediatamente con
+//         `estado_envio = 'CANCELADO'`, `error_codigo = 'COMPROBANTE_ANULADO'`.
+//
+// R153. Sincronización de Ticks en 3 Capas y Jerarquía Monotónica (`✓` → `✓✓` → `✓✓ azul`):
+//       - **Jerarquía Numérica Estricta (No Degradación):**
+//         `PENDIENTE (0) < PROCESANDO/FALLIDO (1) < ENVIADO (2) < ENTREGADO (3) < LEIDO (4)`.
+//         Al procesar webhooks fuera de orden o respuestas múltiples de Evolution
+//         API (`PENDING/SERVER_ACK/SENT/2` -> `ENVIADO`; `DELIVERY_ACK/DELIVERED/3`
+//         -> `ENTREGADO` seteando `fecha_entrega`; `READ/PLAYED/4/5` -> `LEIDO`
+//         seteando `fecha_entrega` si faltaba y `fecha_lectura`), **nunca** se
+//         permite degradar un estado superior a uno inferior.
+//       - **Tolerancia Evolution API v1/v2:** Extraer `proveedor_referencia` con
+//         `res.key?.id || res.id || res.data?.key?.id || res.data?.id` (timeout 20s).
+//       - **3 Capas de Sincronización:**
+//         1) **Webhook en tiempo real** (`POST /api/notificaciones/webhook/evolution`)
+//            procesando `messages.update`, `messages_update`, `message.ack`.
+//         2) **Verificación rápida post-envío** mediante timers ligeros no
+//            bloqueantes a **4.5s** (`ENTREGADO`) y **15.0s** (`LEIDO`).
+//         3) **Polling periódico (48h, máx. 25)** en worker y endpoint
+//            `POST /api/notificaciones/envios/sincronizar-pendientes`.
+//
+// R154. Ventana Anti-Spam y Consolidación en Automatizaciones WhatsApp:
+//       - Antes de encolar recordatorios automáticos (cobranzas, vencimientos),
+//         verificar si ya existe un registro en `notificaciones` para esa
+//         `(entidad_tipo, entidad_id)` con `canal IN ('WHATSAPP', 'AMBOS')` y
+//         `estado_envio IN ('PENDIENTE', 'ENVIADO', 'ENTREGADO', 'LEIDO')` creado
+//         dentro de las últimas `ventana_anti_spam_horas` (default `48h`); si
+//         existe, omitir el envío.
+//       - Múltiples cuotas o comprobantes vencidos de un mismo cliente se
+//         consolidan en **1 único mensaje resumido** (jamás N mensajes seguidos).
+//
+// R155. Resiliencia en Adjuntos PDF/XML y Alerta In-App por Fallo de Envío:
+//       - **Cadena de Fallback para PDF:** `pdf_base64` recibido (limpiando
+//         prefijo `data:...;base64,`) → descarga desde URL/archivo local →
+//         generación en servidor → envío de solo texto si no hay PDF disponible.
+//       - **Aislamiento de Adjuntos Secundarios:** El envío de XML/CDR corre en
+//         `try/catch` independiente; su fallo solo registra advertencia en
+//         `metadata` y **nunca** marca como `'FALLIDO'` el envío principal.
+//       - **Notificación de Fallo al Emisor:** Cuando un envío en cola pasa a
+//         `'FALLIDO'` definitivamente y posee `usuario_id` creador, genera
+//         automáticamente una alerta In-App `categoria = 'ENVIO_WHATSAPP_FALLIDO'`
+//         con `accion_url = '/comunicaciones'` para acción inmediata.
+//
+// R156. Seguridad de Credenciales Evolution API y Autenticación de Webhooks:
+//       - **Protección de `apikey`:** En respuestas `GET` de `conf_envio_whatsapp`,
+//         jamás exponer `apikey` en claro; devolver únicamente `apikey_enmascarada`
+//         (`abcd...wxyz` o `'****'` si longitud `<= 8`). En `PUT`/`PATCH`, si
+//         `apikey` viene vacío o nulo, **no sobrescribir** el valor guardado.
+//       - **Validación de Webhook:** El endpoint público `/webhook/evolution`
+//         valida `apikey` (header, query o body) usando comparación en tiempo
+//         constante (`crypto.timingSafeEqual`) contra `.env` o existencia activa
+//         en `conf_envio_whatsapp (activo = true)`, rechazando con `HTTP 401`
+//         cualquier invocación no autenticada.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
