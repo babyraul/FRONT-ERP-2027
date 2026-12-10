@@ -171,7 +171,6 @@ export default function Productos() {
         return (
           <RowActionMenu
             title="Acciones de Producto"
-            menuTitle="Opciones de Producto"
             items={[
               {
                 label: 'Editar Producto',
@@ -189,19 +188,19 @@ export default function Productos() {
               },
               isActivo
                 ? {
-                    label: 'Dar de Baja',
-                    icon: TrashIcon,
-                    tone: 'rose',
-                    visible: hasPermission('productos.eliminar'),
-                    onClick: () => handleSolicitarBaja(p)
-                  }
+                  label: 'Dar de Baja',
+                  icon: TrashIcon,
+                  tone: 'rose',
+                  visible: hasPermission('productos.eliminar'),
+                  onClick: () => handleSolicitarBaja(p)
+                }
                 : {
-                    label: 'Reactivar Producto',
-                    icon: ArrowPathIcon,
-                    tone: 'emerald',
-                    visible: hasPermission('productos.eliminar'),
-                    onClick: () => handleReactivar(p)
-                  }
+                  label: 'Reactivar Producto',
+                  icon: ArrowPathIcon,
+                  tone: 'emerald',
+                  visible: hasPermission('productos.eliminar'),
+                  onClick: () => handleReactivar(p)
+                }
             ]}
           />
         )

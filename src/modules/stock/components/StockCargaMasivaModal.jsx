@@ -12,8 +12,14 @@ import {
 import ActionSection from '../../../components/ui/ActionSection.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import Button from '../../../components/ui/Button.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { stockController } from '../controllers/stock.js'
 import { toast } from '../../../utils/toast.js'
+
+const MODO_OPERACION_OPTIONS = [
+  { value: 'conteo_fisico', label: 'Stock Final' },
+  { value: 'incremento', label: 'Sumar al stock existente' }
+]
 
 /**
  * Componente Empresarial StockCargaMasivaModal
@@ -29,7 +35,31 @@ export default function StockCargaMasivaModal({
   variant = 'inline',
   onCargaCompletada
 }) {
-  const [almacenId, setAlmacenId] = useState(almacenInicial || '')
+  const almacenesActivos = useMemo(() => {
+    const vistos = new Set()
+    return (almacenes || []).filter((alm) => {
+      if (!alm || alm.activo === false) return false
+      const key = String(alm.id)
+      if (vistos.has(key)) return false
+      vistos.add(key)
+      return true
+    })
+  }, [almacenes])
+
+  const almacenPrincipalId = useMemo(() => {
+    const principal = almacenesActivos.find((a) => Boolean(a.es_principal))
+    return principal?.id || almacenesActivos[0]?.id || ''
+  }, [almacenesActivos])
+
+  const almacenOptions = useMemo(() => (
+    almacenesActivos.map((alm) => ({
+      value: alm.id,
+      label: alm.nombre,
+      sublabel: alm.es_principal ? 'Principal' : (alm.codigo || '')
+    }))
+  ), [almacenesActivos])
+
+  const [almacenId, setAlmacenId] = useState(almacenInicial || almacenPrincipalId || '')
   const [modo, setModo] = useState('conteo_fisico') // 'conteo_fisico' (nuevo stock exacto) | 'incremento' (sumar)
   const [motivo, setMotivo] = useState('CARGA MASIVA STOCK')
   const [busqueda, setBusqueda] = useState('')
@@ -38,6 +68,12 @@ export default function StockCargaMasivaModal({
 
   // Diccionario de valores editados: { [producto_id]: string | number }
   const [valoresEditados, setValoresEditados] = useState({})
+
+  useEffect(() => {
+    if (!isOpen) return
+    const existeInicial = almacenInicial && almacenesActivos.some((a) => String(a.id) === String(almacenInicial))
+    setAlmacenId(existeInicial ? almacenInicial : almacenPrincipalId)
+  }, [isOpen, almacenInicial, almacenPrincipalId, almacenesActivos])
 
   // Extraer las presentaciones principales de cada producto agrupado
   // (la de multiplica_por = 1 o la primera en la lista), excluyendo productos tipo combo
@@ -195,8 +231,10 @@ export default function StockCargaMasivaModal({
       return
     }
 
+    const targetAlmacenId = almacenId || almacenPrincipalId || undefined
+
     console.log('[StockCargaMasivaModal] Enviando Carga Masiva:', {
-      almacen_id: almacenId || undefined,
+      almacen_id: targetAlmacenId,
       modo,
       motivo: motivo || 'CARGA MASIVA STOCK',
       total_items: itemsToSend.length,
@@ -206,7 +244,7 @@ export default function StockCargaMasivaModal({
     setIsSubmitting(true)
     try {
       const res = await stockController.cargaMasivaStock({
-        almacen_id: almacenId || undefined,
+        almacen_id: targetAlmacenId,
         modo,
         motivo: motivo || 'CARGA MASIVA STOCK',
         items: itemsToSend
@@ -240,38 +278,27 @@ export default function StockCargaMasivaModal({
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {/* Almacén */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide mb-1">
-              Almacén de Ingreso
-            </label>
-            <select
+            <SearchableSelect
+              label="ALMACÉN DE INGRESO"
+              options={almacenOptions}
               value={almacenId}
-              onChange={(e) => setAlmacenId(e.target.value)}
-              disabled={isSubmitting}
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl font-medium focus:ring-1 focus:ring-[#01a59c] focus:outline-none"
-            >
-              <option value="">ALMACÉN PRINCIPAL (POR DEFECTO)</option>
-              {almacenes.map((alm) => (
-                <option key={alm.id} value={alm.id}>
-                  {alm.nombre} {alm.es_principal ? '(Principal)' : ''}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setAlmacenId(val)}
+              allowEmpty={false}
+              disabled={isSubmitting || almacenOptions.length === 0}
+              placeholder={almacenOptions.length === 0 ? 'Sin almacenes configurados' : 'Seleccione un almacén...'}
+            />
           </div>
 
           {/* Modo de Operación */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wide mb-1">
-              Modo de Operación
-            </label>
-            <select
+            <SearchableSelect
+              label="MODO DE OPERACIÓN"
+              options={MODO_OPERACION_OPTIONS}
               value={modo}
-              onChange={(e) => setModo(e.target.value)}
+              onChange={(val) => setModo(val)}
+              allowEmpty={false}
               disabled={isSubmitting}
-              className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-[#01a59c] focus:ring-1 focus:ring-[#01a59c] focus:outline-none"
-            >
-              <option value="conteo_fisico">Stock Final</option>
-              <option value="incremento">Sumar al stock existente</option>
-            </select>
+            />
           </div>
 
           {/* Concepto / Motivo */}
@@ -345,22 +372,6 @@ export default function StockCargaMasivaModal({
 
         {/* Botones de conveniencia */}
         <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCopiarSaldoActual}
-            title="Copiar el stock actual en los campos editables para solo modificar diferencias"
-          >
-            Copiar Stock Actual
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handlePonerTodosEnCero}
-            title="Poner en cero todos los productos visibles"
-          >
-            Poner en 0 Visibles
-          </Button>
           {totalEditados > 0 && (
             <Button
               variant="ghost"

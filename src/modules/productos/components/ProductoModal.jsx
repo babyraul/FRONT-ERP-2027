@@ -21,6 +21,7 @@ import { productoController } from '../controllers/producto.js'
 import { toast } from '../../../utils/toast.js'
 import { useFactoresStore } from '../../../store/useFactoresStore.js'
 
+
 export default function ProductoModal({ isOpen, onClose, producto, onSave, variant = 'inline' }) {
   const [loading, setLoading] = useState(false)
   const [touched, setTouched] = useState({}) // Control de campos interactuados
@@ -301,6 +302,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       } else if (venta < costo) {
         pErr.relacion_precios = `El precio de venta (S/. ${venta.toFixed(2)}) es menor al costo (S/. ${costo.toFixed(2)}). Margen negativo.`
         pErr.precio_venta = 'No puede ser menor al costo.'
+      } else if (venta === costo) {
+        pErr.relacion_precios = `El precio de venta (S/. ${venta.toFixed(2)}) no puede ser igual al costo. Debe existir un margen de ganancia.`
+        pErr.precio_venta = 'Debe ser mayor al costo.'
       }
 
       if (mayor < 0) pErr.precio_mayor = 'No puede ser negativo.'
@@ -541,7 +545,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
             >
               <CubeIcon className="h-4 w-4" />
               <span>2. Presentaciones y Precios</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${activeTab === 'presentaciones'
+              <span className={`px-2 py-0.5 rounded-full text-[10px]  font-black ${activeTab === 'presentaciones'
                 ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                 : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                 }`}>
@@ -593,7 +597,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
               <div className="space-y-3.5">
                 {/* 1. Nombre Comercial */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                     <span>Nombre Comercial *</span>
                     {(submitted || touched.nombre) && errors.nombre && (
                       <span className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 animate-pulse">
@@ -611,10 +615,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                       onChange={handleChange}
                       onBlur={() => handleBlurField('nombre')}
                       placeholder="Ej. Arroz Extra Costeño 1kg"
-                      className={`w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 rounded-xl focus:outline-none transition-all text-sm font-medium dark:text-white placeholder:text-slate-400 ${(submitted || touched.nombre) && errors.nombre
-                        ? 'border-rose-400 dark:border-rose-500/80 bg-rose-50/20 ring-2 ring-rose-400/20'
-                        : 'border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'
-                        }`}
+                      className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all ${Boolean((submitted || touched.nombre) && errors.nombre) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                     />
                     {(submitted || touched.nombre) && errors.nombre && (
                       <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 group">
@@ -638,7 +639,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     value={formData.codigo_barra}
                     onChange={handleChange}
                     placeholder="Ej. 775123456789 (o escanee con lector de barras)"
-                    className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-sm dark:text-white font-mono transition-all placeholder:text-slate-400"
+                    className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                   />
                 </div>
                 {/* 11. Código SUNAT */}
@@ -652,7 +653,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     value={formData.codigo_sunat}
                     onChange={handleChange}
                     placeholder="Ej. 50192701 (Opcional según normativa)"
-                    className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-sm dark:text-white font-mono transition-all placeholder:text-slate-400"
+                    className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                   />
                 </div>
                 {/* 4. Palabras Clave */}
@@ -666,7 +667,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     value={formData.palabra_clave}
                     onChange={handleChange}
                     placeholder="Ej. arroz, grano, costeño, abarrotes"
-                    className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-xs dark:text-white transition-all placeholder:text-slate-400"
+                    className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20"
                   />
                 </div>
                 {/* 7. Unidad de Medida Base */}
@@ -684,16 +685,16 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     <span className="text-[11px] text-teal-800 dark:text-teal-300">
                       La presentación <strong className="font-bold">PRINCIPAL</strong> heredará esta unidad base.
                     </span>
-                    <span className="text-[10px] font-mono font-bold text-[#01a59c] dark:text-teal-400 uppercase">
+                    <span className="text-[10px]  font-bold text-[#01a59c] dark:text-teal-400 uppercase">
                       {formData.unidad_medida_id || 'NIU'}
                     </span>
                   </div>
                 </div>
                 {/* 8. Stock Mínimo */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                     <span>Stock Mínimo para Alerta</span>
-                    <span className="text-[10px] font-mono font-bold text-[#01a59c] dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded">
+                    <span className="text-[10px]  font-bold text-[#01a59c] dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded">
                       En unidades base: {formData.unidad_medida_id || 'NIU'}
                     </span>
                   </label>
@@ -705,7 +706,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     value={formData.stock_minimo}
                     onChange={handleChange}
                     placeholder="Ej. 5"
-                    className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-sm dark:text-white font-mono transition-all"
+                    className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                   />
                 </div>
               </div>
@@ -766,7 +767,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                         value={formData.descripcion}
                         onChange={handleChange}
                         placeholder="Detalle o notas del producto para cotizaciones, presupuestos o reportes..."
-                        className="w-full px-3.5 py-2 bg-white dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-xs dark:text-white transition-all resize-none placeholder:text-slate-400"
+                        className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 resize-none"
                       />
                     </div>
 
@@ -976,7 +977,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     {/* Header de la tarjeta de presentación */}
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-xs font-mono ${hasPresError
+                        <span className={`h-6 w-6 rounded-full flex items-center justify-center font-bold text-xs  ${hasPresError
                           ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
                           : 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300'
                           }`}>
@@ -993,7 +994,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
                         {/* Margen dinámico calculado */}
                         {Number(pres.precio_venta) > 0 && Number(pres.precio_costo) >= 0 && (
-                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ml-1 ${margenSoles < 0
+                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ml-1 ${margenSoles <= 0
                             ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
                             : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                             }`}>
@@ -1023,12 +1024,12 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     )}
 
                     {/* Fila 1: Nombre, Unidad, Código de Barras y Factor Multiplicador */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 items-start">
                       <div className="md:col-span-2">
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                           <span>Nombre Presentación *</span>
                           {pErr.nombre && (
-                            <span className="text-[10px] text-red-500 font-normal">{pErr.nombre}</span>
+                            <span className="text-[11px] text-rose-500 font-semibold">{pErr.nombre}</span>
                           )}
                         </label>
                         <input
@@ -1038,30 +1039,27 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           onChange={(e) => handlePresentacionChange(idx, 'nombre', e.target.value.toUpperCase())}
                           onBlur={() => handleBlurPresentacion(idx, 'nombre')}
                           placeholder="Ej. PRINCIPAL, CAJA X 12, BLISTER"
-                          className={`w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border rounded-lg text-xs dark:text-white uppercase font-medium focus:outline-none transition-all ${pErr.nombre
-                            ? 'border-red-400 dark:border-red-500 ring-1 ring-red-400'
-                            : 'border-slate-200 dark:border-slate-700 focus:ring-2 focus:ring-[#01a59c]'
-                            }`}
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all uppercase ${Boolean(pErr.nombre) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                       </div>
 
                       {/* Unidad de Medida: Heredada en la presentación PRINCIPAL */}
                       {idx === 0 ? (
                         <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 flex items-center justify-between">
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                             <span>Unidad de Medida</span>
                             <span className="text-[9px] px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-900/50 text-[#01a59c] dark:text-teal-300 font-bold uppercase">
                               Heredada
                             </span>
                           </label>
                           <div
-                            className="w-full px-2.5 py-2 bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between shadow-2xs"
+                            className="w-full px-3.5 py-2.5 border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-slate-100/90 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center justify-between"
                             title="La presentación principal hereda y sincroniza automáticamente la Unidad Base del producto"
                           >
                             <span className="truncate">
                               {opcionesUnidades.find(u => u.value === (formData.unidad_medida_id || pres.unidad_medida_id))?.label || formData.unidad_medida_id || 'NIU'}
                             </span>
-                            <span className="text-[10px] font-mono text-slate-400 font-semibold shrink-0 ml-1">
+                            <span className="text-[10px]  text-slate-400 font-semibold shrink-0 ml-1">
                               ({formData.unidad_medida_id || 'NIU'})
                             </span>
                           </div>
@@ -1082,7 +1080,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
                       {/* Código de Barras / SKU */}
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                           Código de Barras / SKU
                         </label>
                         <input
@@ -1090,7 +1088,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           value={pres.cod_barra || ''}
                           onChange={(e) => handlePresentacionChange(idx, 'cod_barra', e.target.value)}
                           placeholder={idx === 0 && formData.codigo_barra ? formData.codigo_barra : "SKU específico"}
-                          className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs dark:text-white font-mono focus:ring-2 focus:ring-[#01a59c] outline-none"
+                          className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                         />
                         {idx === 0 && formData.codigo_barra && !pres.cod_barra && (
                           <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -1101,7 +1099,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
                       {/* Multiplica por: Bloqueado a 1 en la PRINCIPAL, editable en secundarias */}
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 flex items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                           <span>Multiplica por</span>
                           {idx === 0 && (
                             <span className="text-[9px] text-slate-400 font-normal">Base x1</span>
@@ -1110,7 +1108,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                         {idx === 0 ? (
                           <div>
                             <div
-                              className="w-full px-2.5 py-2 bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-black font-mono text-slate-600 dark:text-slate-300 flex items-center justify-between"
+                              className="w-full px-3.5 py-2.5 border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-slate-100/90 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center justify-between "
                               title="La presentación principal equivale exactamente a 1 unidad base del inventario"
                             >
                               <span>1</span>
@@ -1129,7 +1127,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                               min="1"
                               value={pres.multiplica_por || 1}
                               onChange={(e) => handlePresentacionChange(idx, 'multiplica_por', Math.max(1, Number(e.target.value)))}
-                              className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs dark:text-white font-mono focus:ring-2 focus:ring-[#01a59c] outline-none"
+                              className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                             />
                             <span className="text-[10px] text-slate-500 dark:text-slate-400 block mt-0.5 truncate">
                               = {pres.multiplica_por || 1} {formData.unidad_medida_id || 'NIU'} base
@@ -1140,11 +1138,11 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     </div>
 
                     {/* Fila 2: Precios y Estado de la Presentación */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 pt-2 border-t border-slate-50 dark:border-slate-800">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 items-start">
                       <div>
-                        <label className="block text-[10px] font-bold text-teal-700 dark:text-teal-400 mb-0.5 items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                           <span>Precio Costo (S/.) *</span>
-                          {pErr.precio_costo && <span className="text-red-500 text-[9px]">{pErr.precio_costo}</span>}
+                          {pErr.precio_costo && <span className="text-[11px] text-rose-500 font-semibold">{pErr.precio_costo}</span>}
                         </label>
                         <div className="relative group">
                           <input
@@ -1154,18 +1152,15 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             value={pres.precio_costo}
                             onChange={(e) => handlePresentacionChange(idx, 'precio_costo', Number(e.target.value))}
                             onBlur={() => handleBlurPresentacion(idx, 'precio_costo')}
-                            className={`w-full px-2.5 py-1 bg-teal-50/40 dark:bg-teal-950/30 border-2 rounded-lg text-xs dark:text-white font-bold font-mono focus:outline-none transition-all ${pErr.precio_costo
-                              ? 'border-red-400 ring-1 ring-red-400'
-                              : 'border-teal-400 dark:border-teal-600 focus:ring-2 focus:ring-[#01a59c]'
-                              }`}
+                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_costo) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-bold text-teal-700 dark:text-teal-400 mb-0.5 items-center justify-between">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                           <span>Precio Venta (S/.) *</span>
-                          {pErr.precio_venta && <span className="text-red-500 text-[9px]">{pErr.precio_venta}</span>}
+                          {pErr.precio_venta && <span className="text-[11px] text-rose-500 font-semibold truncate">{pErr.precio_venta}</span>}
                         </label>
                         <div className="relative group">
                           <input
@@ -1176,13 +1171,10 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             value={pres.precio_venta}
                             onChange={(e) => handlePresentacionChange(idx, 'precio_venta', Number(e.target.value))}
                             onBlur={() => handleBlurPresentacion(idx, 'precio_venta')}
-                            className={`w-full px-2.5 py-1 rounded-lg text-xs dark:text-white font-bold font-mono border-2 focus:outline-none transition-all ${pErr.precio_venta || pErr.relacion_precios
-                              ? 'border-red-500 bg-red-50 dark:bg-red-950/40 text-red-900 ring-2 ring-red-300'
-                              : 'bg-teal-50/40 dark:bg-teal-950/30 border-teal-400 dark:border-teal-600 focus:ring-2 focus:ring-[#01a59c]'
-                              }`}
+                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  pr-9 ${Boolean(pErr.precio_venta || pErr.relacion_precios) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                           />
                           {(pErr.precio_venta || pErr.relacion_precios) && (
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2 text-red-500 group-hover:opacity-100">
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 group-hover:opacity-100">
                               <ExclamationCircleIcon className="h-4 w-4" />
                               <span className="absolute bottom-full right-0 mb-1 hidden group-hover:block bg-red-950 text-white text-[10px] px-2 py-1 rounded shadow-lg whitespace-nowrap z-30">
                                 {pErr.relacion_precios || pErr.precio_venta}
@@ -1193,7 +1185,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                           Precio x Mayor (S/.)
                         </label>
                         <input
@@ -1202,12 +1194,12 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           min="0"
                           value={pres.precio_mayor}
                           onChange={(e) => handlePresentacionChange(idx, 'precio_mayor', Number(e.target.value))}
-                          className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs dark:text-white font-mono outline-none focus:ring-1 focus:ring-[#01a59c]"
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_mayor) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                           Precio Especial (S/.)
                         </label>
                         <input
@@ -1216,7 +1208,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           min="0"
                           value={pres.precio_especial}
                           onChange={(e) => handlePresentacionChange(idx, 'precio_especial', Number(e.target.value))}
-                          className="w-full px-2.5 py-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs dark:text-white font-mono outline-none focus:ring-1 focus:ring-[#01a59c]"
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_especial) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                       </div>
                       {/* 

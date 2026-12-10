@@ -69,6 +69,18 @@ export const cajaController = {
       console.error('Error al obtener usuarios:', error)
       return { success: false, data: [] }
     }
+  },
+
+  validarSerie: async ({ serie, tipo_comprobante_id, branch_id, exclude_id }) => {
+    try {
+      const response = await api.get('/cajas/validar-serie', {
+        params: { serie, tipo_comprobante_id, branch_id, exclude_id }
+      })
+      return { success: true, data: response.data?.data || response.data }
+    } catch (error) {
+      console.error('Error al validar serie:', error)
+      return { success: false, error: error.response?.data?.message || 'Error de conexión' }
+    }
   }
 }
 
