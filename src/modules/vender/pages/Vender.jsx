@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/useAuthStore.js'
-import { useProductosStore } from '../../../store/useProductosStore.js'
+import { productoController } from '../../productos/controllers/producto.js'
 import { useVentaActivaStore } from '../store/useVentaActivaStore.js'
 import TipoDocumentoSelector from '../components/TipoDocumentoSelector.jsx'
 import ClienteSection from '../components/ClienteSection.jsx'
@@ -21,7 +21,41 @@ export default function Vender() {
   const location = useLocation()
   const { user } = useAuthStore()
   const store = useVentaActivaStore()
-  const { productos, loading: loadingProductos, fetchProductos } = useProductosStore()
+  const [productosPos, setProductosPos] = useState([])
+  const [loadingProductos, setLoadingProductos] = useState(false)
+  const [ultimaBusqueda, setUltimaBusqueda] = useState('')
+  const searchSeqRef = useRef(0)
+
+  const buscarProductosPos = useCallback(async (terminoRaw = '') => {
+    const reqId = ++searchSeqRef.current
+    const q = String(terminoRaw || '').trim()
+    setLoadingProductos(true)
+    try {
+      const res = await productoController.getAll({
+        activo: true,
+        ...(q ? { q } : {}),
+        limit: q ? 60 : 50
+      })
+      if (reqId !== searchSeqRef.current) return { success: false, stale: true }
+      if (res.success) {
+        const data = Array.isArray(res.data) ? res.data : []
+        setProductosPos(data)
+        setUltimaBusqueda(q)
+        return { success: true, data, q }
+      } else {
+        toast.error('Error al buscar productos', res.error || 'No se pudo consultar el catálogo.')
+        return { success: false, error: res.error }
+      }
+    } catch (err) {
+      if (reqId !== searchSeqRef.current) return { success: false, stale: true }
+      toast.error('Error al buscar productos', err?.message || 'Error de conexión al buscar.')
+      return { success: false, error: err?.message }
+    } finally {
+      if (reqId === searchSeqRef.current) {
+        setLoadingProductos(false)
+      }
+    }
+  }, [])
 
   // Evaluación de configuraciones activas de la empresa (Feature Flags)
   const configsEmpresa = user?.configuraciones || []
@@ -107,9 +141,9 @@ export default function Vender() {
     console.log(`📄 [Vender.jsx] Tipo de documento actualmente activo: ${tipoDocumento.toUpperCase()}`)
   }, [tipoDocumento])
 
-  // Cargar productos activos y verificar turno de caja al montar
+  // Cargar muestra inicial ligera de productos activos y verificar turno de caja al montar
   useEffect(() => {
-    fetchProductos({ activo: true })
+    buscarProductosPos('')
 
     const verificarCajaActiva = async () => {
       try {
@@ -156,7 +190,7 @@ export default function Vender() {
     }
 
     verificarCajaActiva()
-  }, [fetchProductos, branchId])
+  }, [buscarProductosPos, branchId])
 
   // Validación automática de tipo de comprobante vs cliente
   const handleCambioTipoDocumento = (nuevoTipo) => {
@@ -170,9 +204,14 @@ export default function Vender() {
   // Helper para procesar código de balanza Magellan EAN-13 (prefijo 6663 en chars 3 a 7)
   const procesarItemBalanza = (rawItem) => {
     const item = { ...rawItem }
-    const cod = String(item.codigo_barra || item.codigo || '').trim()
-    // Si cumple EAN-13 (13 dígitos) y posiciones 3..7 son '6663': caracteres 7 a 12 son gramos / 1000
-    if (/^\d{13}$/.test(cod) && cod.substring(3, 7) === '6663') {
+    const tokens = [
+      ...String(item.codigo_barra || '').split(','),
+      String(item.codigo || '')
+    ]
+      .map((t) => t.trim())
+      .filter(Boolean)
+    const cod = tokens.find((t) => /^\d{13}$/.test(t) && t.substring(3, 7) === '6663')
+    if (cod) {
       const gramos = parseInt(cod.substring(7, 12), 10)
       if (!isNaN(gramos) && gramos > 0) {
         item.cantidad = Number((gramos / 1000).toFixed(3))
@@ -635,8 +674,10 @@ export default function Vender() {
           {/* Tabla de Productos con Buscador */}
           <div className="flex-1 min-h-0">
             <ProductosList
-              productos={productos}
+              productos={productosPos}
               loading={loadingProductos}
+              ultimaBusqueda={ultimaBusqueda}
+              onBuscar={buscarProductosPos}
               onAgregarItem={handleAgregarItem}
             />
           </div>

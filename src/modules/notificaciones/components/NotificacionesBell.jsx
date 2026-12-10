@@ -41,8 +41,8 @@ export default function NotificacionesBell({ className = '' }) {
         setOpen(false)
       }
     }
-    document.addEventListener('mousedown', onClickOutside)
-    return () => document.removeEventListener('mousedown', onClickOutside)
+    document.addEventListener('pointerdown', onClickOutside)
+    return () => document.removeEventListener('pointerdown', onClickOutside)
   }, [])
 
   const handleClickNotif = async (notif) => {
@@ -99,11 +99,11 @@ export default function NotificacionesBell({ className = '' }) {
 
       {open && (
         <div
-          className={`absolute right-0 ${
-            dropDirection === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
-          } w-[calc(100vw-2rem)] sm:w-96 max-w-sm sm:max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl z-50 overflow-hidden`}
+          className={`fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 ${
+            dropDirection === 'up' ? 'sm:bottom-full sm:mb-2' : 'sm:top-full sm:mt-2'
+          } sm:w-96 max-h-[calc(100dvh-5rem)] flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl z-50 overflow-hidden`}
         >
-          <div className="px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
+          <div className="shrink-0 px-4 py-3 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
             <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100">
               Notificaciones ({noLeidas} sin leer)
             </span>
@@ -119,7 +119,7 @@ export default function NotificacionesBell({ className = '' }) {
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="flex-1 min-h-0 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {ultimas.length === 0 ? (
               <div className="py-10 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
                 No tienes notificaciones recientes.

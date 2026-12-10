@@ -51,6 +51,25 @@ export default function Productos() {
   const [bajaModalOpen, setBajaModalOpen] = useState(false)
   const [productoABajar, setProductoABajar] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const isLoadingCatalogo = loading || isRefreshing
+
+  const handleRefresh = async () => {
+    if (isLoadingCatalogo) return
+    setIsRefreshing(true)
+    try {
+      const [res] = await Promise.all([
+        fetchProductos(),
+        new Promise((resolve) => setTimeout(resolve, 350))
+      ])
+      if (res && !res.success) {
+        toast.error('Error al actualizar', res.error || 'No se pudo actualizar el catálogo de productos.')
+      }
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
 
   const handleOpenKardex = (prod) => {
     setKardexProducto({
@@ -84,7 +103,8 @@ export default function Productos() {
         p.codigo?.toLowerCase().includes(query) ||
         p.codigo_barra?.toLowerCase().includes(query) ||
         p.palabra_clave?.toLowerCase().includes(query) ||
-        p.descripcion?.toLowerCase().includes(query)
+        p.descripcion?.toLowerCase().includes(query) ||
+        p.presentaciones?.some((pr) => pr.cod_barra?.toLowerCase().includes(query))
       )
     })
   }, [productos, busq, estadoFiltro])
@@ -218,7 +238,7 @@ export default function Productos() {
             {codigo}
           </span>
         ) : (
-          <span className="text-slate-400 dark:text-slate-500 text-xs italic font-mono">—</span>
+          <span className="text-slate-400 dark:text-slate-500 text-xs italic ">—</span>
         )
       },
       size: 80
@@ -228,15 +248,26 @@ export default function Productos() {
       accessorKey: 'codigo_barra',
       cell: (info) => {
         const cod = info.getValue()
-        return cod ? (
-          <span className="font-mono text-xs text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200/60 dark:border-slate-700 inline-block">
-            {cod}
-          </span>
+        const codigos = String(cod || '')
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean)
+        return codigos.length > 0 ? (
+          <div className="flex flex-wrap gap-1 max-w-[170px]">
+            {codigos.map((itemCod) => (
+              <span
+                key={itemCod}
+                className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200/60 dark:border-slate-700 inline-block"
+              >
+                {itemCod}
+              </span>
+            ))}
+          </div>
         ) : (
           <span className="text-slate-600 text-xs italic">Sin SKU</span>
         )
       },
-      size: 120
+      size: 140
     },
     {
       header: 'Producto / Descripción',
@@ -253,7 +284,7 @@ export default function Productos() {
                 </span>
               )}
               {p.unidad_medida_id && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700">
+                <span className="text-[10px]  px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700">
                   {p.unidad_medida_id}
                 </span>
               )}
@@ -264,11 +295,6 @@ export default function Productos() {
               </p>
             ) : (
               <p className="text-[11px] text-slate-400 italic">Sin descripción adicional</p>
-            )}
-            {p.palabra_clave && (
-              <p className="text-[11px] text-teal-600 dark:text-teal-400 font-medium truncate" title={p.palabra_clave}>
-                🏷️ {p.palabra_clave}
-              </p>
             )}
           </div>
         )
@@ -302,7 +328,7 @@ export default function Productos() {
                 key={i}
                 className="p-1.5 bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 rounded-lg text-xs"
               >
-                <div className="flex items-center justify-between gap-2 font-mono">
+                <div className="flex items-center justify-between gap-2 ">
                   {/* Nombre y factor de conversión */}
                   <div className="flex items-center gap-1.5">
                     <span className="font-bold text-slate-700 dark:text-slate-200 uppercase text-[11px]">
@@ -329,7 +355,7 @@ export default function Productos() {
 
                 {/* Precios adicionales desplegables (Mayor / Especial) */}
                 {isExpanded && (
-                  <div className="mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 ">
                     {Number(pres.precio_mayor || 0) > 0 && (
                       <span>
                         Mayor: <strong className="text-blue-600 dark:text-blue-400">{formatCurrency(Number(pres.precio_mayor))}</strong>
@@ -379,7 +405,7 @@ export default function Productos() {
         return (
           <div className="flex flex-col items-center gap-1">
             <span
-              className={`font-mono text-xs font-bold ${badgeCls}`}
+              className={` text-xs font-bold ${badgeCls}`}
             >
               {stock} {p.unidad_medida_id || 'NIU'}
             </span>
@@ -387,7 +413,7 @@ export default function Productos() {
               <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
               </span>
             ) : (
-              <span className="text-[10px] text-slate-400 font-mono">
+              <span className="text-[10px] text-slate-400 ">
                 Mín: {min}
               </span>
             )}
@@ -466,7 +492,7 @@ export default function Productos() {
                 </span>
               )}
               {p.codigo_sunat && (
-                <span className="text-[10px] text-slate-500 font-mono">
+                <span className="text-[10px] text-slate-500 ">
                   SUNAT: {p.codigo_sunat}
                 </span>
               )}
@@ -485,15 +511,15 @@ export default function Productos() {
         actions={
           <>
             <RefreshButton
-              onClick={fetchProductos}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoadingCatalogo}
               title="Actualizar catálogo de productos"
             />
 
             <Can I="ver" a="productos">
               <ExportExcelButton
                 onClick={handleExport}
-                disabled={loading || filtered.length === 0}
+                disabled={isLoadingCatalogo || filtered.length === 0}
                 label="Excel"
                 title="Exportar catálogo de productos a Excel"
               />
@@ -533,7 +559,7 @@ export default function Productos() {
       />
 
       {/* ── BARRA DE BÚSQUEDA Y FILTROS RÁPIDOS ── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Selector de Estado: Activos, Inactivos, Todos */}
         <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
           {[
@@ -570,41 +596,36 @@ export default function Productos() {
         </div>
       </div>
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isModalOpen ? (
-          <ProductoModal
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            producto={productoEdit}
-            onSave={fetchProductos}
-            variant="inline"
-          />
-        ) : kardexModalOpen ? (
-          <StockKardexModal
-            isOpen={kardexModalOpen}
-            onClose={() => setKardexModalOpen(false)}
-            itemSeleccionado={kardexProducto}
-            onStockUpdated={fetchProductos}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            {/* Tabla con TanStack Table */}
-            <DataTable
-              data={filtered}
-              columns={columns}
-              pagination={true}
-              loading={loading}
-              emptyMessage={
-                estadoFiltro === 'inactivos'
-                  ? 'No hay productos dados de baja en el catálogo.'
-                  : 'No se encontraron productos registrados en esta sucursal.'
-              }
-            />
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isModalOpen ? (
+        <ProductoModal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          producto={productoEdit}
+          onSave={() => fetchProductos()}
+          variant="inline"
+        />
+      ) : kardexModalOpen ? (
+        <StockKardexModal
+          isOpen={kardexModalOpen}
+          onClose={() => setKardexModalOpen(false)}
+          itemSeleccionado={kardexProducto}
+          onStockUpdated={() => fetchProductos()}
+          variant="inline"
+        />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          pagination={true}
+          loading={isLoadingCatalogo}
+          emptyMessage={
+            estadoFiltro === 'inactivos'
+              ? 'No hay productos dados de baja en el catálogo.'
+              : 'No se encontraron productos registrados en esta sucursal.'
+          }
+        />
+      )}
 
       {/* Modal Confirmación de Baja / Inactivación (Modal flotante contextual) */}
       <Modal
@@ -634,7 +655,7 @@ export default function Productos() {
           </div>
 
           {productoABajar && (
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1.5 font-mono">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs space-y-1.5 ">
               <div>
                 <span className="text-slate-400 font-sans">Producto:</span>{' '}
                 <strong className="text-slate-800 dark:text-white font-sans">{productoABajar.nombre}</strong>

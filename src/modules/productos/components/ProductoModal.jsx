@@ -12,7 +12,8 @@ import {
   ArrowLeftIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  AdjustmentsHorizontalIcon
+  AdjustmentsHorizontalIcon,
+  XMarkIcon
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -20,6 +21,27 @@ import tablasFijasService from '../../../utils/tablasFijas.js'
 import { productoController } from '../controllers/producto.js'
 import { toast } from '../../../utils/toast.js'
 import { useFactoresStore } from '../../../store/useFactoresStore.js'
+
+function parsearListaComas(valor, { quitarEspaciosInternos = false } = {}) {
+  if (!valor) return []
+  const vistos = new Set()
+  const resultado = []
+  for (const parte of String(valor).split(',')) {
+    const limpio = quitarEspaciosInternos
+      ? parte.replace(/\s+/g, '')
+      : parte.trim().replace(/\s+/g, ' ')
+    if (!limpio) continue
+    const clave = limpio.toLowerCase()
+    if (vistos.has(clave)) continue
+    vistos.add(clave)
+    resultado.push(limpio)
+  }
+  return resultado
+}
+
+function sanearListaComas(valor, opts) {
+  return parsearListaComas(valor, opts).join(',')
+}
 
 
 export default function ProductoModal({ isOpen, onClose, producto, onSave, variant = 'inline' }) {
@@ -107,7 +129,15 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       })
 
       if (Array.isArray(producto.presentaciones) && producto.presentaciones.length > 0) {
-        setPresentaciones(producto.presentaciones.map((p, idx) => ({
+        const ordenadas = [...producto.presentaciones].sort((a, b) => {
+          const multA = Number(a.multiplica_por || 1)
+          const multB = Number(b.multiplica_por || 1)
+          if (multA !== multB) return multA - multB
+          const esPrincA = String(a.nombre || '').trim().toUpperCase() === 'PRINCIPAL' ? 0 : 1
+          const esPrincB = String(b.nombre || '').trim().toUpperCase() === 'PRINCIPAL' ? 0 : 1
+          return esPrincA - esPrincB
+        })
+        setPresentaciones(ordenadas.map((p, idx) => ({
           ...p,
           nombre: p.nombre || (idx === 0 ? 'PRINCIPAL' : `PRESENTACIÓN ${idx + 1}`),
           unidad_medida_id: p.unidad_medida_id || producto.unidad_medida_id || 'NIU',
@@ -375,6 +405,55 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
     }
   }
 
+  const handleSanitizeCommaField = (field, quitarEspaciosInternos) => {
+    const rawVal = formData[field]
+    const saneado = sanearListaComas(rawVal, { quitarEspaciosInternos })
+    if (saneado === (rawVal || '')) return
+    setFormData(prev => ({ ...prev, [field]: saneado }))
+    if (field === 'codigo_barra') {
+      const prevSaneado = sanearListaComas(rawVal, { quitarEspaciosInternos: true })
+      setPresentaciones(prev => {
+        if (!prev || prev.length === 0) return prev
+        const updated = [...prev]
+        const presCod = sanearListaComas(updated[0].cod_barra, { quitarEspaciosInternos: true })
+        if (!presCod || presCod === prevSaneado || updated[0].cod_barra === rawVal) {
+          updated[0] = { ...updated[0], cod_barra: saneado }
+        }
+        return updated
+      })
+    }
+  }
+
+  const handleRemoveCommaToken = (field, tokenToRemove, quitarEspaciosInternos) => {
+    const restantes = parsearListaComas(formData[field], { quitarEspaciosInternos })
+      .filter((t) => t.toLowerCase() !== tokenToRemove.toLowerCase())
+      .join(',')
+    setFormData(prev => ({ ...prev, [field]: restantes }))
+    if (field === 'codigo_barra') {
+      setPresentaciones(prev => {
+        if (!prev || prev.length === 0) return prev
+        const updated = [...prev]
+        const prevSaneado = sanearListaComas(formData.codigo_barra, { quitarEspaciosInternos: true })
+        const presSaneado = sanearListaComas(updated[0].cod_barra, { quitarEspaciosInternos: true })
+        if (!presSaneado || presSaneado === prevSaneado) {
+          updated[0] = { ...updated[0], cod_barra: restantes }
+        }
+        return updated
+      })
+    }
+  }
+
+  const handleSanitizePresentacionCodBarra = (index) => {
+    setPresentaciones(prev => {
+      const updated = [...prev]
+      const rawVal = updated[index]?.cod_barra
+      const saneado = sanearListaComas(rawVal, { quitarEspaciosInternos: true })
+      if (saneado === (rawVal || '')) return prev
+      updated[index] = { ...updated[index], cod_barra: saneado }
+      return updated
+    })
+  }
+
   const handleSelectField = (field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -448,11 +527,13 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       )
     }
 
-    // Validar y asegurar unidad_medida_id en cada presentación
+    // Validar y asegurar unidad_medida_id y códigos saneados en cada presentación
     const presentacionesConUnidad = presentaciones.map((p, idx) => {
       const unidad = (p.unidad_medida_id || (idx === 0 ? formData.unidad_medida_id : '') || formData.unidad_medida_id || '').trim()
+      const codBarraSaneado = sanearListaComas(p.cod_barra, { quitarEspaciosInternos: true })
       return {
         ...p,
+        cod_barra: codBarraSaneado || null,
         unidad_medida_id: unidad
       }
     })
@@ -468,8 +549,15 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
     setLoading(true)
 
+    const codigoBarraSaneado = sanearListaComas(formData.codigo_barra, { quitarEspaciosInternos: true })
+    const palabraClaveSaneada = sanearListaComas(formData.palabra_clave, { quitarEspaciosInternos: false })
+
     const payload = {
       ...formData,
+      codigo_barra: codigoBarraSaneado || null,
+      palabra_clave: palabraClaveSaneada || null,
+      categoria_id: formData.categoria_id ? String(formData.categoria_id).trim() : null,
+      sub_categoria_id: formData.sub_categoria_id ? String(formData.sub_categoria_id).trim() : null,
       presentaciones: presentacionesConUnidad
     }
 
@@ -628,17 +716,18 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                   </div>
                 </div>
 
-                {/* 2. Código de Barras / SKU Principal */}
+                {/* 2. Códigos de Barras / SKU Principal (uno o varios separados por coma) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                    Código de Barras / SKU Principal
+                    Códigos de Barras / SKU Principal
                   </label>
                   <input
                     type="text"
                     name="codigo_barra"
                     value={formData.codigo_barra}
                     onChange={handleChange}
-                    placeholder="Ej. 775123456789 (o escanee con lector de barras)"
+                    onBlur={() => handleSanitizeCommaField('codigo_barra', true)}
+                    placeholder="Ej. 775123456789, 775987654321 (separados por comas)"
                     className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                   />
                 </div>
@@ -656,7 +745,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                   />
                 </div>
-                {/* 4. Palabras Clave */}
+                {/* 4. Palabras Clave (una o varias separadas por coma) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                     Palabras Clave
@@ -666,7 +755,8 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                     name="palabra_clave"
                     value={formData.palabra_clave}
                     onChange={handleChange}
-                    placeholder="Ej. arroz, grano, costeño, abarrotes"
+                    onBlur={() => handleSanitizeCommaField('palabra_clave', false)}
+                    placeholder="Ej. arroz, grano largo, costeño, abarrotes"
                     className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20"
                   />
                 </div>
@@ -1003,7 +1093,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                         )}
                       </div>
 
-                      {presentaciones.length > 1 && (
+                      {idx > 0 && presentaciones.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemovePresentacion(idx)}
@@ -1078,22 +1168,35 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                         </div>
                       )}
 
-                      {/* Código de Barras / SKU */}
+                      {/* Código de Barras / SKU (acepta varios separados por comas) */}
                       <div>
                         <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                          Código de Barras / SKU
+                          Códigos de Barras / SKU
                         </label>
                         <input
                           type="text"
                           value={pres.cod_barra || ''}
                           onChange={(e) => handlePresentacionChange(idx, 'cod_barra', e.target.value)}
-                          placeholder={idx === 0 && formData.codigo_barra ? formData.codigo_barra : "SKU específico"}
+                          onBlur={() => handleSanitizePresentacionCodBarra(idx)}
+                          placeholder={idx === 0 && formData.codigo_barra ? formData.codigo_barra : "Ej. 775001, 775002"}
                           className="w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 "
                         />
                         {idx === 0 && formData.codigo_barra && !pres.cod_barra && (
                           <span className="text-[10px] text-slate-400 block mt-0.5">
                             Usa: {formData.codigo_barra}
                           </span>
+                        )}
+                        {parsearListaComas(pres.cod_barra, { quitarEspaciosInternos: true }).length > 1 && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {parsearListaComas(pres.cod_barra, { quitarEspaciosInternos: true }).map((cb) => (
+                              <span
+                                key={cb}
+                                className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-mono"
+                              >
+                                {cb}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
 

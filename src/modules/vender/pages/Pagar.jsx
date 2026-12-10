@@ -325,11 +325,11 @@ export default function Pagar() {
   const handleConfirmCreditoConfig = (config) => {
     const metodoCred = pendingMetodoCredito ||
       metodosDisponibles.find((m) => String(m.id) === '4' || String(m.nombre || '').toUpperCase().includes('CREDITO')) || {
-        id: '4',
-        nombre: 'CREDITO',
-        imagen_url: '/images/credito.png',
-        color: '#6c757d'
-      }
+      id: '4',
+      nombre: 'CREDITO',
+      imagen_url: '/images/credito.png',
+      color: '#6c757d'
+    }
 
     setCreditoConfig(config)
     setPagos([
@@ -653,7 +653,7 @@ export default function Pagar() {
           <div className="shrink-0 pt-2 border-t border-slate-200/80 dark:border-slate-800">
             <div className="flex items-center justify-between mb-1.5">
               <span className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                Métodos Disponibles (Haga clic para agregar)
+                Métodos Disponibles
               </span>
               {totalPagado >= totales.total && totales.total > 0 && (
                 <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">

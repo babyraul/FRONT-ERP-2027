@@ -71,32 +71,6 @@ export default function ConfigurarCreditoModal({
       onConfirm={handleConfirm}
     >
       <div className="space-y-4">
-        {/* Resumen Cliente y Monto */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
-          <div>
-            <span className="text-slate-400 block font-medium">Total a Financiar</span>
-            <span className="font-mono font-black text-base text-[#01a59c]">
-              S/ {Number(totalVenta || 0).toFixed(2)}
-            </span>
-          </div>
-          <div>
-            <span className="text-slate-400 block font-medium">Fecha Base (Lima)</span>
-            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-              {getFechaLimaIso()}
-            </span>
-          </div>
-          <div>
-            <span className="text-slate-400 block font-medium">Línea de Crédito</span>
-            {limiteCredito > 0 ? (
-              <span className={`font-mono font-bold ${excedeLimite ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                Disp: S/ {(limiteCredito - saldoUtilizado).toFixed(2)} / S/ {limiteCredito.toFixed(2)}
-              </span>
-            ) : (
-              <span className="font-semibold text-slate-600 dark:text-slate-300">Sin tope fijo</span>
-            )}
-          </div>
-        </div>
-
         {/* Inputs: Días y Cuotas */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -109,7 +83,7 @@ export default function ConfigurarCreditoModal({
               step="1"
               value={diasInput}
               onChange={(e) => setDiasInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-[#01a59c] outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm  font-bold text-slate-900 dark:text-white focus:border-[#01a59c] outline-none"
               placeholder="Ej. 30"
             />
           </div>
@@ -124,7 +98,7 @@ export default function ConfigurarCreditoModal({
               step="1"
               value={cuotasInput}
               onChange={(e) => setCuotasInput(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-[#01a59c] outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm  font-bold text-slate-900 dark:text-white focus:border-[#01a59c] outline-none"
               placeholder="Ej. 3"
             />
           </div>
@@ -150,7 +124,7 @@ export default function ConfigurarCreditoModal({
               <span className="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                 Cronograma Automático de Cobro
               </span>
-              <span className="text-xs font-mono text-slate-500">
+              <span className="text-xs  text-slate-500">
                 Vencimiento final: <strong className="text-slate-800 dark:text-white">{cronograma.fecha_vencimiento}</strong>
               </span>
             </div>
@@ -170,10 +144,10 @@ export default function ConfigurarCreditoModal({
                       <td className="p-2 text-center font-bold text-slate-700 dark:text-slate-200">
                         #{c.numero_cuota}
                       </td>
-                      <td className="p-2 text-center font-mono text-slate-700 dark:text-slate-300">
+                      <td className="p-2 text-center font-bold text-slate-700 dark:text-slate-300">
                         {c.fecha_programada}
                       </td>
-                      <td className="p-2 text-right font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="p-2 text-right  font-bold text-slate-900 dark:text-white">
                         S/ {c.monto.toFixed(2)}
                       </td>
                     </tr>

@@ -305,33 +305,27 @@ export default function Proveedores() {
         }
       />
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isModalOpen ? (
-          <ProveedorModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false)
-              setSelectedProveedor(null)
-            }}
-            onSave={handleSaveModal}
-            proveedor={selectedProveedor}
-            isProcessing={isProcessing}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            {loading ? (
-              <div className="flex flex-col items-center justify-center h-64">
-                <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
-                <p className="mt-4 text-slate-500 font-medium">Cargando directorio de proveedores...</p>
-              </div>
-            ) : (
-              <DataTable data={proveedores} columns={columns} pagination={true} />
-            )}
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isModalOpen ? (
+        <ProveedorModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false)
+            setSelectedProveedor(null)
+          }}
+          onSave={handleSaveModal}
+          proveedor={selectedProveedor}
+          isProcessing={isProcessing}
+          variant="inline"
+        />
+      ) : loading ? (
+        <div className="flex flex-col items-center justify-center h-64">
+          <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
+          <p className="mt-4 text-slate-500 font-medium">Cargando directorio de proveedores...</p>
+        </div>
+      ) : (
+        <DataTable data={proveedores} columns={columns} pagination={true} />
+      )}
 
       {/* ── MODAL MODERNO DE CONFIRMACIÓN DE INACTIVACIÓN ── */}
       <Modal

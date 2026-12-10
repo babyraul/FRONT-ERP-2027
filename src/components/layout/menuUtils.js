@@ -26,7 +26,7 @@ export const FAVORITES_KEY = 'erp-nav-favorites'
 export const RECENTS_KEY = 'erp-nav-recents'
 export const ACTIVE_SECTION_KEY = 'erp-nav-active-section'
 export const FAVORITES_EVENT = 'erp-nav-favorites-changed'
-export const MAX_FAVORITES = 5
+export const MAX_FAVORITES = 8
 export const MAX_RECENTS = 5
 
 export function readJsonStorage(key, fallback) {
@@ -44,6 +44,19 @@ export function writeJsonStorage(key, value) {
   } catch {
     // Ignorar errores de almacenamiento (modo privado o cuota excedida)
   }
+}
+
+export function readStringArrayStorage(key) {
+  const raw = readJsonStorage(key, [])
+  return Array.isArray(raw)
+    ? [...new Set(raw.filter((v) => typeof v === 'string' && v.trim() !== ''))]
+    : []
+}
+
+const normalizeRoute = (ruta, fallback = null) => {
+  const raw = String(ruta ?? '').trim()
+  if (!raw) return fallback
+  return raw.startsWith('/') ? raw : `/${raw}`
 }
 
 const LOWERCASE_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'por', 'para', 'a'])
@@ -113,11 +126,11 @@ export function buildNavData(menu = [], user = null, { includeConfig = false } =
       id: root.id,
       title,
       codigo: root.codigo,
-      ruta: root.ruta,
+      ruta: normalizeRoute(root.ruta, null),
       icon: getIconForModule(root.codigo || root.nombre),
       items: (root.items || []).map((child) => ({
         id: child.id,
-        to: child.ruta || `/${String(child.codigo || '').toLowerCase()}`,
+        to: normalizeRoute(child.ruta, `/${String(child.codigo || '').toLowerCase()}`),
         icon: getIconForModule(child.codigo || child.nombre),
         label: formatNavLabel(child.nombre),
         codigo: child.codigo || '',

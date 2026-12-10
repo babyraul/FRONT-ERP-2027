@@ -83,7 +83,7 @@ export default function ActionSection({
 
   return (
     <div
-      className={`w-full bg-white dark:bg-slate-900 rounded-2xl flex flex-col transition-all duration-300 ease-in-out transform ${active
+      className={`w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col transition-all duration-300 ease-in-out transform ${active
         ? 'opacity-100 translate-y-0 scale-100'
         : 'opacity-0 -translate-y-2 scale-[0.99] pointer-events-none'
         }`}

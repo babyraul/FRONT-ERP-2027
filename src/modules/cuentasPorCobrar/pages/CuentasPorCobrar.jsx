@@ -1,18 +1,17 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import {
-  BanknotesIcon,
-  ClockIcon,
-  ExclamationTriangleIcon,
-  CheckCircleIcon
-} from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import { ActionCell, ExportExcelButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaCobrarModal from '../components/DetalleCuentaCobrarModal.jsx'
 import { cuentasPorCobrarController } from '../controllers/cuentasPorCobrarController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+
+const getInicioMesStr = () => {
+  const hoy = new Date()
+  return toDateStr(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
+}
 
 export default function CuentasPorCobrar() {
   const [cuentas, setCuentas] = useState([])
@@ -22,8 +21,8 @@ export default function CuentasPorCobrar() {
 
   const [estado, setEstado] = useState('TODAS')
   const [soloVencidas, setSoloVencidas] = useState(false)
-  const [desde, setDesde] = useState('')
-  const [hasta, setHasta] = useState('')
+  const [fechaInicio, setFechaInicio] = useState(getInicioMesStr)
+  const [fechaFin, setFechaFin] = useState(getTodayStr)
 
   const [selectedCuentaId, setSelectedCuentaId] = useState(null)
 
@@ -33,8 +32,8 @@ export default function CuentasPorCobrar() {
       cuentasPorCobrarController.listar({
         estado: estado !== 'TODAS' ? estado : undefined,
         solo_vencidas: soloVencidas || undefined,
-        desde: desde || undefined,
-        hasta: hasta || undefined
+        desde: fechaInicio || undefined,
+        hasta: fechaFin || undefined
       }),
       cuentasPorCobrarController.antiguedad()
     ])
@@ -47,7 +46,7 @@ export default function CuentasPorCobrar() {
       setAntiguedad(resAnt.data || [])
     }
     setLoading(false)
-  }, [estado, soloVencidas, desde, hasta])
+  }, [estado, soloVencidas, fechaInicio, fechaFin])
 
   useEffect(() => {
     loadData()
@@ -98,8 +97,8 @@ export default function CuentasPorCobrar() {
   const handleExportDetallado = async () => {
     const res = await cuentasPorCobrarController.reporteDetallado({
       estado: estado !== 'TODAS' ? estado : undefined,
-      desde: desde || undefined,
-      hasta: hasta || undefined
+      desde: fechaInicio || undefined,
+      hasta: fechaFin || undefined
     })
     if (!res.success || !res.data?.length) {
       toast.info('Sin datos', 'No hay detalle de cuotas para exportar.')
@@ -143,7 +142,7 @@ export default function CuentasPorCobrar() {
         accessorKey: 'venta_numero',
         header: 'Comprobante',
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+          <span className=" text-xs font-bold text-slate-800 dark:text-slate-100">
             {row.original.venta_numero || '-'}
           </span>
         )
@@ -156,7 +155,7 @@ export default function CuentasPorCobrar() {
             <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">
               {row.original.cliente_nombre || '-'}
             </span>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px]  text-slate-900">
               {row.original.cliente_documento || ''}
             </span>
           </div>
@@ -166,9 +165,9 @@ export default function CuentasPorCobrar() {
         accessorKey: 'fecha_emision',
         header: 'Emisión / Venc.',
         cell: ({ row }) => (
-          <div className="font-mono text-xs">
+          <div className=" text-xs">
             <div>{String(row.original.fecha_emision || '').slice(0, 10)}</div>
-            <div className="text-[10px] text-slate-400">
+            <div className="text-[10px] text-slate-900">
               Vence: {String(row.original.fecha_vencimiento || '').slice(0, 10)}
             </div>
           </div>
@@ -178,7 +177,7 @@ export default function CuentasPorCobrar() {
         accessorKey: 'cant_cuotas',
         header: 'Plazo',
         cell: ({ row }) => (
-          <span className="font-mono text-xs">
+          <span className=" text-xs">
             {row.original.cant_dias_credito}d / {row.original.cant_cuotas} cta(s)
           </span>
         )
@@ -187,7 +186,7 @@ export default function CuentasPorCobrar() {
         accessorKey: 'monto_total_visual',
         header: 'Total',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs font-bold">
+          <div className="text-right  text-xs font-bold">
             S/ {Number(row.original.monto_total_visual || 0).toFixed(2)}
           </div>
         )
@@ -196,7 +195,7 @@ export default function CuentasPorCobrar() {
         accessorKey: 'monto_cobrado_visual',
         header: 'Cobrado',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs font-bold text-emerald-600">
+          <div className="text-right  text-xs font-bold text-emerald-600">
             S/ {Number(row.original.monto_cobrado_visual || 0).toFixed(2)}
           </div>
         )
@@ -205,7 +204,7 @@ export default function CuentasPorCobrar() {
         accessorKey: 'saldo_pendiente_visual',
         header: 'Saldo Pend.',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs font-black text-rose-600">
+          <div className="text-right  text-xs font-black text-rose-600">
             S/ {Number(row.original.saldo_pendiente_visual || 0).toFixed(2)}
           </div>
         )
@@ -219,10 +218,10 @@ export default function CuentasPorCobrar() {
             est === 'PAGADO'
               ? 'bg-emerald-100 text-emerald-700'
               : est === 'PARCIAL'
-              ? 'bg-amber-100 text-amber-700'
-              : est === 'ANULADO'
-              ? 'bg-slate-200 text-slate-600'
-              : 'bg-rose-100 text-rose-700'
+                ? 'bg-amber-100 text-amber-700'
+                : est === 'ANULADO'
+                  ? 'bg-slate-200 text-slate-600'
+                  : 'bg-rose-100 text-rose-700'
           return (
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}`}>
               {est}
@@ -236,10 +235,17 @@ export default function CuentasPorCobrar() {
 
   return (
     <div className="space-y-6 p-6">
+      {/* ── ENCABEZADO CON WIDGET DE FECHAS EN EL CENTRO ── */}
       <PageHeader
         title="Cuentas por Cobrar"
-        subtitle="Gestión de créditos otorgados, cronogramas de cuotas, cobranzas y antigüedad de cartera"
-        icon={BanknotesIcon}
+        dateRange={{
+          from: fechaInicio,
+          to: fechaFin,
+          onChange: ({ from, to }) => {
+            setFechaInicio(from)
+            setFechaFin(to)
+          }
+        }}
         actions={
           <>
             <RefreshButton onClick={loadData} loading={loading} title="Actualizar cartera" />
@@ -249,77 +255,67 @@ export default function CuentasPorCobrar() {
         }
       />
 
-      {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-[#01a59c]">
-            <BanknotesIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Cartera</span>
-            <p className="text-lg font-black font-mono">S/ {kpis.totalCartera.toFixed(2)}</p>
-          </div>
+      {/* ── TARJETAS DE RESUMEN DE CARTERA (Estándar Preventas.jsx) ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl">
+        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Cartera</span>
+          <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 ">
+            S/ {kpis.totalCartera.toFixed(2)}
+          </p>
         </div>
 
-        <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
-            <CheckCircleIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Cobrado</span>
-            <p className="text-lg font-black font-mono text-emerald-600">S/ {kpis.totalCobrado.toFixed(2)}</p>
-          </div>
+        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Cobrado</span>
+          <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5 ">
+            S/ {kpis.totalCobrado.toFixed(2)}
+          </p>
         </div>
 
-        <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600">
-            <ClockIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Saldo Pendiente</span>
-            <p className="text-lg font-black font-mono text-amber-600">S/ {kpis.saldoPendiente.toFixed(2)}</p>
-          </div>
+        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Saldo Pendiente</span>
+          <p className="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5 ">
+            S/ {kpis.saldoPendiente.toFixed(2)}
+          </p>
         </div>
 
-        <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600">
-            <ExclamationTriangleIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">Saldo Vencido</span>
-            <p className="text-lg font-black font-mono text-rose-600">S/ {kpis.saldoVencido.toFixed(2)}</p>
-          </div>
+        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Saldo Vencido</span>
+          <p className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5 ">
+            S/ {kpis.saldoVencido.toFixed(2)}
+          </p>
         </div>
       </div>
 
-      {/* Filtros y Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
+      {/* ── PESTAÑAS Y FILTROS SECUNDARIOS ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-100/50 dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => setTab('cartera')}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-              tab === 'cartera' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
-            }`}
+            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === 'cartera'
+              ? 'bg-[#01a59c] text-white'
+              : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
           >
             Cartera de Créditos ({cuentas.length})
           </button>
           <button
             type="button"
             onClick={() => setTab('antiguedad')}
-            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
-              tab === 'antiguedad' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600'
-            }`}
+            className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === 'antiguedad'
+              ? 'bg-[#01a59c] text-white'
+              : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
           >
             Antigüedad de Saldos ({antiguedad.length})
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <select
             value={estado}
             onChange={(e) => setEstado(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold outline-none focus:ring-1 focus:ring-[#01a59c]"
           >
             <option value="TODAS">Todos los estados</option>
             <option value="PENDIENTE">Pendientes</option>
@@ -328,85 +324,67 @@ export default function CuentasPorCobrar() {
             <option value="ANULADO">Anulados</option>
           </select>
 
-          <input
-            type="date"
-            value={desde}
-            onChange={(e) => setDesde(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
-            title="Desde fecha emisión"
-          />
-          <input
-            type="date"
-            value={hasta}
-            onChange={(e) => setHasta(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
-            title="Hasta fecha emisión"
-          />
-
-          <label className="flex items-center gap-1.5 cursor-pointer font-semibold">
+          <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={soloVencidas}
               onChange={(e) => setSoloVencidas(e.target.checked)}
+              className="accent-[#01a59c]"
             />
             Solo Vencidas
           </label>
         </div>
       </div>
 
-      {/* Contenido Principal */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
-        {selectedCuentaId ? (
-          <DetalleCuentaCobrarModal
-            isOpen={Boolean(selectedCuentaId)}
-            onClose={() => setSelectedCuentaId(null)}
-            cuentaId={selectedCuentaId}
-            onRefreshList={loadData}
-          />
-        ) : tab === 'cartera' ? (
-          <DataTable data={cuentas} columns={columns} pagination={true} />
-        ) : (
-          <div className="p-4">
-            <div className="table-container">
-              <table className="w-full text-xs">
-                <thead className="table-thead">
-                  <tr>
-                    <th className="p-2.5 text-left">Cliente</th>
-                    <th className="p-2.5 text-right">Por Vencer</th>
-                    <th className="p-2.5 text-right">1–15 días</th>
-                    <th className="p-2.5 text-right">16–30 días</th>
-                    <th className="p-2.5 text-right">+30 días</th>
-                    <th className="p-2.5 text-right">Total Pendiente</th>
+      {/* ── CONTENIDO PRINCIPAL SIN WRAPPER BG-WHITE PLANO ── */}
+      {selectedCuentaId ? (
+        <DetalleCuentaCobrarModal
+          isOpen={Boolean(selectedCuentaId)}
+          onClose={() => setSelectedCuentaId(null)}
+          cuentaId={selectedCuentaId}
+          onRefreshList={loadData}
+        />
+      ) : tab === 'cartera' ? (
+        <DataTable data={cuentas} columns={columns} pagination={true} />
+      ) : (
+        <div className="table-container">
+          <table className="w-full text-xs">
+            <thead className="table-thead">
+              <tr>
+                <th className="p-2.5 text-left">Cliente</th>
+                <th className="p-2.5 text-right">Por Vencer</th>
+                <th className="p-2.5 text-right">1–15 días</th>
+                <th className="p-2.5 text-right">16–30 días</th>
+                <th className="p-2.5 text-right">+30 días</th>
+                <th className="p-2.5 text-right">Total Pendiente</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {antiguedad.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-slate-400">
+                    No hay saldos pendientes de clientes.
+                  </td>
+                </tr>
+              ) : (
+                antiguedad.map((a, idx) => (
+                  <tr key={a.cliente_id || idx}>
+                    <td className="p-2.5">
+                      <div className="font-bold">{a.cliente_nombre}</div>
+                      <div className="text-[10px]  text-slate-400">{a.cliente_documento}</div>
+                    </td>
+                    <td className="p-2.5 text-right ">S/ {Number(a.por_vencer_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-amber-600">S/ {Number(a.vencido_1_15_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-orange-600">S/ {Number(a.vencido_16_30_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-rose-600 font-bold">S/ {Number(a.vencido_mas_30_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  font-black">S/ {Number(a.total_pendiente_visual || 0).toFixed(2)}</td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {antiguedad.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="p-6 text-center text-slate-400">
-                        No hay saldos pendientes de clientes.
-                      </td>
-                    </tr>
-                  ) : (
-                    antiguedad.map((a, idx) => (
-                      <tr key={a.cliente_id || idx}>
-                        <td className="p-2.5">
-                          <div className="font-bold">{a.cliente_nombre}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{a.cliente_documento}</div>
-                        </td>
-                        <td className="p-2.5 text-right font-mono">S/ {Number(a.por_vencer_visual || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-mono text-amber-600">S/ {Number(a.vencido_1_15_visual || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-mono text-orange-600">S/ {Number(a.vencido_16_30_visual || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-mono text-rose-600 font-bold">S/ {Number(a.vencido_mas_30_visual || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-mono font-black">S/ {Number(a.total_pendiente_visual || 0).toFixed(2)}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

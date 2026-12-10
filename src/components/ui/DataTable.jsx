@@ -14,6 +14,7 @@ import {
   ChevronDoubleRightIcon,
   MagnifyingGlassIcon
 } from '@heroicons/react/24/outline'
+import ListSkeleton from './ListSkeleton.jsx'
 
 // Componente para filtro por columna unificado con el título en la cabecera
 function Filter({ column, headerTitle }) {
@@ -80,10 +81,14 @@ export function DataTable({
   columnFilters: controlledColumnFilters,
   onColumnFiltersChange: controlledSetColumnFilters,
   getRowId: getRowIdProp,
+  loading = false,
+  isLoading = false,
+  emptyMessage = 'No se encontraron resultados que coincidan con la búsqueda.',
   className = '',
   maxHeight = '65vh',
   stickyHeader = true
 }) {
+  const estaCargando = loading || isLoading
   const [internalColumnFilters, setInternalColumnFilters] = useState([])
   const [internalExpanded, setInternalExpanded] = useState({})
 
@@ -196,7 +201,13 @@ export function DataTable({
             ))}
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-            {table.getRowModel().rows.length > 0 ? (
+            {estaCargando ? (
+              <tr>
+                <td colSpan={table.getVisibleLeafColumns().length || columns.length} className="p-4">
+                  <ListSkeleton rows={5} />
+                </td>
+              </tr>
+            ) : table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map((row) => {
                 const customClass = getRowClassName ? getRowClassName(row.original) : ''
                 const isExpanded = renderExpandedRow && row.getIsExpanded()
@@ -252,7 +263,7 @@ export function DataTable({
                 >
                   <div className="flex flex-col items-center justify-center gap-2">
                     <MagnifyingGlassIcon className="h-8 w-8 opacity-20" />
-                    <p>No se encontraron resultados que coincidan con la búsqueda.</p>
+                    <p>{emptyMessage}</p>
                   </div>
                 </td>
               </tr>

@@ -1381,31 +1381,38 @@
 //       `proveedor_id`) pertenezcan a la misma `empresa_id` / `branch_id` del JWT
 //       (`R02`), rechazando con `HTTP 403`/`404` cualquier referencia cruzada.
 //
-// R127. Convención Canónica de Nombres de Presentaciones (Fin de Dualidad `UNIDAD` vs `PRINCIPAL`):
-//       Para eliminar la ambigüedad entre `'PRINCIPAL'` (usado en formularios UI)
-//       y `'UNIDAD'` (usado en fallbacks de Backend/Stock/POS):
-//       1) **Identificación Estructural (Nunca por Nombre):** La presentación base
-//          de un producto se determina **exclusivamente** por `multiplica_por = 1`
-//          (y `unidad_medida_id = productos.unidad_medida_id`), jamás comparando
-//          strings `'PRINCIPAL'` o `'UNIDAD'`.
-//       2) **Nomenclatura Canónica Unificada (`UPPER(TRIM(nombre))`):**
-//          - Para la presentación base (`multiplica_por = 1`): el nombre por
-//            defecto debe reflejar la unidad base del producto (`'UNIDAD'` para
-//            `NIU`, `'KILOGRAMO'` para `KGM`, `'LITRO'` para `LTR`, etc.; por
-//            defecto `'UNIDAD'`). Queda **deprecado** guardar `'PRINCIPAL'` como
-//            nombre literal de presentación (en UI se muestra un badge visual
-//            `BASE` aparte del nombre).
-//          - Para presentaciones derivadas (`multiplica_por > 1`): nombre
-//            comercial descriptivo en mayúsculas (ej. `'CAJA x12'`, `'PAQUETE x6'`,
+// R127. Convención Canónica de Nombres de Presentaciones (`PRINCIPAL` como Presentación Base):
+//       Cada producto crea una presentación base **`'PRINCIPAL'`** al momento de su
+//       creación y la conserva de forma consistente en catálogo, edición, stock y POS:
+//       1) **Creación Automática y Preservación Obligatoria (`POST` / `PUT /api/productos`):**
+//          - Todo producto nuevo crea automáticamente una presentación base con
+//            nombre canónico **`'PRINCIPAL'`** (`multiplica_por = 1`, heredando
+//            `unidad_medida_id = productos.unidad_medida_id`), tanto cuando se envía
+//            desde el formulario UI como cuando se omiten `presentaciones` en la API.
+//          - Al guardar o editar un producto y reabrirlo (`GET /api/productos`),
+//            el backend **debe preservar** el nombre `'PRINCIPAL'` sin renombrarlo
+//            a `'UNIDAD'`.
+//       2) **Identificación Estructural y Ordenamiento (Nunca por Nombre):**
+//          - La presentación base de un producto se identifica estructuralmente por
+//            `multiplica_por = 1` (y `unidad_medida_id = productos.unidad_medida_id`),
+//            y debe retornarse siempre en primer lugar (`ORDER BY multiplica_por ASC,
+//            created_at ASC`) para mantenerse en posición predeterminada al editar.
+//       3) **Nomenclatura Canónica (`UPPER(TRIM(nombre))`):**
+//          - Presentación base (`multiplica_por = 1`): nombre canónico `'PRINCIPAL'`
+//            (o el nombre personalizado asignado por el usuario, conservando el valor
+//            por defecto `'PRINCIPAL'`; el nombre de la unidad SUNAT —p. ej.
+//            `'UNIDAD'` para `NIU`, `'KILOGRAMO'` para `KGM`— corresponde únicamente a
+//            `unidad_medida_descripcion`).
+//          - Presentaciones derivadas (`multiplica_por > 1`): nombre comercial
+//            descriptivo en mayúsculas (ej. `'CAJA x12'`, `'PAQUETE x6'`,
 //            `'DISPLAY x24'`, `'SACO x50'`).
-//       3) **Restricciones de Unicidad en `presentaciones`:**
+//       4) **Restricciones de Unicidad e Integridad en `presentaciones`:**
 //          - `UNIQUE (producto_uuid, UPPER(TRIM(nombre))) WHERE activo = true`:
 //            impide duplicar nombres en un mismo producto.
 //          - `UNIQUE (producto_uuid, unidad_medida_id, multiplica_por) WHERE activo = true`:
-//            impide crear dos presentaciones base equivalentes (ej. una llamada
-//            `'UNIDAD'` y otra `'PRINCIPAL'` ambas con `multiplica_por = 1`).
-//       - **BLOQUEADO (`HTTP 400`):** Guardar una presentación con `multiplica_por > 1`
-//         llamada `'UNIDAD'` o `'PRINCIPAL'`, o registrar una presentación sin
+//            impide crear dos presentaciones base equivalentes con `multiplica_por = 1`.
+//       - **BLOQUEADO (`HTTP 400`):** Guardar una presentación derivada (`multiplica_por > 1`)
+//         llamada `'PRINCIPAL'` o `'UNIDAD'`, o registrar una presentación sin
 //         normalizar `UPPER(TRIM(nombre))`.
 //
 // R128. Integridad de Ventas, Comprobantes, Pagos y Cuadre al Céntimo (`ventas`, `detalle_ventas`, `ventas_pagos`):
@@ -2206,6 +2213,71 @@
 //         aplicación de NC, extorno o anulación en cascada inserta registro
 //         inmutable (solo `INSERT` y `SELECT`) con usuario, IP, saldos antes/después
 //         y metadata.
+//
+// R174. Múltiples Códigos de Barras y Palabras Clave Separados por Comas (`productos`, `presentaciones`):
+//       Un producto (o presentación) puede tener 1 o varios códigos de barras
+//       (`productos.codigo_barra`, `presentaciones.cod_barra`) y 1 o varias
+//       palabras clave (`productos.palabra_clave`), ingresados separados por
+//       comas (`,`) desde el formulario o API:
+//       - **Saneamiento Obligatorio en UI (`onBlur` y envío) y Backend (antes de persistir):**
+//         1) **Códigos de barras (`codigo_barra`, `cod_barra`):** separar por `,`,
+//            eliminar espacios alrededor e internos en cada token (`replace(/\s+/g, '')`),
+//            descartar elementos vacíos, deduplicar case-insensitive conservando el
+//            orden de ingreso y unir con `,` (sin espacios); si no queda ningún valor
+//            válido, persistir `NULL`.
+//         2) **Palabras clave (`palabra_clave`):** separar por `,`, recortar extremos
+//            y colapsar múltiples espacios internos a un solo espacio
+//            (`trim().replace(/\s+/g, ' ')`), descartar vacíos, deduplicar
+//            case-insensitive conservando el orden y unir con `,`; si queda vacío,
+//            persistir `NULL`.
+//       - **Límites de Longitud (`HTTP 400`):** Si el texto saneado excede el
+//         límite de columna (`100` en `productos.codigo_barra`, `200` en
+//         `presentaciones.cod_barra`, `255` en `productos.palabra_clave`), el
+//         backend rechaza la operación con `HTTP 400`.
+//       - **Búsqueda Unificada:** Catálogo, Consultador de Precios y POS deben
+//         coincidir contra cualquiera de los códigos de barras o palabras clave
+//         registrados (incluyendo lectura de códigos de balanza EAN-13 por token).
+//
+// R175. Unicidad de Stock en Unidad Base, Descuento Transversal entre Presentaciones y Protección `chk_stock_actual_no_negativo` (`stock_actual`, `stock`, `R13`, `R14`, `R16`, `R19`, `R20`, `R120`, `R161`):
+//       Para evitar inconsistencias de cálculo y errores de constraint en todo el
+//       proyecto (Ventas POS, Combos, Ajustes Manuales, Carga Masiva, Transferencias,
+//       Movimientos de Almacén y Consultas), el inventario se rige por un único
+//       modelo canónico de stock unificado en unidad base:
+//       - **Fuente Única de Disponibilidad por Producto y Almacén:** El stock físico
+//         vigente de un producto en `(branch_id, almacen_id)` es siempre la suma
+//         unificada en unidad base escalada (`factorVolumen = 1,000,000`, `R13`/`R14`)
+//         de todas sus filas en `stock_actual`, sin importar en qué `presentacion_id`
+//         se haya cargado el ingreso inicial. El stock visual de cualquier presentación
+//         derivada (`multiplica_por > 1`) se calcula dinámicamente con
+//         `calcularStockPresentacion(saldoBaseVisual, multiplica_por)` (`Math.trunc`).
+//       - **Descuento Transversal Obligatorio (`stockRepository.descontarStockActualTx`):**
+//         Queda estrictamente prohibido descontar únicamente de la fila
+//         `r.presentacion_id === presId` o ejecutar `INSERT INTO stock_actual` con
+//         `saldo_actual < 0` (`0 - cantidadBaseInt`), ya que las presentaciones
+//         derivadas no requieren fila propia en `stock_actual` y el constraint
+//         `chk_stock_actual_no_negativo` (`CHECK (saldo_actual >= 0)`, `R120`)
+//         abortaría la transacción con `HTTP 500`. Toda salida de inventario debe:
+//         1) Adquirir `pg_advisory_xact_lock` por `(almacen_id, producto_id)` y
+//            bloquear con `FOR UPDATE` todas las filas de `stock_actual` del producto
+//            en `(branch_id, almacen_id)`.
+//         2) Validar suficiencia antes de cualquier escritura contra el saldo base
+//            unificado (o contra las filas del `lote_id` cuando el producto exige lote
+//            según `R136`); si el saldo no alcanza, rechazar con `HTTP 409` indicando
+//            producto, requerido y disponible en unidad base.
+//         3) Distribuir el descuento de manera determinística sobre las filas con
+//            `saldo_actual > 0` (orden: misma `presentacion_id` → filas sin lote →
+//            mayor saldo → `id`), garantizando `saldo_actual >= 0` en cada fila.
+//       - **Combos Virtuales sin Saldo Físico Propio (`es_combo = true`, `R19`):**
+//         Los combos no mantienen inventario independiente en `stock_actual`; su stock
+//         disponible es el mínimo limitante de sus componentes. Al vender un combo se
+//         descuenta exclusivamente el stock de sus componentes usando el helper
+//         unificado y jamás se inserta ni actualiza un saldo negativo en `stock_actual`
+//         para la cabecera del combo.
+//       - **Trazabilidad Exacta en Kárdex (`stock`):** Aunque el descuento físico en
+//         `stock_actual` se consuma desde la presentación base u otras filas con saldo
+//         del mismo producto, el movimiento en `stock` registra siempre la
+//         `presentacion_id` operada, `multiplica_por`, `cantidad`, `cantidad_base` y
+//         el nuevo `saldo` base unificado del producto.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

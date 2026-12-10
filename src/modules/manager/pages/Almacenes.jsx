@@ -285,35 +285,31 @@ export function Almacenes() {
         </div>
       </div>
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isModalOpen ? (
-          <AlmacenModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setModalOpen(false)
-              setAlmacenEdit(null)
-            }}
-            onSave={handleSaveModal}
-            almacen={almacenEdit}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            <DataTable
-              data={filtered}
-              columns={columns}
-              pagination={true}
-              loading={loading}
-              emptyMessage={
-                estadoFiltro === 'inactivos'
-                  ? 'No hay almacenes inactivos registrados.'
-                  : 'No se encontraron almacenes registrados.'
-              }
-            />
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isModalOpen ? (
+        <AlmacenModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setModalOpen(false)
+            setAlmacenEdit(null)
+          }}
+          onSave={handleSaveModal}
+          almacen={almacenEdit}
+          variant="inline"
+        />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          pagination={true}
+          loading={loading}
+          emptyMessage={
+            estadoFiltro === 'inactivos'
+              ? 'No hay almacenes inactivos registrados.'
+              : 'No se encontraron almacenes registrados.'
+          }
+        />
+      )}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import {
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid'
 import { useAuthStore } from '../../store/useAuthStore'
+import { toast } from '../../utils/toast'
 import {
   buildNavData,
   FAVORITES_KEY,
@@ -17,6 +18,7 @@ import {
   FAVORITES_EVENT,
   MAX_FAVORITES,
   readJsonStorage,
+  readStringArrayStorage,
   writeJsonStorage
 } from './menuUtils.js'
 
@@ -36,11 +38,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
     readJsonStorage(ACTIVE_SECTION_KEY, null)
   )
   const [favsOpen, setFavsOpen] = useState(true)
-  const [favorites, setFavorites] = useState(() => readJsonStorage(FAVORITES_KEY, []))
+  const [favorites, setFavorites] = useState(() => readStringArrayStorage(FAVORITES_KEY))
   const [flyout, setFlyout] = useState(null)
 
   const flyoutRef = useRef(null)
   const closeTimerRef = useRef(null)
+  const lastPointerTypeRef = useRef('mouse')
 
   const { sections, flatItems } = useMemo(() => buildNavData(menu, user), [menu, user])
 
@@ -81,7 +84,10 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
 
   // Sincronizar favoritos si cambian desde otra pestaña o componente
   useEffect(() => {
-    const syncFavorites = () => setFavorites(readJsonStorage(FAVORITES_KEY, []))
+    const syncFavorites = () => {
+      const incoming = readStringArrayStorage(FAVORITES_KEY)
+      setFavorites((prev) => (JSON.stringify(prev) === JSON.stringify(incoming) ? prev : incoming))
+    }
     window.addEventListener(FAVORITES_EVENT, syncFavorites)
     window.addEventListener('storage', syncFavorites)
     return () => {
@@ -121,23 +127,26 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
     return () => clearFlyoutTimer()
   }, [clearFlyoutTimer])
 
-  // Cerrar flyout con Escape o clic fuera
+  // Cerrar flyout con Escape, clic/tap fuera o al redimensionar ventana
   useEffect(() => {
     if (!flyout) return
     const onKeyDown = (e) => {
       if (e.key === 'Escape') closeFlyoutNow()
     }
-    const onMouseDown = (e) => {
+    const onPointerDown = (e) => {
       if (flyoutRef.current?.contains(e.target)) return
       const sidebarEl = document.getElementById('app-sidebar')
       if (sidebarEl?.contains(e.target)) return
       closeFlyoutNow()
     }
+    const onResize = () => closeFlyoutNow()
     window.addEventListener('keydown', onKeyDown)
-    document.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('resize', onResize)
+    document.addEventListener('pointerdown', onPointerDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('resize', onResize)
+      document.removeEventListener('pointerdown', onPointerDown)
     }
   }, [flyout, closeFlyoutNow])
 
@@ -152,19 +161,50 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
   const toggleFavorite = (e, to) => {
     e.preventDefault()
     e.stopPropagation()
-    setFavorites((prev) => {
-      const exists = prev.includes(to)
-      const next = exists ? prev.filter((f) => f !== to) : [...prev, to].slice(0, MAX_FAVORITES)
-      writeJsonStorage(FAVORITES_KEY, next)
-      window.dispatchEvent(new Event(FAVORITES_EVENT))
-      return next
-    })
+    if (!to) return
+
+    const current = Array.isArray(favorites) ? favorites : []
+    const exists = current.includes(to)
+    let next
+
+    if (exists) {
+      next = current.filter((f) => f !== to)
+    } else {
+      const validPaths = allNavItems.length > 0 ? new Set(allNavItems.map((it) => it.to)) : null
+      const cleaned = validPaths ? current.filter((f) => validPaths.has(f)) : current
+      if (cleaned.length >= MAX_FAVORITES) {
+        toast.info(
+          'Límite de accesos rápidos',
+          `Puedes fijar hasta ${MAX_FAVORITES} accesos rápidos. Quita uno para fijar otro.`
+        )
+        return
+      }
+      next = [...cleaned, to]
+      setFavsOpen(true)
+    }
+
+    setFavorites(next)
+    writeJsonStorage(FAVORITES_KEY, next)
+    window.dispatchEvent(new CustomEvent(FAVORITES_EVENT, { detail: next }))
   }
 
   const favoriteItems = useMemo(() => {
     const byPath = new Map(allNavItems.map((it) => [it.to, it]))
     return favorites.map((path) => byPath.get(path)).filter(Boolean)
   }, [favorites, allNavItems])
+
+  const flyoutItems = useMemo(() => {
+    if (!flyout) return []
+    if (flyout.id === 'favorites') return favoriteItems
+    if (flyout.id === 'configuracion') return configNav?.items || []
+    return sections.find((s) => s.id === flyout.id)?.items || []
+  }, [flyout, favoriteItems, configNav, sections])
+
+  useEffect(() => {
+    if (flyout && flyoutItems.length === 0) {
+      closeFlyoutNow()
+    }
+  }, [flyout, flyoutItems, closeFlyoutNow])
 
   const isConfigActive = useMemo(() => {
     if (isPathMatch(pathname, '/configuracion') || isPathMatch(pathname, '/permisos')) {
@@ -173,20 +213,43 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
     return Boolean(configNav?.items?.some((it) => isPathMatch(pathname, it.to)))
   }, [pathname, configNav])
 
-  const openFlyout = (e, data) => {
+  const openFlyout = (e, data, trigger = 'hover') => {
     if (!isCollapsed || !data?.items?.length) return
     clearFlyoutTimer()
     const rect = e.currentTarget.getBoundingClientRect()
-    const maxTop = Math.max(8, window.innerHeight - 280)
-    const top = Math.min(Math.max(8, rect.top - 4), maxTop)
+    const estimatedHeight = Math.min(window.innerHeight - 24, 52 + data.items.length * 38)
+    const top = Math.max(8, Math.min(rect.top - 4, window.innerHeight - estimatedHeight - 12))
+    const left = Math.min(rect.right + 10, Math.max(8, window.innerWidth - 252))
     setFlyout({
       id: data.id,
       title: data.title,
-      items: data.items,
       headerTo: data.headerTo || null,
-      left: rect.right + 10,
+      trigger,
+      left,
       top
     })
+  }
+
+  const toggleFlyout = (e, data) => {
+    if (flyout?.id === data.id && flyout?.trigger === 'click') {
+      closeFlyoutNow()
+    } else {
+      openFlyout(e, data, 'click')
+    }
+  }
+
+  const handleRailPointerDown = (e) => {
+    lastPointerTypeRef.current = e.pointerType || 'mouse'
+  }
+
+  const handleRailPointerEnter = (e, data) => {
+    if (e.pointerType !== 'mouse') return
+    openFlyout(e, data, 'hover')
+  }
+
+  const handleRailPointerLeave = (e) => {
+    if (e.pointerType !== 'mouse') return
+    scheduleFlyoutClose()
   }
 
   const handleLinkClick = () => {
@@ -197,11 +260,12 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
   const renderFavButton = (to, isFav, alwaysVisible = false) => (
     <button
       type="button"
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => toggleFavorite(e, to)}
-      className={`absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer transition-opacity ${
+      className={`absolute right-1.5 top-1/2 -translate-y-1/2 z-10 p-1.5 touch-manipulation cursor-pointer transition-opacity ${
         alwaysVisible || isFav
           ? 'opacity-100 text-amber-300 hover:text-amber-200'
-          : 'opacity-0 group-hover/item:opacity-100 text-white/45 hover:text-amber-300'
+          : 'fav-btn-idle text-white/70 hover:text-amber-300'
       }`}
       title={isFav ? 'Quitar de accesos rápidos' : 'Fijar en accesos rápidos'}
       aria-label={isFav ? 'Quitar de accesos rápidos' : 'Fijar en accesos rápidos'}
@@ -274,7 +338,10 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
         </div>
 
         {/* Navegación principal */}
-        <nav className="flex-1 px-2.5 py-3 overflow-y-auto space-y-1">
+        <nav
+          onScroll={isCollapsed ? closeFlyoutNow : undefined}
+          className="flex-1 px-2.5 py-3 overflow-y-auto space-y-1"
+        >
           {!menu ? (
             <div className="text-white/50 text-xs px-3 py-2">
               {isCollapsed ? '...' : 'Cargando menú...'}
@@ -286,28 +353,30 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                 <div className="w-full flex flex-col items-center pb-2 mb-1 border-b border-white/10">
                   <button
                     type="button"
-                    onMouseEnter={(e) =>
-                      openFlyout(e, {
+                    onPointerDown={handleRailPointerDown}
+                    onPointerEnter={(e) =>
+                      handleRailPointerEnter(e, {
                         id: 'favorites',
                         title: 'Accesos rápidos',
                         items: favoriteItems
                       })
                     }
-                    onMouseLeave={scheduleFlyoutClose}
+                    onPointerLeave={handleRailPointerLeave}
                     onClick={(e) =>
-                      openFlyout(e, {
+                      toggleFlyout(e, {
                         id: 'favorites',
                         title: 'Accesos rápidos',
                         items: favoriteItems
                       })
                     }
-                    className={`h-10 w-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`h-11 w-11 mx-auto rounded-xl flex items-center justify-center touch-manipulation transition-colors cursor-pointer ${
                       flyout?.id === 'favorites'
                         ? 'bg-white/15 text-amber-300'
                         : 'text-amber-300/90 hover:bg-white/10 hover:text-amber-200'
                     }`}
                     title="Accesos rápidos"
                     aria-label="Accesos rápidos"
+                    aria-expanded={flyout?.id === 'favorites'}
                   >
                     <StarSolidIcon className="h-5 w-5" />
                   </button>
@@ -325,12 +394,14 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                     <NavLink
                       key={section.id}
                       to={section.ruta}
-                      onMouseEnter={closeFlyoutNow}
+                      onPointerEnter={(e) => {
+                        if (e.pointerType === 'mouse') closeFlyoutNow()
+                      }}
                       onClick={handleLinkClick}
                       title={section.title}
                       aria-label={section.title}
                       className={({ isActive }) =>
-                        `h-10 w-10 mx-auto rounded-xl flex items-center justify-center transition-colors ${
+                        `h-11 w-11 mx-auto rounded-xl flex items-center justify-center touch-manipulation transition-colors ${
                           isActive
                             ? 'bg-[#01a59c] text-white shadow-md'
                             : 'text-white/75 hover:bg-white/10 hover:text-white'
@@ -347,22 +418,23 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                   <button
                     key={section.id}
                     type="button"
-                    onMouseEnter={(e) =>
-                      openFlyout(e, {
+                    onPointerDown={handleRailPointerDown}
+                    onPointerEnter={(e) =>
+                      handleRailPointerEnter(e, {
                         id: section.id,
                         title: section.title,
                         items: section.items
                       })
                     }
-                    onMouseLeave={scheduleFlyoutClose}
+                    onPointerLeave={handleRailPointerLeave}
                     onClick={(e) =>
-                      openFlyout(e, {
+                      toggleFlyout(e, {
                         id: section.id,
                         title: section.title,
                         items: section.items
                       })
                     }
-                    className={`relative h-10 w-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`relative h-11 w-11 mx-auto rounded-xl flex items-center justify-center touch-manipulation transition-colors cursor-pointer ${
                       sectionHasActive
                         ? 'bg-[#01a59c] text-white shadow-md'
                         : isFlyoutOpen
@@ -411,7 +483,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                             to={to}
                             onClick={handleLinkClick}
                             className={({ isActive }) =>
-                              `nav-link pr-7 ${isActive ? 'is-active' : ''}`
+                              `nav-link pr-8 ${isActive ? 'is-active' : ''}`
                             }
                           >
                             <Icon className="h-4 w-4 shrink-0" />
@@ -439,7 +511,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                         to={section.ruta}
                         onClick={handleLinkClick}
                         className={({ isActive }) =>
-                          `nav-link pr-7 ${isActive ? 'is-active' : ''}`
+                          `nav-link pr-8 ${isActive ? 'is-active' : ''}`
                         }
                       >
                         <Icon className="h-4 w-4 shrink-0" />
@@ -499,7 +571,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                                   id={`nav-${to.replace(/[^a-zA-Z0-9]/g, '-')}`}
                                   onClick={handleLinkClick}
                                   className={({ isActive }) =>
-                                    `nav-link pr-7 ${isActive ? 'is-active' : ''}`
+                                    `nav-link pr-8 ${isActive ? 'is-active' : ''}`
                                   }
                                 >
                                   <ItemIcon className="h-4 w-4 shrink-0" />
@@ -525,20 +597,31 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
             {isCollapsed ? (
               <button
                 type="button"
-                onClick={() => {
-                  closeFlyoutNow()
-                  navigate('/configuracion')
-                }}
-                onMouseEnter={(e) =>
-                  openFlyout(e, {
+                onPointerDown={handleRailPointerDown}
+                onPointerEnter={(e) =>
+                  handleRailPointerEnter(e, {
                     id: 'configuracion',
                     title: configNav?.title || 'Configuración',
                     headerTo: '/configuracion',
                     items: configNav?.items || []
                   })
                 }
-                onMouseLeave={scheduleFlyoutClose}
-                className={`h-10 w-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                onPointerLeave={handleRailPointerLeave}
+                onClick={(e) => {
+                  const cfgItems = configNav?.items || []
+                  if (lastPointerTypeRef.current !== 'mouse' && cfgItems.length > 0) {
+                    toggleFlyout(e, {
+                      id: 'configuracion',
+                      title: configNav?.title || 'Configuración',
+                      headerTo: '/configuracion',
+                      items: cfgItems
+                    })
+                    return
+                  }
+                  closeFlyoutNow()
+                  navigate('/configuracion')
+                }}
+                className={`h-11 w-11 mx-auto rounded-xl flex items-center justify-center touch-manipulation transition-colors cursor-pointer ${
                   isConfigActive
                     ? 'bg-[#01a59c] text-white shadow-md'
                     : flyout?.id === 'configuracion'
@@ -547,6 +630,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                 }`}
                 title="Configuración"
                 aria-label="Configuración"
+                aria-expanded={configNav?.items?.length ? flyout?.id === 'configuracion' : undefined}
               >
                 <Cog6ToothIcon className="h-5 w-5 shrink-0" />
               </button>
@@ -576,13 +660,18 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
       {/* Flyout flotante para modo colapsado */}
       {isCollapsed &&
         flyout &&
+        flyoutItems.length > 0 &&
         createPortal(
           <div
             ref={flyoutRef}
-            onMouseEnter={clearFlyoutTimer}
-            onMouseLeave={scheduleFlyoutClose}
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') clearFlyoutTimer()
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') scheduleFlyoutClose()
+            }}
             style={{ top: flyout.top, left: flyout.left }}
-            className="sidebar-flyout fixed z-[9990] w-60 max-h-[calc(100vh-24px)] overflow-y-auto rounded-xl p-2 text-white"
+            className="sidebar-flyout fixed z-[9990] w-60 max-w-[calc(100vw-5.5rem)] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-xl p-2 text-white"
             role="menu"
             aria-label={flyout.title}
           >
@@ -591,19 +680,31 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                 <NavLink
                   to={flyout.headerTo}
                   onClick={handleLinkClick}
-                  className="text-xs font-bold uppercase tracking-wider text-white/95 hover:text-white truncate"
+                  className="text-xs font-bold uppercase tracking-wider text-white/95 hover:text-white truncate flex items-center gap-1.5 min-w-0"
                 >
-                  {flyout.title}
+                  <span className="truncate">{flyout.title}</span>
+                  <span className="text-[10px] font-medium normal-case tracking-normal text-teal-200/90 shrink-0">
+                    Ver todo
+                  </span>
                 </NavLink>
               ) : (
                 <span className="text-xs font-bold uppercase tracking-wider text-white/95 truncate">
                   {flyout.title}
                 </span>
               )}
+              <button
+                type="button"
+                onClick={closeFlyoutNow}
+                className="p-1 rounded-lg text-white/65 hover:text-white hover:bg-white/10 cursor-pointer touch-manipulation shrink-0"
+                aria-label="Cerrar submenú"
+                title="Cerrar"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
             </div>
 
             <ul className="space-y-0.5">
-              {flyout.items.map(({ to, icon: ItemIcon, label }) => {
+              {flyoutItems.map(({ to, icon: ItemIcon, label }) => {
                 const isFav = favorites.includes(to)
                 return (
                   <li key={`flyout-${to}`} className="group/item relative">
@@ -611,7 +712,7 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
                       to={to}
                       onClick={handleLinkClick}
                       className={({ isActive }) =>
-                        `nav-link pr-7 ${isActive ? 'is-active' : ''}`
+                        `nav-link pr-8 ${isActive ? 'is-active' : ''}`
                       }
                     >
                       <ItemIcon className="h-4 w-4 shrink-0" />

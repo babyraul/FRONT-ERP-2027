@@ -9,7 +9,8 @@ import {
   Cog6ToothIcon,
   MagnifyingGlassIcon,
   MapPinIcon,
-  ClockIcon
+  ClockIcon,
+  XMarkIcon
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid'
 import { useAuthStore } from '../../store/useAuthStore.js'
@@ -22,7 +23,7 @@ import {
   RECENTS_KEY,
   FAVORITES_EVENT,
   MAX_RECENTS,
-  readJsonStorage,
+  readStringArrayStorage,
   writeJsonStorage
 } from './menuUtils.js'
 import { NotificacionesBell } from '../../modules/notificaciones'
@@ -40,8 +41,8 @@ export default function Navbar({ onMenuClick }) {
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
-  const [favorites, setFavorites] = useState(() => readJsonStorage(FAVORITES_KEY, []))
-  const [recents, setRecents] = useState(() => readJsonStorage(RECENTS_KEY, []))
+  const [favorites, setFavorites] = useState(() => readStringArrayStorage(FAVORITES_KEY))
+  const [recents, setRecents] = useState(() => readStringArrayStorage(RECENTS_KEY))
   const paletteInputRef = useRef(null)
 
   const { flatItems } = useMemo(() => buildNavData(menu, user, { includeConfig: true }), [menu, user])
@@ -49,7 +50,10 @@ export default function Navbar({ onMenuClick }) {
 
   // Sincronizar favoritos con Sidebar / otras pestañas
   useEffect(() => {
-    const syncFavorites = () => setFavorites(readJsonStorage(FAVORITES_KEY, []))
+    const syncFavorites = () => {
+      const incoming = readStringArrayStorage(FAVORITES_KEY)
+      setFavorites((prev) => (JSON.stringify(prev) === JSON.stringify(incoming) ? prev : incoming))
+    }
     window.addEventListener(FAVORITES_EVENT, syncFavorites)
     window.addEventListener('storage', syncFavorites)
     return () => {
@@ -113,13 +117,13 @@ export default function Navbar({ onMenuClick }) {
     }
   }, [flatItems, paletteQuery, favorites, recents])
 
-  // Cerrar dropdown de usuario al hacer clic fuera
+  // Cerrar dropdown de usuario al hacer clic o tocar fuera
   useEffect(() => {
-    const onClick = (e) => {
+    const onPointerDown = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
     }
-    document.addEventListener('mousedown', onClick)
-    return () => document.removeEventListener('mousedown', onClick)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [])
 
   // Atajo global Ctrl+K / Cmd+K
@@ -203,9 +207,9 @@ export default function Navbar({ onMenuClick }) {
   let flatCursor = 0
 
   return (
-    <header className="navbar flex items-center justify-between gap-3" style={{ backgroundColor: '#01a59c' }}>
+    <header className="navbar flex items-center justify-between gap-2 sm:gap-3" style={{ backgroundColor: '#01a59c' }}>
       {/* Izquierda: Menú móvil + Breadcrumb contextual */}
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
         <button
           id="navbar-menu"
           onClick={onMenuClick}
@@ -216,11 +220,18 @@ export default function Navbar({ onMenuClick }) {
         </button>
 
         {breadcrumb && (
-          <div className="hidden sm:flex items-center gap-1.5 text-white/90 text-xs font-medium min-w-0">
-            <span className="text-white/75 truncate">{breadcrumb.sectionTitle}</span>
-            <ChevronRightIcon className="h-3.5 w-3.5 text-white/60 shrink-0" />
-            <span className="font-bold text-white truncate">{breadcrumb.label}</span>
-          </div>
+          <>
+            <span className="text-xs font-bold text-white truncate sm:hidden">
+              {breadcrumb.label}
+            </span>
+            <div className="hidden sm:flex items-center gap-1.5 text-white/90 text-xs font-medium min-w-0">
+              <span className="text-white/75 truncate max-w-[110px] lg:max-w-[160px]">
+                {breadcrumb.sectionTitle}
+              </span>
+              <ChevronRightIcon className="h-3.5 w-3.5 text-white/60 shrink-0" />
+              <span className="font-bold text-white truncate">{breadcrumb.label}</span>
+            </div>
+          </>
         )}
       </div>
 
@@ -229,21 +240,22 @@ export default function Navbar({ onMenuClick }) {
         <button
           type="button"
           onClick={openPalette}
-          className="w-56 lg:w-72 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-medium transition-colors cursor-pointer"
+          className="w-40 lg:w-56 xl:w-72 flex items-center justify-between gap-2 px-2.5 lg:px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-medium transition-colors cursor-pointer"
           title="Buscar módulo o pantalla (Ctrl + K)"
         >
           <span className="flex items-center gap-2 min-w-0">
             <MagnifyingGlassIcon className="h-3.5 w-3.5 text-white/85 shrink-0" />
-            <span className="text-white/90 truncate">Buscar módulo o pantalla...</span>
+            <span className="text-white/90 truncate xl:hidden">Buscar...</span>
+            <span className="hidden xl:inline text-white/90 truncate">Buscar módulo o pantalla...</span>
           </span>
-          <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-black/20 rounded text-white/90 shrink-0">
+          <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-black/20 rounded text-white/90 shrink-0">
             Ctrl+K
           </kbd>
         </button>
       </div>
 
       {/* Derecha: Controles ordenados */}
-      <div className="flex items-center justify-end gap-1.5 sm:gap-2 flex-1 min-w-0">
+      <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
         <button
           type="button"
           onClick={openPalette}
@@ -255,25 +267,26 @@ export default function Navbar({ onMenuClick }) {
         </button>
 
         {!user?.es_super_admin && user?.accesos?.length > 1 && (
-          <div className="hidden md:flex items-center gap-1.5 bg-white/15 border border-white/20 rounded-lg px-2 py-1 hover:bg-white/20 transition-colors">
-            <MapPinIcon className="h-3.5 w-3.5 text-white/85 shrink-0" />
-            <select
-              className="bg-transparent text-white text-xs font-medium cursor-pointer max-w-[170px] outline-none"
-              value={user.active_acceso?.branch_id || ''}
-              onChange={handleSwitchBranch}
-              disabled={isSwitching}
-              title="Cambiar de Sucursal"
-            >
-              {user.accesos.map((acc) => (
-                <option key={acc.branch_id} value={acc.branch_id} className="text-slate-800 bg-white">
-                  {acc.sucursal_nombre} ({acc.empresa_nombre})
-                </option>
-              ))}
-            </select>
-          </div>
+          <>
+            <div className="hidden xl:flex items-center gap-1.5 bg-white/15 border border-white/20 rounded-lg px-2 py-1 hover:bg-white/20 transition-colors">
+              <MapPinIcon className="h-3.5 w-3.5 text-white/85 shrink-0" />
+              <select
+                className="bg-transparent text-white text-xs font-medium cursor-pointer max-w-[170px] outline-none"
+                value={user.active_acceso?.branch_id || ''}
+                onChange={handleSwitchBranch}
+                disabled={isSwitching}
+                title="Cambiar de Sucursal"
+              >
+                {user.accesos.map((acc) => (
+                  <option key={acc.branch_id} value={acc.branch_id} className="text-slate-800 bg-white">
+                    {acc.sucursal_nombre} ({acc.empresa_nombre})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="hidden xl:block h-5 w-px bg-white/20 mx-0.5" aria-hidden="true" />
+          </>
         )}
-
-        <span className="hidden md:block h-5 w-px bg-white/20 mx-0.5" aria-hidden="true" />
 
         <NotificacionesBell className="text-white hover:bg-white/15 hover:text-white" />
         <ThemeToggle className="text-white hover:bg-white/15" />
@@ -290,8 +303,10 @@ export default function Navbar({ onMenuClick }) {
               {initials}
             </span>
             <div className="hidden sm:block text-left min-w-0">
-              <p className="text-xs font-bold leading-tight text-white truncate max-w-[150px]">{nombre}</p>
-              <p className="text-[11px] text-teal-100 leading-tight truncate max-w-[170px]">
+              <p className="text-xs font-bold leading-tight text-white truncate max-w-[96px] lg:max-w-[120px] xl:max-w-[150px]">
+                {nombre}
+              </p>
+              <p className="text-[11px] text-teal-100 leading-tight truncate max-w-[96px] lg:max-w-[120px] xl:max-w-[160px]">
                 {sucursalActiva || rol}
               </p>
             </div>
@@ -299,27 +314,32 @@ export default function Navbar({ onMenuClick }) {
           </button>
 
           {menuOpen && (
-            <div className="dropdown w-56">
+            <div className="dropdown w-60 max-w-[calc(100vw-1.5rem)]">
               <div className="px-4 py-3 sm:hidden border-b" style={{ borderColor: 'var(--border)' }}>
                 <p className="text-sm font-bold">{nombre}</p>
                 {rol && <p className="text-xs font-semibold text-blue-600">{rol}</p>}
                 <p className="text-[10px] text-slate-500">{sucursalActiva}</p>
+              </div>
 
-                {!user?.es_super_admin && user?.accesos?.length > 1 && (
+              {!user?.es_super_admin && user?.accesos?.length > 1 && (
+                <div className="px-4 py-2.5 xl:hidden border-b" style={{ borderColor: 'var(--border)' }}>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Sucursal activa
+                  </label>
                   <select
-                    className="mt-2 input-field py-1 px-2 text-xs w-full"
+                    className="input-field py-1.5 px-2 text-xs w-full"
                     value={user.active_acceso?.branch_id || ''}
                     onChange={handleSwitchBranch}
                     disabled={isSwitching}
                   >
                     {user.accesos.map((acc) => (
                       <option key={acc.branch_id} value={acc.branch_id}>
-                        {acc.sucursal_nombre}
+                        {acc.sucursal_nombre} ({acc.empresa_nombre})
                       </option>
                     ))}
                   </select>
-                )}
-              </div>
+                </div>
+              )}
 
               {configuracionModule && (
                 <div className="border-b border-slate-100 dark:border-slate-800 py-1">
@@ -350,14 +370,14 @@ export default function Navbar({ onMenuClick }) {
       {/* Modal Paleta de Comandos (Ctrl+K) */}
       {paletteOpen && createPortal(
         <div
-          className="fixed inset-0 z-[99999] bg-slate-900/50 backdrop-blur-sm flex items-start justify-center pt-20 px-4"
+          className="fixed inset-0 z-[99999] bg-slate-900/50 backdrop-blur-sm flex items-start justify-center pt-4 sm:pt-16 px-3 sm:px-4"
           onClick={() => setPaletteOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-[var(--panel)] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-8rem)] flex flex-col bg-white dark:bg-[var(--panel)] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
               <MagnifyingGlassIcon className="h-5 w-5 text-slate-400 shrink-0" />
               <input
                 ref={paletteInputRef}
@@ -371,12 +391,20 @@ export default function Navbar({ onMenuClick }) {
                 placeholder="Buscar módulo o pantalla (ej. Productos, Caja, Ventas)..."
                 className="w-full bg-transparent text-sm text-slate-800 dark:text-white outline-none placeholder:text-slate-400"
               />
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 rounded">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(false)}
+                className="sm:hidden p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer shrink-0"
+                aria-label="Cerrar buscador"
+              >
+                <XMarkIcon className="h-5 w-5" />
+              </button>
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 rounded shrink-0">
                 ESC
               </kbd>
             </div>
 
-            <div className="max-h-80 overflow-y-auto p-2 space-y-2">
+            <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2">
               {paletteResults.length === 0 ? (
                 <p className="text-xs text-slate-400 text-center py-6">
                   No se encontraron accesos para "{paletteQuery}"
@@ -418,7 +446,9 @@ export default function Navbar({ onMenuClick }) {
                               </div>
                               <div className="text-[10px] text-slate-400 truncate">{item.sectionTitle}</div>
                             </div>
-                            <span className="text-[10px] font-mono text-slate-400 shrink-0">{item.to}</span>
+                            <span className="hidden sm:inline text-[10px] font-mono text-slate-400 shrink-0">
+                              {item.to}
+                            </span>
                           </button>
                         )
                       })}
@@ -428,13 +458,13 @@ export default function Navbar({ onMenuClick }) {
               )}
             </div>
 
-            <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between text-[10px] text-slate-400">
-              <div className="flex items-center gap-3">
+            <div className="shrink-0 px-4 py-2 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between text-[10px] text-slate-400">
+              <div className="hidden sm:flex items-center gap-3">
                 <span>↑↓ Navegar</span>
                 <span>↵ Abrir</span>
                 <span>Esc Cerrar</span>
               </div>
-              <span>{paletteResults.length} accesos</span>
+              <span className="ml-auto">{paletteResults.length} accesos</span>
             </div>
           </div>
         </div>,

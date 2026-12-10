@@ -17,11 +17,6 @@ export default function DetallePagosList({
     <div className="space-y-3">
       {/* Cabecera: Tipo de Comprobante en Banner Verde Azulado */}
       <div>
-        <div className="flex items-center justify-between mb-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider">
-          <span>PAGOS</span>
-          <span>{pagos.length} Método(s)</span>
-        </div>
-
         <div className="bg-[#01a59c] text-white py-2 px-4 rounded-xl text-center font-black text-sm uppercase tracking-wider shadow-sm">
           {tipoDocumento}
         </div>
@@ -122,16 +117,16 @@ export default function DetallePagosList({
                   </button>
                 </div>
 
-                {esCredito && creditoConfig?.cuotas?.length > 0 && (
+                {/* {esCredito && creditoConfig?.cuotas?.length > 0 && (
                   <div className="text-[11px] bg-slate-50 dark:bg-slate-900/60 rounded-lg px-2.5 py-1.5 border border-slate-200/80 dark:border-slate-700 flex flex-wrap gap-2 justify-between text-slate-600 dark:text-slate-300">
                     <span>
-                      Vencimiento: <strong className="font-mono">{creditoConfig.fecha_vencimiento}</strong>
+                      Vencimiento: <strong className="">{creditoConfig.fecha_vencimiento}</strong>
                     </span>
-                    <span className="font-mono">
+                    <span className="font-bold">
                       {creditoConfig.cuotas.map((c) => `#${c.numero_cuota}: ${c.fecha_programada}`).join(' | ')}
                     </span>
                   </div>
-                )}
+                )} */}
               </div>
             )
           })

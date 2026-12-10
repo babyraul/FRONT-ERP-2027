@@ -41,6 +41,8 @@ export default function AgregarProductoModal({
             stock: Number(prod.stock_actual ?? prod.stock ?? 0),
             codigo: prod.codigo || '',
             codigo_barra: pres.cod_barra || prod.codigo_barra || '',
+            codigos_barra_busqueda: [pres.cod_barra, prod.codigo_barra].filter(Boolean).join(','),
+            palabra_clave: prod.palabra_clave || '',
             unidad_medida_id: unidadMedidaId,
             unidad_medida: unidadMedidaId,
             es_facturable: prod.es_facturable !== false
@@ -53,8 +55,8 @@ export default function AgregarProductoModal({
           producto_id: prod.id,
           presentacion_id: null,
           nombre_producto: prod.nombre,
-          nombre_presentacion: 'UNIDAD',
-          nombre_completo: `${prod.nombre} UNIDAD ${unidadMedidaId}`.trim().toUpperCase(),
+          nombre_presentacion: 'PRINCIPAL',
+          nombre_completo: `${prod.nombre} PRINCIPAL ${unidadMedidaId}`.trim().toUpperCase(),
           precio: Number(prod.precio_venta || 0),
           precio_costo: Number(prod.precio_costo || 0),
           precio_mayor: Number(prod.precio_mayor || 0),
@@ -62,6 +64,8 @@ export default function AgregarProductoModal({
           stock: Number(prod.stock_actual ?? prod.stock ?? 0),
           codigo: prod.codigo || '',
           codigo_barra: prod.codigo_barra || '',
+          codigos_barra_busqueda: prod.codigo_barra || '',
+          palabra_clave: prod.palabra_clave || '',
           unidad_medida_id: unidadMedidaId,
           unidad_medida: unidadMedidaId,
           es_facturable: prod.es_facturable !== false
@@ -78,8 +82,11 @@ export default function AgregarProductoModal({
     return itemsDisponibles.filter((item) => {
       const matchNombre = item.nombre_completo.toLowerCase().includes(term)
       const matchCodigo = item.codigo.toLowerCase().includes(term)
-      const matchBarra = item.codigo_barra.toLowerCase().includes(term)
-      return matchNombre || matchCodigo || matchBarra
+      const matchBarra =
+        item.codigo_barra.toLowerCase().includes(term) ||
+        Boolean(item.codigos_barra_busqueda && item.codigos_barra_busqueda.toLowerCase().includes(term))
+      const matchPalabraClave = Boolean(item.palabra_clave && item.palabra_clave.toLowerCase().includes(term))
+      return matchNombre || matchCodigo || matchBarra || matchPalabraClave
     })
   }, [itemsDisponibles, busqueda])
 

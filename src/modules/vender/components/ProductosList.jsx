@@ -1,74 +1,38 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react'
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import {
   MagnifyingGlassIcon,
-  PlusIcon,
   ChevronDownIcon,
-  CheckIcon
+  XMarkIcon
 } from '@heroicons/react/24/outline'
+import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 
-export default function ProductosList({ productos = [], loading = false, onAgregarItem }) {
-  const [busqueda, setBusqueda] = useState('')
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const inputRef = useRef(null)
+function flattenProductosPos(productos = []) {
+  const list = []
 
-  // Aplanar productos con sus presentaciones para el listado rápido
-  // como se aprecia en el mockup ("PASPAS LAYS UNIDAD", "CABLE 14 METRO", etc.)
-  const itemsDisponibles = useMemo(() => {
-    const list = []
+  productos.forEach((prod) => {
+    if (prod.activo === false) return
 
-    productos.forEach((prod) => {
-      // Solo productos activos
-      if (prod.activo === false) return
-
-      // Si el producto tiene presentaciones
-      if (prod.presentaciones && prod.presentaciones.length > 0) {
-        prod.presentaciones.forEach((pres) => {
-          if (pres.activo === false) return
-          const unidadMedidaId = pres.unidad_medida_id || prod.unidad_medida_id || 'NIU'
-          const unidadMedidaDesc = pres.unidad_medida_descripcion || prod.unidad_medida_descripcion || unidadMedidaId
-          list.push({
-            uniqueId: `${prod.id}-${pres.id}`,
-            producto_id: prod.id,
-            presentacion_id: pres.id,
-            nombre_producto: prod.nombre,
-            nombre_presentacion: pres.nombre,
-            nombre_completo: `${prod.nombre} ${pres.nombre} ${unidadMedidaId}`.trim().toUpperCase(),
-            precio: Number(pres.precio_venta || prod.precio_venta || 0),
-            precio_costo: Number(pres.precio_costo || prod.precio_costo || 0),
-            precio_mayor: Number(pres.precio_mayor || 0),
-            precio_especial: Number(pres.precio_especial || 0),
-            stock: Number(pres.stock_actual ?? prod.stock_actual ?? prod.stock ?? 0),
-            codigo: prod.codigo || '',
-            codigo_barra: pres.cod_barra || prod.codigo_barra || '',
-            unidad_medida_id: unidadMedidaId,
-            unidad_medida: unidadMedidaId,
-            unidad_medida_descripcion: unidadMedidaDesc,
-            tipo_afectacion_igv: String(prod.tipo_tributo_id || prod.tipo_tributo || '10'),
-            tipo_tributo_id: String(prod.tipo_tributo_id || prod.tipo_tributo || '10'),
-            es_facturable: prod.es_facturable !== false && prod.es_facturable !== 0 && prod.es_facturable !== '0',
-            es_combo: Boolean(prod.es_combo),
-            tipo_stock_id: prod.tipo_stock_id || prod.tipo_stock || 'GENERAL',
-            presentaciones_disponibles: prod.presentaciones
-          })
-        })
-      } else {
-        // Sin presentaciones explícitas: usar producto base
-        const unidadMedidaId = prod.unidad_medida_id || 'NIU'
-        const unidadMedidaDesc = prod.unidad_medida_descripcion || unidadMedidaId
+    if (prod.presentaciones && prod.presentaciones.length > 0) {
+      prod.presentaciones.forEach((pres) => {
+        if (pres.activo === false) return
+        const unidadMedidaId = pres.unidad_medida_id || prod.unidad_medida_id || 'NIU'
+        const unidadMedidaDesc = pres.unidad_medida_descripcion || prod.unidad_medida_descripcion || unidadMedidaId
         list.push({
-          uniqueId: `${prod.id}-base`,
+          uniqueId: `${prod.id}-${pres.id}`,
           producto_id: prod.id,
-          presentacion_id: null,
+          presentacion_id: pres.id,
           nombre_producto: prod.nombre,
-          nombre_presentacion: 'UNIDAD',
-          nombre_completo: `${prod.nombre} UNIDAD ${unidadMedidaId}`.trim().toUpperCase(),
-          precio: Number(prod.precio_venta || 0),
-          precio_costo: Number(prod.precio_costo || 0),
-          precio_mayor: Number(prod.precio_mayor || 0),
-          precio_especial: Number(prod.precio_especial || 0),
-          stock: Number(prod.stock_actual ?? prod.stock ?? 0),
+          nombre_presentacion: pres.nombre,
+          nombre_completo: `${prod.nombre} ${pres.nombre} ${unidadMedidaId}`.trim().toUpperCase(),
+          precio: Number(pres.precio_venta || prod.precio_venta || 0),
+          precio_costo: Number(pres.precio_costo || prod.precio_costo || 0),
+          precio_mayor: Number(pres.precio_mayor || 0),
+          precio_especial: Number(pres.precio_especial || 0),
+          stock: Number(pres.stock_actual ?? prod.stock_actual ?? prod.stock ?? 0),
           codigo: prod.codigo || '',
-          codigo_barra: prod.codigo_barra || '',
+          codigo_barra: pres.cod_barra || prod.codigo_barra || '',
+          codigos_barra_busqueda: [pres.cod_barra, prod.codigo_barra].filter(Boolean).join(','),
+          palabra_clave: prod.palabra_clave || '',
           unidad_medida_id: unidadMedidaId,
           unidad_medida: unidadMedidaId,
           unidad_medida_descripcion: unidadMedidaDesc,
@@ -77,43 +41,122 @@ export default function ProductosList({ productos = [], loading = false, onAgreg
           es_facturable: prod.es_facturable !== false && prod.es_facturable !== 0 && prod.es_facturable !== '0',
           es_combo: Boolean(prod.es_combo),
           tipo_stock_id: prod.tipo_stock_id || prod.tipo_stock || 'GENERAL',
-          presentaciones_disponibles: []
+          presentaciones_disponibles: prod.presentaciones
         })
-      }
-    })
+      })
+    } else {
+      const unidadMedidaId = prod.unidad_medida_id || 'NIU'
+      const unidadMedidaDesc = prod.unidad_medida_descripcion || unidadMedidaId
+      list.push({
+        uniqueId: `${prod.id}-base`,
+        producto_id: prod.id,
+        presentacion_id: null,
+        nombre_producto: prod.nombre,
+        nombre_presentacion: 'PRINCIPAL',
+        nombre_completo: `${prod.nombre} PRINCIPAL ${unidadMedidaId}`.trim().toUpperCase(),
+        precio: Number(prod.precio_venta || 0),
+        precio_costo: Number(prod.precio_costo || 0),
+        precio_mayor: Number(prod.precio_mayor || 0),
+        precio_especial: Number(prod.precio_especial || 0),
+        stock: Number(prod.stock_actual ?? prod.stock ?? 0),
+        codigo: prod.codigo || '',
+        codigo_barra: prod.codigo_barra || '',
+        codigos_barra_busqueda: prod.codigo_barra || '',
+        palabra_clave: prod.palabra_clave || '',
+        unidad_medida_id: unidadMedidaId,
+        unidad_medida: unidadMedidaId,
+        unidad_medida_descripcion: unidadMedidaDesc,
+        tipo_afectacion_igv: String(prod.tipo_tributo_id || prod.tipo_tributo || '10'),
+        tipo_tributo_id: String(prod.tipo_tributo_id || prod.tipo_tributo || '10'),
+        es_facturable: prod.es_facturable !== false && prod.es_facturable !== 0 && prod.es_facturable !== '0',
+        es_combo: Boolean(prod.es_combo),
+        tipo_stock_id: prod.tipo_stock_id || prod.tipo_stock || 'GENERAL',
+        presentaciones_disponibles: []
+      })
+    }
+  })
 
-    // Ordenar: Combos primero (es_combo: true), y luego por nombre_completo alfabéticamente
-    list.sort((a, b) => {
-      if (a.es_combo && !b.es_combo) return -1
-      if (!a.es_combo && b.es_combo) return 1
-      return a.nombre_completo.localeCompare(b.nombre_completo)
-    })
+  list.sort((a, b) => {
+    if (a.es_combo && !b.es_combo) return -1
+    if (!a.es_combo && b.es_combo) return 1
+    return a.nombre_completo.localeCompare(b.nombre_completo)
+  })
 
-    return list
+  return list
+}
+
+function esCoincidenciaExactaCodigo(item, termLower) {
+  if (!termLower) return false
+  if (item.codigo && item.codigo.trim().toLowerCase() === termLower) return true
+  const tokens = String(item.codigos_barra_busqueda || item.codigo_barra || '')
+    .split(',')
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+  return tokens.includes(termLower)
+}
+
+export default function ProductosList({
+  productos = [],
+  loading = false,
+  ultimaBusqueda = '',
+  onBuscar,
+  onAgregarItem
+}) {
+  const [busqueda, setBusqueda] = useState('')
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+  const inputRef = useRef(null)
+  const rowRefs = useRef([])
+
+  // Aplanar únicamente los productos devueltos por el servidor (evita recorrer 20k+ en cliente)
+  const itemsDisponibles = useMemo(() => flattenProductosPos(productos), [productos])
+
+  useEffect(() => {
+    setSelectedIndex(-1)
   }, [productos])
 
-  // Filtrado de items
-  const itemsFiltrados = useMemo(() => {
-    if (!busqueda.trim()) return itemsDisponibles
+  useEffect(() => {
+    if (selectedIndex < 0) return
+    const rowEl = rowRefs.current[selectedIndex]
+    if (rowEl && typeof rowEl.scrollIntoView === 'function') {
+      rowEl.scrollIntoView({ block: 'nearest' })
+    }
+  }, [selectedIndex])
 
-    const q = busqueda.toLowerCase().trim()
-    return itemsDisponibles.filter(
-      (item) =>
-        item.nombre_completo.toLowerCase().includes(q) ||
-        item.codigo.toLowerCase().includes(q) ||
-        item.codigo_barra.toLowerCase().includes(q)
-    )
-  }, [itemsDisponibles, busqueda])
+  const ejecutarBusqueda = useCallback(async (terminoRaw) => {
+    if (!onBuscar) return
+    const termino = String(terminoRaw || '').trim()
+    const res = await onBuscar(termino)
+    if (!res || !res.success || !termino) return
 
-  // Manejo de atajos de teclado en el buscador (Enter para agregar, Flechas para navegar)
+    const itemsRespuesta = flattenProductosPos(res.data || [])
+    const termLower = termino.toLowerCase()
+    const matchesExactos = itemsRespuesta.filter((it) => esCoincidenciaExactaCodigo(it, termLower))
+    if (matchesExactos.length === 1) {
+      onAgregarItem(matchesExactos[0])
+      setBusqueda('')
+      setSelectedIndex(-1)
+    } else {
+      setSelectedIndex(-1)
+    }
+  }, [onBuscar, onAgregarItem])
+
+  // Manejo de atajos de teclado: Enter busca; solo auto-agrega si hay 1 sola opción o selección explícita
   const lastKeyTimeRef = useRef(0)
-  const handleKeyDown = (e) => {
+  const handleKeyDown = async (e) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setSelectedIndex((prev) => (prev < itemsFiltrados.length - 1 ? prev + 1 : prev))
+      if (itemsDisponibles.length === 0) return
+      setSelectedIndex((prev) => (prev < itemsDisponibles.length - 1 ? prev + 1 : prev))
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0))
+      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : -1))
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      setBusqueda('')
+      setSelectedIndex(-1)
+      if (ultimaBusqueda !== '' && onBuscar) {
+        onBuscar('')
+      }
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const now = Date.now()
@@ -123,18 +166,34 @@ export default function ProductosList({ productos = [], loading = false, onAgreg
       }
       lastKeyTimeRef.current = now
 
-      if (itemsFiltrados[selectedIndex]) {
-        const itemSeleccionado = itemsFiltrados[selectedIndex]
-        console.group(`🎯 [ProductosList] Selección vía ENTER: ${itemSeleccionado.nombre_completo}`)
-        console.log('📦 Producto ID:', itemSeleccionado.producto_id)
-        console.log('🏷️ Presentación ID:', itemSeleccionado.presentacion_id)
-        console.log('✨ Es Combo:', itemSeleccionado.es_combo)
-        console.log('💰 Precio Unitario:', itemSeleccionado.precio)
-        console.log('📊 Stock Actual:', itemSeleccionado.stock)
-        console.log('📐 Unidad Medida:', itemSeleccionado.unidad_medida_id)
-        console.log('🏛️ Afectación IGV:', itemSeleccionado.tipo_afectacion_igv)
-        console.groupEnd()
-        onAgregarItem(itemSeleccionado)
+      const termino = busqueda.trim()
+      if (onBuscar && termino !== ultimaBusqueda) {
+        await ejecutarBusqueda(termino)
+        return
+      }
+
+      if (loading || itemsDisponibles.length === 0) return
+
+      // Si hay una única coincidencia visible, cada Enter la agrega al carrito
+      if (itemsDisponibles.length === 1) {
+        onAgregarItem(itemsDisponibles[0])
+        return
+      }
+
+      // Si el texto ingresado coincide exactamente con un único código o código de barras
+      if (termino !== '') {
+        const matchesExactos = itemsDisponibles.filter((it) => esCoincidenciaExactaCodigo(it, termino.toLowerCase()))
+        if (matchesExactos.length === 1) {
+          onAgregarItem(matchesExactos[0])
+          setBusqueda('')
+          setSelectedIndex(-1)
+          return
+        }
+      }
+
+      // Con múltiples opciones, solo agregar si el usuario seleccionó explícitamente con flechas
+      if (selectedIndex >= 0 && itemsDisponibles[selectedIndex]) {
+        onAgregarItem(itemsDisponibles[selectedIndex])
       }
     }
   }
@@ -177,23 +236,60 @@ export default function ProductosList({ productos = [], loading = false, onAgreg
 
   return (
     <div className="flex flex-col h-full dark:bg-slate-900/70 backdrop-blur-md rounded-2xl border dark:border-slate-800 shadow-sm overflow-hidden">
-      {/* Buscador de Producto */}
-      <div className="my-2 mx-1 border-b border-slate-200/60 dark:border-slate-800">
-        <div className="relative">
-          <input
-            ref={inputRef}
-            type="text"
-            placeholder="Buscar Producto... (F2)"
-            value={busqueda}
-            onChange={(e) => {
-              setBusqueda(e.target.value)
-              setSelectedIndex(0)
-            }}
-            onKeyDown={handleKeyDown}
-            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-4 py-2 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c] shadow-xs"
-          />
-          <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+      {/* Buscador de Producto (búsqueda en servidor con Enter) */}
+      <div className="my-2 mx-1 border-b border-slate-200/60 dark:border-slate-800 space-y-1">
+        <div className="relative flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Buscar por nombre, código o barras y presione Enter... (F2)"
+              value={busqueda}
+              onChange={(e) => {
+                setBusqueda(e.target.value)
+                setSelectedIndex(-1)
+              }}
+              onKeyDown={handleKeyDown}
+              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-8 py-2 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c] shadow-xs"
+            />
+            <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+            {(busqueda || ultimaBusqueda) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBusqueda('')
+                  setSelectedIndex(-1)
+                  if (ultimaBusqueda !== '' && onBuscar) onBuscar('')
+                  inputRef.current?.focus()
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                title="Limpiar búsqueda"
+              >
+                <XMarkIcon className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {onBuscar && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => ejecutarBusqueda(busqueda.trim())}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
+                busqueda.trim() !== ultimaBusqueda
+                  ? 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+              }`}
+              title="Presione Enter o click para buscar en el catálogo"
+            >
+              {busqueda.trim() !== ultimaBusqueda ? 'Enter ↵' : 'Buscar'}
+            </button>
+          )}
         </div>
+        {ultimaBusqueda && itemsDisponibles.length >= 60 && (
+          <p className="px-2 pb-1 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
+            Mostrando primeros resultados para «{ultimaBusqueda}». Refina tu búsqueda para mayor precisión.
+          </p>
+        )}
       </div>
       {/* Cabecera de la tabla */}
       <div className="grid grid-cols-[1fr_90px_70px] bg-[#01473d] text-white px-4 py-3 text-sm border rounded-t-xl font-bold tracking-wider uppercase select-none shrink-0">
@@ -205,16 +301,18 @@ export default function ProductosList({ productos = [], loading = false, onAgreg
       {/* Listado de Productos con scroll independiente */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
         {loading ? (
-          <div className="p-8 text-center text-slate-400 text-[12px]">
-            Cargando productos...
+          <div className="p-3">
+            <ListSkeleton rows={5} />
           </div>
-        ) : itemsFiltrados.length === 0 ? (
+        ) : itemsDisponibles.length === 0 ? (
           <div className="p-8 text-center text-slate-400 text-[14px]">
-            No se encontraron productos disponibles.
+            {ultimaBusqueda
+              ? `No se encontraron productos para «${ultimaBusqueda}».`
+              : 'No se encontraron productos disponibles.'}
           </div>
         ) : (
-          itemsFiltrados.map((item, index) => {
-            const isSelected = index === selectedIndex
+          itemsDisponibles.map((item, index) => {
+            const isSelected = itemsDisponibles.length === 1 || index === selectedIndex
             const stock = item.stock
             const stockBadgeCls =
               stock > 5
@@ -228,6 +326,7 @@ export default function ProductosList({ productos = [], loading = false, onAgreg
             return (
               <div
                 key={item.uniqueId}
+                ref={(el) => { rowRefs.current[index] = el }}
                 onClick={(e) => handleRowClick(e, item)}
                 className={`grid grid-cols-[1fr_90px_70px] items-center px-4 py-2.5 text-sm cursor-pointer transition-colors select-none ${isSelected
                   ? 'dark:bg-teal-950/40 ring-1 ring-[#01a59c]/50'

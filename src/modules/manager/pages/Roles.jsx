@@ -335,45 +335,41 @@ export default function Roles() {
         </div>
       </div>
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isModalOpen ? (
-          <RolModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setModalOpen(false)
-              setRolEdit(null)
-            }}
-            onSave={handleSaveModal}
-            rol={rolEdit}
-            variant="inline"
-          />
-        ) : isPermisosModalOpen ? (
-          <RolPermisosModal
-            isOpen={isPermisosModalOpen}
-            onClose={() => {
-              setPermisosModalOpen(false)
-              setRolPermisosEdit(null)
-            }}
-            rol={rolPermisosEdit}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            <DataTable
-              data={filtered}
-              columns={columns}
-              pagination={true}
-              loading={loading}
-              emptyMessage={
-                estadoFiltro === 'inactivos'
-                  ? 'No hay roles inactivos registrados.'
-                  : 'No se encontraron roles registrados.'
-              }
-            />
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isModalOpen ? (
+        <RolModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setModalOpen(false)
+            setRolEdit(null)
+          }}
+          onSave={handleSaveModal}
+          rol={rolEdit}
+          variant="inline"
+        />
+      ) : isPermisosModalOpen ? (
+        <RolPermisosModal
+          isOpen={isPermisosModalOpen}
+          onClose={() => {
+            setPermisosModalOpen(false)
+            setRolPermisosEdit(null)
+          }}
+          rol={rolPermisosEdit}
+          variant="inline"
+        />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          pagination={true}
+          loading={loading}
+          emptyMessage={
+            estadoFiltro === 'inactivos'
+              ? 'No hay roles inactivos registrados.'
+              : 'No se encontraron roles registrados.'
+          }
+        />
+      )}
     </div>
   )
 }

@@ -104,7 +104,7 @@ export default function StockCargaMasivaModal({
           presentaciones[0] || {
             id: null,
             presentacion_id: null,
-            presentacion_nombre: 'UNIDAD',
+            presentacion_nombre: 'PRINCIPAL',
             multiplica_por: 1,
             saldo_actual: prod.saldo_producto_total || 0,
             codigo_barra: prod.codigo_barra
@@ -120,7 +120,7 @@ export default function StockCargaMasivaModal({
           categoria_nombre: prod.categoria_nombre || 'General',
           unidad_medida: principal.unidad_medida_id || prod.unidad_medida_id || 'NIU',
           presentacion_id: principal.presentacion_id || (principal.id && !principal.id.includes('-') ? principal.id : null),
-          presentacion_nombre: principal.presentacion_nombre || 'UNIDAD',
+          presentacion_nombre: principal.presentacion_nombre || 'PRINCIPAL',
           multiplica_por: Math.max(1, Number(principal.multiplica_por || 1)),
           saldo_actual: saldoBase
         }

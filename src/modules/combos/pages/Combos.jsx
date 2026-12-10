@@ -349,46 +349,42 @@ export default function Combos() {
         </div>
       </div>
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE LA LISTA / FORMULARIO / KARDEX ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isFormOpen ? (
-          <ComboModal
-            isOpen={isFormOpen}
-            onClose={() => {
-              setIsFormOpen(false)
-              setSelectedComboId(null)
-            }}
-            comboId={selectedComboId}
-            onSaved={() => {
-              setIsFormOpen(false)
-              setSelectedComboId(null)
-              fetchCombos()
-            }}
-            variant="inline"
-          />
-        ) : kardexModalOpen ? (
-          <StockKardexModal
-            isOpen={kardexModalOpen}
-            onClose={() => {
-              setKardexModalOpen(false)
-              setKardexCombo(null)
-            }}
-            itemSeleccionado={kardexCombo}
-            onStockUpdated={fetchCombos}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            <DataTable
-              columns={columns}
-              data={filtered}
-              loading={loading}
-              pagination={{ pageSize: 10, pageSizes: [5, 10, 20, 25, 50, 100] }}
-              emptyMessage="No se encontraron registros de combos."
-            />
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isFormOpen ? (
+        <ComboModal
+          isOpen={isFormOpen}
+          onClose={() => {
+            setIsFormOpen(false)
+            setSelectedComboId(null)
+          }}
+          comboId={selectedComboId}
+          onSaved={() => {
+            setIsFormOpen(false)
+            setSelectedComboId(null)
+            fetchCombos()
+          }}
+          variant="inline"
+        />
+      ) : kardexModalOpen ? (
+        <StockKardexModal
+          isOpen={kardexModalOpen}
+          onClose={() => {
+            setKardexModalOpen(false)
+            setKardexCombo(null)
+          }}
+          itemSeleccionado={kardexCombo}
+          onStockUpdated={fetchCombos}
+          variant="inline"
+        />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filtered}
+          loading={loading}
+          pagination={{ pageSize: 10, pageSizes: [5, 10, 20, 25, 50, 100] }}
+          emptyMessage="No se encontraron registros de combos."
+        />
+      )}
 
       {/* MODAL CONFIRMACIÓN DE INACTIVACIÓN / DAR DE BAJA (Nunca eliminación de BD) */}
       <Modal

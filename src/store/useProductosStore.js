@@ -12,12 +12,18 @@ export const useProductosStore = create((set, get) => ({
   setCategoriaFiltro: (categoriaFiltro) => set({ categoriaFiltro }),
 
   fetchProductos: async (params = {}) => {
+    const safeParams =
+      !params || typeof params !== 'object' || params.nativeEvent || params.target
+        ? {}
+        : params
     set({ loading: true, error: null })
-    const res = await productoController.getAll(params)
+    const res = await productoController.getAll(safeParams)
     if (res.success) {
       set({ productos: res.data, loading: false })
+      return { success: true, data: res.data }
     } else {
       set({ error: res.error, loading: false })
+      return { success: false, error: res.error }
     }
   },
 

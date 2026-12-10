@@ -225,7 +225,7 @@ export default function Stock() {
         codigo: prod.codigo,
         codigo_barra: prod.codigo_barra,
         producto_nombre: prod.producto_nombre,
-        presentacion_nombre: 'UNIDAD',
+        presentacion_nombre: 'PRINCIPAL',
         multiplica_por: 1,
         categoria_nombre: prod.categoria_nombre,
         almacen_nombre: prod.almacen_nombre,
@@ -253,7 +253,7 @@ export default function Stock() {
           'Código': r.codigo || prod.codigo || '-',
           'Cód. Barras': r.codigo_barra || '-',
           'Producto': prod.producto_nombre,
-          'Presentación': r.presentacion_nombre || 'UNIDAD',
+          'Presentación': r.presentacion_nombre || 'PRINCIPAL',
           'Factor (Multiplica Por)': Number(r.multiplica_por || 1),
           'Categoría': prod.categoria_nombre || 'General',
           'Almacén': r.almacen_nombre || prod.almacen_nombre || 'ALMACÉN PRINCIPAL',
@@ -636,7 +636,7 @@ export default function Stock() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <span className="text-xs font-black uppercase text-slate-900 dark:text-white block truncate tracking-tight">
-                            {pres.presentacion_nombre || 'UNIDAD'} - {pres.codigo_barra || 'Sin Cód.'}
+                            {pres.presentacion_nombre || 'PRINCIPAL'} - {pres.codigo_barra || 'Sin Cód.'}
                           </span>
                         </div>
                         <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0 ${statusBadge}`}>
@@ -911,53 +911,48 @@ export default function Stock() {
       </div>
       )}
 
-      {/* ── PANEL IN-PLACE CON TRANSICIÓN ANIMADA O TABLA PRINCIPAL ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isKardexOpen ? (
-          <StockKardexModal
-            isOpen={isKardexOpen}
-            onClose={() => setIsKardexOpen(false)}
-            itemSeleccionado={selectedItem}
-            presentacionesProducto={presentacionesDelProductoActivo}
-            almacenes={almacenes}
-            onStockUpdated={loadStock}
-            variant="inline"
-          />
-        ) : isResetOpen ? (
-          <StockReinicioModal
-            isOpen={isResetOpen}
-            onClose={() => setIsResetOpen(false)}
-            almacenes={almacenes}
-            almacenInicial={almacenId}
-            variant="inline"
-            onReinicioCompletado={loadStock}
-          />
-        ) : isCargaMasivaOpen ? (
-          <StockCargaMasivaModal
-            isOpen={isCargaMasivaOpen}
-            onClose={() => setIsCargaMasivaOpen(false)}
-            productosAgrupados={productosAgrupados}
-            almacenes={almacenes}
-            almacenInicial={almacenId}
-            variant="inline"
-            onCargaCompletada={loadStock}
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            {/* ── TABLA PRINCIPAL AGRUPADA POR PRODUCTO CON DESGLOSE DE PRESENTACIONES ── */}
-            <DataTable
-              data={productosAgrupados}
-              columns={columns}
-              pagination={true}
-              getRowClassName={getRowClassName}
-              onFilteredData={setFilteredProducts}
-              renderExpandedRow={renderExpandedRow}
-              expanded={expanded}
-              onExpandedChange={setExpanded}
-            />
-          </div>
-        )}
-      </div>
+      {/* ── PANEL IN-PLACE O TABLA PRINCIPAL DIRECTA ── */}
+      {isKardexOpen ? (
+        <StockKardexModal
+          isOpen={isKardexOpen}
+          onClose={() => setIsKardexOpen(false)}
+          itemSeleccionado={selectedItem}
+          presentacionesProducto={presentacionesDelProductoActivo}
+          almacenes={almacenes}
+          onStockUpdated={loadStock}
+          variant="inline"
+        />
+      ) : isResetOpen ? (
+        <StockReinicioModal
+          isOpen={isResetOpen}
+          onClose={() => setIsResetOpen(false)}
+          almacenes={almacenes}
+          almacenInicial={almacenId}
+          variant="inline"
+          onReinicioCompletado={loadStock}
+        />
+      ) : isCargaMasivaOpen ? (
+        <StockCargaMasivaModal
+          isOpen={isCargaMasivaOpen}
+          onClose={() => setIsCargaMasivaOpen(false)}
+          productosAgrupados={productosAgrupados}
+          almacenes={almacenes}
+          almacenInicial={almacenId}
+          variant="inline"
+          onCargaCompletada={loadStock}
+        />
+      ) : (
+        <DataTable
+          data={productosAgrupados}
+          columns={columns}
+          pagination={true}
+          getRowClassName={getRowClassName}
+          onFilteredData={setFilteredProducts}
+          renderExpandedRow={renderExpandedRow}
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+        />
+      )}
     </div>
   )
 }

@@ -26,6 +26,16 @@ export default function Layout() {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
+  // Cerrar el drawer móvil al presionar Escape
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mobileOpen])
+
   // Cargar el menú global y factores del sistema al iniciar
   useEffect(() => {
     if (isAuthenticated) {

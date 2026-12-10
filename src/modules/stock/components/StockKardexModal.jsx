@@ -152,7 +152,7 @@ export default function StockKardexModal({
       'Fecha y Hora': m.created_at ? new Date(m.created_at).toLocaleString('es-PE') : '',
       'Código': m.producto_codigo || itemSeleccionado?.codigo || '-',
       'Producto': m.producto_nombre || itemSeleccionado?.producto_nombre || '',
-      'Presentación': m.presentacion_nombre || itemSeleccionado?.presentacion_nombre || 'UNIDAD',
+      'Presentación': m.presentacion_nombre || itemSeleccionado?.presentacion_nombre || 'PRINCIPAL',
       'Almacén': m.almacen_nombre || 'ALMACÉN PRINCIPAL',
       'Documento': m.documento || '-',
       'Concepto': m.concepto || '-',
@@ -188,7 +188,7 @@ export default function StockKardexModal({
         header: 'Presentación',
         cell: (info) => (
           <span className="font-semibold text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
-            {info.getValue() || 'UNIDAD'}
+            {info.getValue() || 'PRINCIPAL'}
           </span>
         )
       },

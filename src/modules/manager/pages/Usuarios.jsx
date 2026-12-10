@@ -337,45 +337,41 @@ export default function Usuarios() {
         </div>
       </div>
 
-      {/* ── CONTENEDOR IN-PLACE CON TRANSICIÓN ANIMADA DE ActionSection ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
-        {isModalOpen ? (
-          <UsuarioModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setModalOpen(false)
-              setUsuarioEdit(null)
-            }}
-            onSave={handleSaveModal}
-            usuario={usuarioEdit}
-            variant="inline"
-          />
-        ) : isAccessModalOpen ? (
-          <UsuarioAccesosModal
-            isOpen={isAccessModalOpen}
-            onClose={() => {
-              setAccessModalOpen(false)
-              setUsuarioAccess(null)
-            }}
-            user={usuarioAccess}
-            variant="inline"
-          />
-        ) : (
-          <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
-            <DataTable
-              data={filtered}
-              columns={columns}
-              pagination={true}
-              loading={loading}
-              emptyMessage={
-                estadoFiltro === 'inactivos'
-                  ? 'No hay usuarios inactivos registrados.'
-                  : 'No se encontraron usuarios registrados.'
-              }
-            />
-          </div>
-        )}
-      </div>
+      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      {isModalOpen ? (
+        <UsuarioModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setModalOpen(false)
+            setUsuarioEdit(null)
+          }}
+          onSave={handleSaveModal}
+          usuario={usuarioEdit}
+          variant="inline"
+        />
+      ) : isAccessModalOpen ? (
+        <UsuarioAccesosModal
+          isOpen={isAccessModalOpen}
+          onClose={() => {
+            setAccessModalOpen(false)
+            setUsuarioAccess(null)
+          }}
+          user={usuarioAccess}
+          variant="inline"
+        />
+      ) : (
+        <DataTable
+          data={filtered}
+          columns={columns}
+          pagination={true}
+          loading={loading}
+          emptyMessage={
+            estadoFiltro === 'inactivos'
+              ? 'No hay usuarios inactivos registrados.'
+              : 'No se encontraron usuarios registrados.'
+          }
+        />
+      )}
     </div>
   )
 }

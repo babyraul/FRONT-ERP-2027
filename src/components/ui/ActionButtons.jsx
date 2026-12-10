@@ -38,8 +38,8 @@ export function RefreshButton({ loading = false, title = 'Actualizar', label, ..
       variant="secondary"
       size={label ? 'md' : 'icon'}
       icon={ArrowPathIcon}
-      iconClassName={loading ? 'animate-spin text-[#01a59c]' : ''}
-      disabled={loading}
+      iconClassName={loading ? 'animate-spin text-white' : ''}
+      loading={loading}
       title={title}
       {...props}
     >
