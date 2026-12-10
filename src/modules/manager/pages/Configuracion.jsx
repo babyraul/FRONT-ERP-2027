@@ -1,4 +1,5 @@
 import { useAuthStore } from '../../../store/useAuthStore'
+import { usePermission } from '../../../hooks/usePermission'
 import { Link } from 'react-router-dom'
 import { 
   BuildingOfficeIcon, 
@@ -20,10 +21,14 @@ const iconMap = {
 
 export default function Configuracion() {
   const { menu } = useAuthStore()
+  const { hasPermission } = usePermission()
   
   // Encontrar el módulo de configuración
   const configuracionModule = menu?.find(m => m.codigo === 'CONFIGURACION')
-  const items = configuracionModule?.items || []
+  const baseItems = configuracionModule?.items || []
+  const items = hasPermission('roles.ver') && !baseItems.some(i => i.ruta === '/permisos' || i.codigo === 'PERMISOS')
+    ? [...baseItems, { id: 'virtual-permisos', codigo: 'ROLES', nombre: 'Permisos Especiales', ruta: '/permisos' }]
+    : baseItems
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto p-4 sm:p-6">

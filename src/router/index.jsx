@@ -15,7 +15,7 @@ import { Caja } from '../modules/caja'
 import { Stock } from '../modules/stock'
 import { MovimientosAlmacen } from '../modules/movimientosAlmacen'
 import { Combos } from '../modules/combos'
-import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, Cajas } from '../modules/manager'
+import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas } from '../modules/manager'
 
 export const router = createBrowserRouter([
   {
@@ -61,6 +61,7 @@ export const router = createBrowserRouter([
       { path: 'cajas', element: <ProtectedRoute><Cajas /></ProtectedRoute> },
       { path: 'modulos', element: <ProtectedRoute><Modulos /></ProtectedRoute> },
       { path: 'roles', element: <ProtectedRoute><Roles /></ProtectedRoute> },
+      { path: 'permisos', element: <ProtectedRoute requirePermission="roles.ver"><PermisosEspeciales /></ProtectedRoute> },
     ],
   },
 ])

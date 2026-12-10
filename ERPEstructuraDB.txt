@@ -1824,6 +1824,24 @@ Table mensajeticket {
 //      individuales en `usuario_permisos` (`permitido = true` concede, `false` revoca)
 //      asociadas al `acceso_id` activo.
 
+// R10B. Gestión y Catálogo de Permisos Especiales (`permisos` / `/api/permisos`):
+//       Todo permiso cuyo sufijo no sea `.ver`, `.crear`, `.editar` o `.eliminar`
+//       se clasifica como **Permiso Especial** (ej: `stock.ver_kardex`,
+//       `caja.ver_totales_cierre`, `listcompras.anular`, `listcompras.pagar`,
+//       `listcompras.sire_sync`, `listcompras.recepcionar`, `cuepagar.pagar`,
+//       `cuepagar.reprogramar`, `cuepagar.extornar`, `cuepagar.pagar_desde_caja_turno`,
+//       `caja_chica.*`, `kardex.*`, `movalmacen.procesar`, `movalmacen.aprobar`,
+//       `empresas.modulos`, `productos.vender_bajo_costo`, `listventas.anular`).
+//       - **Registro obligatorio en BD:** Ninguna ruta Backend ni guardián Frontend
+//         puede exigir un permiso especial que no exista en `public.permisos`
+//         vinculado a un `modulo_id` real de `public.modulos`.
+//       - **Formato e Integridad:** El código es único en minúsculas
+//         (`^[a-z0-9_]+\.[a-z0-9_]+$`). Los 4 permisos CRUD base de cada menú no
+//         pueden eliminarse ni cambiar de código (`HTTP 400`); los permisos
+//         especiales soportan CRUD completo (`/api/permisos`), sincronización
+//         idempotente de catálogo (`POST /api/permisos/sync-especiales`) y baja
+//         transaccional limpiando `rol_permisos` y `usuario_permisos`.
+
 // R11. "Frontend is just UI. Backend is the law":
 //      El componente `<Can I="..." a="...">` en React solo oculta elementos por UX;
 //      toda regla de seguridad debe validarse obligatoriamente en Fastify.
@@ -2227,9 +2245,10 @@ Table mensajeticket {
 //        para una misma operación, reforzado por `CHECK` y índices únicos parciales.
 //
 // R65. Flexibilidad por Habilitación de Módulo (`empresa_modulos`) y Permisos:
-//      El módulo de Compras está protegido por `empresa_modulos` (`compras`) y
-//      permisos RBAC (`compras.ver`, `compras.crear`, `compras.editar`,
-//      `compras.anular`, `compras.pagar`, `compras.sire_sync`).
+//      El módulo de Compras está protegido por `empresa_modulos` (`LISTCOMPRAS`) y
+//      permisos RBAC (`listcompras.ver`, `listcompras.crear`, `listcompras.editar`,
+//      `listcompras.anular`, `listcompras.pagar`, `listcompras.sire_sync`,
+//      `listcompras.recepcionar`).
 //      - Si `compras` está activo para la empresa: `movimiento_almacen` permite
 //        vincular compras pendientes o generarse desde una compra en 1 clic,
 //        heredando proveedor, documento, ítems y condición financiera sin
@@ -2401,8 +2420,8 @@ Table mensajeticket {
 //      Las cuotas `'PENDIENTE'` o `'PARCIAL'` con `fecha_programada < CURRENT_DATE`
 //      se clasifican dinámicamente como **Vencidas** para reportes de antigüedad
 //      (Por vencer, 1–15d, 16–30d, +30d) y alertas (`notificaciones`).
-//      El acceso exige permisos granulares: `cuentas_pagar.ver`,
-//      `cuentas_pagar.pagar`, `cuentas_pagar.reprogramar` y `cuentas_pagar.extornar`.
+//      El acceso exige permisos granulares del módulo `CUEPAGAR`: `cuepagar.ver`,
+//      `cuepagar.pagar`, `cuepagar.reprogramar` y `cuepagar.extornar`.
 //
 // R82. Anulación de Comprobante y Cascada sobre Crédito (`estado = 'ANULADO'`):
 //      Si una `compra` o `movimiento_almacen` origen es anulado posteriormente
@@ -2467,7 +2486,7 @@ Table mensajeticket {
 //           el saldo de caja chica es insuficiente (`monto_actual < monto_a_pagar`).
 //      2. **`CAJA_TURNO` (Caja física POS — Restringido por permiso):**
 //         - **Criterios de aceptación:** El usuario debe contar con el permiso
-//           `cuentas_pagar.pagar_desde_caja_turno`, debe existir un turno
+//           `cuepagar.pagar_desde_caja_turno`, debe existir un turno
 //           `'ABIERTA'` en `caja_turnos` en la sucursal y el efectivo teórico en
 //           gaveta (`R35`) debe cubrir el pago (`efectivo_disponible >= monto_a_pagar`).
 //         - **Efecto:** Inserta un movimiento `EGRESO` en `caja_movimientos`
@@ -2487,7 +2506,7 @@ Table mensajeticket {
 //           ya fue usado en otro pago no anulado (anti-duplicidad de voucher).
 //      4. **`OTRO` (Fondo propio de Gerencia / Compensación):**
 //         - **Criterios de aceptación:** Solo permitido con observación/sustento
-//           obligatorio y permiso `cuentas_pagar.pagar`; no mueve cajas ni bancos.
+//           obligatorio y permiso `cuepagar.pagar`; no mueve cajas ni bancos.
 //
 // R86. Auditoría Inmutable de Compras y Cuentas por Pagar (`auditoria_compras` / `auditoria_cuentas_por_pagar`):
 //      Toda operación de creación, importación (`XML`, `OCR`, `SIRE`), edición,

@@ -5,6 +5,7 @@ import { toast } from '../../../utils/toast.js'
 import {
   ShieldCheckIcon,
   PlusIcon,
+  PencilIcon,
   TrashIcon,
   KeyIcon,
   SparklesIcon
@@ -24,7 +25,8 @@ export default function ModuloPermisosModal({
   const [isAdding, setIsAdding] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  // Formulario para nuevo permiso especial
+  // Formulario para nuevo o edición de permiso especial
+  const [editingPermiso, setEditingPermiso] = useState(null)
   const [sufijo, setSufijo] = useState('')
   const [nombre, setNombre] = useState('')
   const [descripcion, setDescripcion] = useState('')
@@ -49,6 +51,7 @@ export default function ModuloPermisosModal({
   }
 
   const resetForm = () => {
+    setEditingPermiso(null)
     setSufijo('')
     setNombre('')
     setDescripcion('')
@@ -75,13 +78,25 @@ export default function ModuloPermisosModal({
     }
   }, [permisos])
 
-  const moduloCodigoLower = (modulo?.codigo || '').toLowerCase()
-  const codigoCompleto = sufijo.trim() ? `${moduloCodigoLower}.${sufijo.trim().toLowerCase()}` : moduloCodigoLower
+  const moduloCodigoLower = (modulo?.codigo || '').toLowerCase().replace(/-/g, '_')
+  const codigoCompleto = editingPermiso
+    ? editingPermiso.codigo
+    : sufijo.trim()
+      ? (sufijo.includes('.') ? sufijo.trim().toLowerCase() : `${moduloCodigoLower}.${sufijo.trim().toLowerCase()}`)
+      : moduloCodigoLower
+
+  const handleEditEspecial = (permiso) => {
+    setEditingPermiso(permiso)
+    setSufijo(permiso.codigo || '')
+    setNombre(permiso.nombre || '')
+    setDescripcion(permiso.descripcion || '')
+    setIsAdding(true)
+  }
 
   const handleCreateEspecial = async (e) => {
     e.preventDefault()
 
-    if (!sufijo.trim()) {
+    if (!editingPermiso && !sufijo.trim()) {
       toast.error('Validación', 'El sufijo o clave del permiso es requerido.')
       return
     }
@@ -98,16 +113,21 @@ export default function ModuloPermisosModal({
       descripcion: descripcion.trim() || `Permiso especial ${nombre.trim()} en ${modulo.nombre}`
     }
 
-    const res = await permisoController.create(payload)
+    const res = editingPermiso
+      ? await permisoController.update(editingPermiso.id, payload)
+      : await permisoController.create(payload)
     setSaving(false)
 
     if (res.success) {
-      toast.success('Permiso creado', `Se registró el permiso especial ${codigoCompleto}`)
+      toast.success(
+        editingPermiso ? 'Permiso actualizado' : 'Permiso creado',
+        `Se guardó el permiso especial ${codigoCompleto}`
+      )
       resetForm()
       await loadPermisos()
       if (onUpdated) onUpdated()
     } else {
-      toast.error('Error al crear', res.message || 'No se pudo registrar el permiso.')
+      toast.error('Error al guardar', res.message || 'No se pudo guardar el permiso.')
     }
   }
 
@@ -194,7 +214,7 @@ export default function ModuloPermisosModal({
             >
               <div className="flex items-center justify-between pb-2 border-b border-purple-200 dark:border-purple-800/40">
                 <span className="text-xs font-bold text-purple-900 dark:text-purple-200 uppercase">
-                  Registrar Permiso Especial
+                  {editingPermiso ? `Editar ${editingPermiso.codigo}` : 'Registrar Permiso Especial'}
                 </span>
                 <button
                   type="button"
@@ -217,10 +237,11 @@ export default function ModuloPermisosModal({
                     <input
                       type="text"
                       required
-                      placeholder="ver_totales_cierre"
+                      disabled={Boolean(editingPermiso)}
+                      placeholder="ver_kardex"
                       value={sufijo}
-                      onChange={(e) => setSufijo(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-transparent focus:outline-none font-mono text-slate-900 dark:text-slate-100"
+                      onChange={(e) => setSufijo(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))}
+                      className="w-full px-2.5 py-1.5 text-xs bg-transparent focus:outline-none font-mono text-slate-900 dark:text-slate-100 disabled:opacity-60"
                     />
                   </div>
                   <span className="text-[11px] text-slate-400 mt-0.5 block font-mono">
@@ -269,7 +290,7 @@ export default function ModuloPermisosModal({
                   disabled={saving}
                   className="px-4 py-1.5 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-lg shadow-sm transition disabled:opacity-50 cursor-pointer"
                 >
-                  {saving ? 'Guardando...' : 'Crear Permiso'}
+                  {saving ? 'Guardando...' : editingPermiso ? 'Actualizar Permiso' : 'Crear Permiso'}
                 </button>
               </div>
             </form>
@@ -303,14 +324,24 @@ export default function ModuloPermisosModal({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteEspecial(p)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition shrink-0 cursor-pointer"
-                    title="Eliminar permiso especial"
-                  >
-                    <TrashIcon className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEditEspecial(p)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition cursor-pointer"
+                      title="Editar permiso especial"
+                    >
+                      <PencilIcon className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteEspecial(p)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition cursor-pointer"
+                      title="Eliminar permiso especial"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -218,11 +218,13 @@ export default function RolPermisosModal({ isOpen, onClose, rol, variant = 'moda
               <div className="w-[200px] pl-4 border-l border-slate-200 dark:border-slate-700 flex flex-col gap-1.5 justify-center">
                 {permisosEspeciales.map(p => {
                   const isON = assignedIds.has(p.id)
-                  const shortName = p.codigo.split('.').pop()
+                  const modPrefix = (modulo.codigo || '').toLowerCase().replace(/-/g, '_')
+                  const parts = (p.codigo || '').split('.')
+                  const shortName = parts[0] === modPrefix ? parts.slice(1).join('.') : p.codigo
                   return (
-                    <label key={p.id} className="flex items-center gap-2 cursor-pointer group" title={p.nombre} onClick={(e) => { e.preventDefault(); handleTogglePermission(p.id); }}>
+                    <label key={p.id} className="flex items-center gap-2 cursor-pointer group" title={`${p.nombre} (${p.codigo})`} onClick={(e) => { e.preventDefault(); handleTogglePermission(p.id); }}>
                       <UnifiedSwitch state={isON ? 'ON' : 'OFF'} onClick={() => handleTogglePermission(p.id)} color="purple" />
-                      <span className={`text-[11px] font-medium transition-colors ${isON ? 'text-purple-700 dark:text-purple-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-300'}`}>
+                      <span className={`text-[11px] font-medium transition-colors truncate ${isON ? 'text-purple-700 dark:text-purple-400' : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-300'}`}>
                         {shortName.toUpperCase()}
                       </span>
                     </label>

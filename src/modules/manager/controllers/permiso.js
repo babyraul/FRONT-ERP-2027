@@ -1,12 +1,26 @@
 import api from '../../../utils/api'
 
 export const permisoController = {
-  getAll: async () => {
+  getAll: async (params) => {
     try {
-      const response = await api.get('/permisos')
+      const response = params ? await api.get('/permisos', { params }) : await api.get('/permisos')
       return { success: true, data: response.data?.data || response.data || [] }
     } catch (error) {
       console.error('Error al obtener permisos:', error)
+      return { success: false, message: error.response?.data?.message || error.message }
+    }
+  },
+
+  syncEspeciales: async () => {
+    try {
+      const response = await api.post('/permisos/sync-especiales')
+      return {
+        success: true,
+        data: response.data?.data || response.data,
+        message: response.data?.message || 'Catálogo sincronizado'
+      }
+    } catch (error) {
+      console.error('Error al sincronizar permisos especiales:', error)
       return { success: false, message: error.response?.data?.message || error.message }
     }
   },

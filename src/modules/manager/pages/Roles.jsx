@@ -264,6 +264,14 @@ export default function Roles() {
         }
         actions={
           <>
+            <Link
+              to="/permisos"
+              className="px-3 py-1.5 text-xs font-bold rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50 dark:bg-purple-950/30 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition"
+              title="Abrir catálogo de Permisos Especiales"
+            >
+              Permisos Especiales
+            </Link>
+
             <RefreshButton
               onClick={loadRoles}
               loading={loading}

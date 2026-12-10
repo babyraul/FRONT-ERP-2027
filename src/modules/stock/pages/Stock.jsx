@@ -33,8 +33,8 @@ import { toast } from '../../../utils/toast.js'
 export default function Stock() {
   const { hasPermission } = usePermission()
 
-  // Validaciones de permisos según DOCUMENTACION_SEGURIDAD.md
-  const canViewKardex = hasPermission('kardexprod.ver') || hasPermission('stock.ver')
+  // Validación del permiso especial stock.ver_kardex (R10B) independiente de stock.ver
+  const canViewKardex = hasPermission('stock.ver_kardex') || hasPermission('kardexprod.ver')
   const canAdjustStock =
     hasPermission('stock.crear') ||
     hasPermission('stock.editar') ||

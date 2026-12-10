@@ -1,221 +1,297 @@
-# 🌐 Mapa de Arquitectura Frontend - Sistema Market Admin (pERP-2027)
+# 🌐 Mapa de Arquitectura Frontend — Sistema Market Admin (pERP-2027)
 
-> **Documento de Arquitectura y Referencia Técnica**  
-> **Proyecto:** Sistema Market Admin / pERP Frontend  
-> **Stack Principal:** React 18, Vite 5, Tailwind CSS 3, React Router v6, Zustand 4, Axios, TanStack React Table v8, Lucide React / Heroicons.
+> **Documento:** Mapa conceptual, árbol modular, rutas de pantallas, componentes UI, estado global, clientes API y paridad con Backend.  
+> **Proyecto:** pERP-2027 · Frontend (`FRONT` — `sistema-market-admin`)  
+> **Stack Principal:** React 18 · Vite 5 · Tailwind CSS 3 · React Router v6 · Zustand 4 · Axios · TanStack React Table v8 · Recharts 2 · SheetJS (`xlsx`) · Rive Canvas · Lucide React / Heroicons · Vitest 2 + Testing Library
+
+---
+
+## 📋 Tabla de Contenidos
+1. [Estructura del Árbol de Directorios y Propósito](#1--estructura-del-árbol-de-directorios-y-propósito)
+2. [Mapa de Rutas de las Pantallas (Routing y Seguridad RBAC)](#2--mapa-de-rutas-de-las-pantallas-routing-y-seguridad-rbac)
+3. [Índice de Componentes Principales, Modales y Hooks](#3--índice-de-componentes-principales-modales-y-hooks)
+4. [Gestión del Estado Global (Zustand)](#4--gestión-del-estado-global-zustand)
+5. [Servicios, Clientes API y Variables de Entorno](#5--servicios-clientes-api-y-variables-de-entorno)
+6. [Estado de Paridad Frontend vs Backend (`BACK`)](#6--estado-de-paridad-frontend-vs-backend-back)
 
 ---
 
 ## 1. 📁 Estructura del Árbol de Directorios y Propósito
 
-```
+```text
 FRONT/
-├── AGENTS.md                     # Instrucciones y convenciones para agentes
-├── docs/                         # Guías técnicas de UI y patrones
-│   └── MODAL_ACTION_SECTION_GUIDE.md
-├── public/                       # Activos estáticos públicos (logos, favicons e íconos)
-│   ├── images/                   # Logotipos de la aplicación, marcas y medios de pago
-│   └── icon.ico                  # Favicon del sistema
-├── server/                       # Microservicio Node.js auxiliar para envíos de correo
-│   └── emailServer.js            # Servidor Express + Nodemailer (puerto 3001)
-├── src/                          # Código fuente principal de la aplicación React
-│   ├── components/               # Componentes reutilizables de UI y layout general
-│   │   ├── layout/               # Componentes estructurales (Layout, Navbar, Sidebar, ProtectedRoute, menuUtils)
-│   │   ├── ThemeToggle.jsx       # Selector de tema claro/oscuro
-│   │   └── ui/                   # Componentes atómicos (DataTable, Modal, ActionSection, RowActionMenu, Can, Button, PageHeader, etc.)
-│   ├── hooks/                    # Hooks personalizados (usePermission.js, useTheme.js)
-│   ├── modules/                  # Arquitectura modular por dominios de negocio
-│   │   ├── auth/                 # Autenticación y Login
-│   │   ├── caja/                 # Operación de turnos, movimientos y arqueos de caja
-│   │   ├── clientes/             # Gestión de Clientes / Directorio comercial
-│   │   ├── combos/               # Gestión de Combos promocionales
-│   │   ├── compras/              # Módulo de Compras y Abastecimiento
-│   │   ├── dashboard/            # Panel de métricas, KPIs y estadísticas
-│   │   ├── facturacion/          # Emisión y gestión de facturación electrónica
-│   │   ├── gestionVentas/        # Listado de ventas, vales y preventas
-│   │   ├── manager/              # Administración del Sistema (Multi-tenant, roles, permisos, sedes)
-│   │   ├── movimientosAlmacen/   # Gestión de ingresos/salidas de almacén, compras y auditoría
-│   │   ├── notificaciones/       # Campana y centro de notificaciones in-app
-│   │   ├── productos/            # Gestión de Catálogo, presentaciones, precios masivos y consultador
-│   │   ├── proveedores/          # Directorio de Proveedores
-│   │   ├── reportes/             # Reportes analíticos y gráficos
-│   │   ├── stock/                # Control de Stock y Kárdex
-│   │   └── vender/               # Punto de Venta (POS) y pantalla de cobro
-│   ├── router/                   # Configuración del enrutador central (React Router DOM)
-│   ├── store/                    # Manejo de estado global con Zustand
-│   ├── utils/                    # Clientes HTTP, helpers, impresión de tickets y catálogos fijos
-│   ├── App.jsx                   # Componente raíz con proveedores de contexto/tema
-│   ├── index.css                 # Estilos globales y directivas Tailwind CSS
-│   └── main.jsx                  # Punto de entrada de Vite (ReactDOM.createRoot)
-├── tests/                        # Suite de pruebas automatizadas
-│   ├── setup.js                  # Configuración de Vitest y Testing Library
-│   └── unit/                     # Pruebas unitarias de componentes (RolPermisosModal.test.jsx)
-├── index.html                    # Plantilla HTML principal
-├── package.json                  # Dependencias y scripts del proyecto
-├── postcss.config.js             # Configuración de PostCSS para Tailwind
-├── tailwind.config.js            # Tema, paleta y extensiones de diseño Tailwind
-└── vite.config.js                # Configuración del bundler Vite
+├── AGENTS.md                         # Instrucciones y convenciones para agentes
+├── ERPEstructuraDB.txt               # Referencia documental de estructura de tablas del ERP
+├── frontend_index.md                 # Este documento de arquitectura y referencia técnica
+├── README.md                         # Guía rápida del proyecto frontend
+├── index.html                        # Plantilla HTML raíz
+├── package.json                      # Dependencias y scripts (dev, build, preview, server, test)
+├── package-lock.json                 # Bloqueo determinista de dependencias
+├── postcss.config.js                 # Configuración de PostCSS para Tailwind CSS
+├── tailwind.config.js                # Tema, paleta corporativa y extensiones de Tailwind
+├── vite.config.js                    # Configuración de Vite (puerto 5175, proxy y Vitest jsdom)
+│
+├── docs/                             # Guías técnicas de UI y patrones de interacción
+│   └── MODAL_ACTION_SECTION_GUIDE.md # Guía del patrón Modal / Drawer / Inline ActionSection
+│
+├── public/                           # Activos estáticos servidos directamente por el navegador
+│   ├── icon.ico                      # Favicon del sistema
+│   ├── images/                       # Logos corporativos, fondos y medios de pago (Yape, Plin, Visa, etc.)
+│   └── rive/assets/                  # Directorio reservado para animaciones vectoriales Rive
+│
+├── server/                           # Microservicio auxiliar Node.js para envío de correos
+│   ├── emailServer.js                # Servidor Express + Nodemailer (puerto 3001)
+│   ├── package.json
+│   └── package-lock.json
+│
+├── tests/                            # Suite de pruebas automatizadas (Vitest + Testing Library)
+│   ├── setup.js                      # Inicialización de jsdom y @testing-library/jest-dom
+│   └── unit/
+│       ├── MovimientosAlmacen.test.jsx # Pruebas unitarias del flujo de Movimientos de Almacén
+│       └── RolPermisosModal.test.jsx   # Pruebas unitarias de la matriz de permisos por rol
+│
+└── src/                              # Código fuente principal de la aplicación React
+    ├── App.jsx                       # Componente raíz (RouterProvider + ToastContainer + inicialización)
+    ├── main.jsx                      # Entrypoint de Vite (ReactDOM.createRoot)
+    ├── index.css                     # Estilos globales, variables de tema y directivas Tailwind
+    │
+    ├── components/                   # Componentes transversales de layout y UI
+    │   ├── ThemeToggle.jsx           # Botón selector de tema claro/oscuro
+    │   ├── layout/                   # Layout, Navbar, Sidebar, ProtectedRoute y menuUtils
+    │   └── ui/                       # Primitivos reutilizables (DataTable, Modal, ActionSection, Can, etc.)
+    │
+    ├── hooks/                        # Hooks globales personalizados
+    │   ├── usePermission.js          # Validación RBAC y flags de empresa en tiempo constante O(1)
+    │   └── useTheme.js               # Gestión reactiva de modo claro/oscuro en localStorage
+    │
+    ├── router/                       # Enrutador declarativo central
+    │   └── index.jsx                 # Definición de rutas con createBrowserRouter y RouteErrorBoundary
+    │
+    ├── store/                        # Estado global con Zustand
+    │   ├── useAuthStore.js           # Sesión JWT, usuario, conmutación de sede y árbol de menú
+    │   ├── useFactoresStore.js       # Factores de conversión PRECIO (x100) y VOLUMEN (x1,000,000)
+    │   ├── useNotificationStore.js   # Cola en memoria para notificaciones toast emergentes
+    │   ├── useProductosStore.js      # Estado en memoria de productos (usado en Dashboard/Reportes)
+    │   ├── useClientesStore.js       # Estado en memoria de clientes (usado en Dashboard/Reportes)
+    │   ├── useVentasStore.js         # Estado en memoria de ventas (usado en Dashboard/Reportes)
+    │   └── useUsuariosStore.js       # Estado auxiliar en memoria de usuarios
+    │
+    ├── utils/                        # Clientes HTTP, impresión térmica, exportación y catálogos
+    │   ├── api.js                    # Instancia centralizada de Axios con interceptores JWT / 401
+    │   ├── exportExcel.js            # Exportación a Excel (.xlsx) y formateadores de moneda
+    │   ├── Operaciones.js            # Utilidades de cálculos comerciales y redondeo
+    │   ├── tablasFijas.js            # Servicio de consulta para 18 catálogos maestros y SUNAT
+    │   ├── ticketPrint.js            # Generador de impresión térmica genérica / pre-cuenta
+    │   ├── ticketVentaPrint.js       # Generador de ticket térmico para comprobantes de venta
+    │   ├── toast.js                  # Helper imperativo para disparar notificaciones toast
+    │   └── unidades.js               # Helpers de presentación y formato de unidades de medida
+    │
+    └── modules/                      # 🏛️ Módulos por Dominios de Negocio
+        ├── auth/                     # Autenticación (Login.jsx, AuthBackground.jsx)
+        ├── caja/                     # Operación de turnos, movimientos manuales y arqueos de caja
+        ├── clientes/                 # Directorio comercial de clientes y líneas de crédito
+        ├── combos/                   # Paquetes promocionales y composición dinámica
+        ├── compras/                  # Estructura base reservada para Compras Enterprise (pendiente UI)
+        ├── dashboard/                # Panel principal de KPIs y gráficos con Recharts
+        ├── facturacion/              # Consulta y gestión de comprobantes electrónicos
+        ├── gestionVentas/            # Listado de ventas, vales, preventas y lector de código de barras
+        ├── manager/                  # Administración multi-tenant (empresas, sedes, almacenes, cajas, roles, usuarios, módulos, config)
+        ├── movimientosAlmacen/       # Ingresos/salidas de almacén, lotes, crédito, auditoría e impresión
+        ├── notificaciones/           # Campana y bandeja desplegable de notificaciones in-app
+        ├── productos/                # Catálogo de productos, presentaciones, precios masivos y consultador
+        ├── proveedores/              # Directorio de proveedores con consulta RUC SUNAT
+        ├── reportes/                 # Generación y exportación de reportes a Excel
+        ├── stock/                    # Saldos de stock actual, ajustes, carga masiva, reinicio y kárdex físico
+        └── vender/                   # Punto de Venta (POS), búsqueda inteligente, carrito y pantalla de cobro
 ```
 
 ### Propósito Detallado de Cada Carpeta Clave
 
 | Carpeta | Propósito / Responsabilidad |
 | :--- | :--- |
-| `FRONT/public/` | Archivos estáticos accesibles directamente por el navegador (logos de MiFacturaPerú, íconos de la pestaña). |
-| `FRONT/server/` | Servidor independiente en Express para envío de correos transaccionales con Nodemailer (`/api/email/send`). |
-| `FRONT/src/components/layout/` | Estructura general de navegación: contenedor base (`Layout`), barra superior (`Navbar`), barra lateral (`Sidebar`) y guardián de rutas (`ProtectedRoute`). |
-| `FRONT/src/components/ui/` | Componentes de UI transversales reutilizables: tablas con paginación (`DataTable`), modales (`Modal`), límites de error (`ErrorBoundary`), control de permisos en interfaz (`Can`), y notificaciones toast (`ToastContainer`). |
-| `FRONT/src/hooks/` | Hooks de lógica de negocio y UI: `usePermission.js` (validación de permisos RBAC) y `useTheme.js` (modo claro/oscuro). |
-| `FRONT/src/modules/` | Organización modular del ERP. Cada módulo contiene sus páginas (`pages/`), controladores (`controllers/`) y componentes locales (`components/`). |
-| `FRONT/src/router/` | Definición de rutas declarativas con `createBrowserRouter`, jerarquía de layouts y rutas protegidas. |
-| `FRONT/src/store/` | Stores globales con Zustand para autenticación, notificaciones y entidades de negocio. |
-| `FRONT/src/utils/` | Cliente Axios (`api.js`), cálculos globales (`Operaciones.js`), catálogos fijos (`tablasFijas.js`), impresión de tickets (`ticketPrint.js`, `ticketVentaPrint.js`), unidades (`unidades.js`), exportación a Excel (`exportExcel.js`) y alertas (`toast.js`). |
-| `FRONT/tests/` | Pruebas unitarias y de integración ejecutadas con Vitest y `@testing-library/react`. |
+| `public/` | Archivos estáticos accesibles por el navegador (logotipos de MiFacturaPerú, íconos de métodos de pago y contenedor `rive/`). |
+| `server/` | Microservicio auxiliar Express + Nodemailer para envío de correos transaccionales (`/api/email/send` en puerto `3001`). |
+| `src/components/layout/` | Estructura base de navegación: `Layout`, `Navbar`, `Sidebar`, `ProtectedRoute` y normalizador de árbol `menuUtils`. |
+| `src/components/ui/` | Sistema de diseño interno: tablas (`DataTable`), modales/drawers/secciones inline (`Modal`, `ActionSection`), permisos declarativos (`Can`), menús contextuales (`RowActionMenu`), filtros de fecha (`DateRangeFilter`), selectores buscables (`SearchableSelect`), errores (`ErrorBoundary`) y toasts (`ToastContainer`). |
+| `src/hooks/` | Hooks globales: `usePermission.js` (evaluación $O(1)$ de permisos RBAC y flags de configuración) y `useTheme.js` (modo claro/oscuro). |
+| `src/modules/` | Módulos verticales del ERP; cada dominio agrupa sus páginas (`pages/`), controladores de API (`controllers/` o `controller/`), componentes (`components/`) y hooks/stores locales. |
+| `src/router/` | Enrutamiento declarativo con `createBrowserRouter`, límites de error por ruta y guardias de autorización. |
+| `src/store/` | Stores globales con Zustand para sesión persistente, factores numéricos, notificaciones toast y caché local. |
+| `src/utils/` | Cliente Axios (`api.js`), cálculos (`Operaciones.js`), catálogos SUNAT (`tablasFijas.js`), impresión de tickets (`ticketPrint.js`, `ticketVentaPrint.js`), unidades (`unidades.js`), Excel (`exportExcel.js`) y alertas (`toast.js`). |
+| `tests/` | Pruebas unitarias de componentes y flujos críticos con Vitest y `@testing-library/react`. |
 
 ---
 
-## 2. 🗺️ Mapa de Rutas de las Pantallas (Routing)
+## 2. 🗺️ Mapa de Rutas de las Pantallas (Routing y Seguridad RBAC)
 
-La navegación del sistema está centralizada en [`FRONT/src/router/index.jsx`](FRONT/src/router/index.jsx) usando `createBrowserRouter` de `react-router-dom`:
+La navegación está centralizada en [`src/router/index.jsx`](src/router/index.jsx) usando `createBrowserRouter` de `react-router-dom`. Tanto `/login` como el árbol raíz `/` cuentan con `errorElement: <RouteErrorBoundary />`.
 
 | Ruta (Path) | Componente / Página | Nivel de Acceso / Protección | Descripción Funcional |
 | :--- | :--- | :--- | :--- |
-| `/login` | `<Login />` (`modules/auth`) | Público | Formulario de autenticación de usuario y selección de credenciales. |
-| `/` | `Navigate -> /dashboard` | Sesión activa | Redirección por defecto a la vista principal del dashboard. |
-| `/dashboard` | `<Dashboard />` (`modules/dashboard`) | Dentro de `<Layout />` | Métricas de ventas, accesos directos y gráficos estadísticos. |
-| `/vender` | `<Vender />` (`modules/vender`) | Dentro de `<Layout />` | Punto de venta (POS) para armado de pedidos y pre-ventas. |
-| `/vender/pagar`, `/pagar` | `<Pagar />` (`modules/vender`) | Dentro de `<Layout />` | Pantalla de cobro, medios de pago y emisión de comprobante. |
-| `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos, filtros por categoría, búsqueda y CRUD básico. |
-| `/precios` | `<PreciosMasivos />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.editar">` | Edición masiva atómica de precios por presentación. |
-| `/consulta-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.ver">` | Consultador rápido de precios de productos y presentaciones. |
-| `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute>` | Alias protegido dinámicamente del consultador de precios. |
-| `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de paquetes comerciales/combos, stock dinámico, precios y edición de composición. |
-| `/stock` | `<Stock />` (`modules/stock`) | `<ProtectedRoute requirePermission="stock.ver">` | Control de stock actual, ajustes manuales, carga masiva y kárdex. |
-| `/movalmacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute>` | Gestión de ingresos y salidas de almacén, control de lotes, pagos/crédito, auditoría de stock e impresión. |
-| `/clientes` | `<Clientes />` (`modules/clientes`) | `<ProtectedRoute>` | Directorio de clientes con filtros por RUC/Nombre y exportación. |
-| `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y listado de comprobantes emitidos con DataTable y filtros de fecha. |
-| `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` | Gestión y consulta de comprobantes electrónicos. |
-| `/vales`, `/listvales` | `<Vales />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y listado de vales / notas de venta internas con DataTable y filtros de fecha. |
-| `/gespreventas` | `<Preventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Listado y gestión de órdenes pre-ventas pendientes de liquidación y cobro. |
-| `/caja` | `<Caja />` (`modules/caja`) | `<ProtectedRoute>` | Gestión operativa de turnos de caja, fondo de apertura, ventas y arqueo/cierre de turnos. |
-| `/reportes` | `<Reportes />` (`modules/reportes`) | Dentro de `<Layout />` | Reportes detallados y gráficos analíticos con Recharts. |
-| `/proveedores` | `<Proveedores />` (`modules/proveedores`) | `<ProtectedRoute>` | Directorio de proveedores, clasificación, búsqueda y CRUD con integración a SUNAT. |
-| `/usuarios` | `<Usuarios />` (`modules/manager`) | `<ProtectedRoute>` | Gestión de usuarios del sistema y asignación de accesos por sucursal. |
-| `/configuracion` | `<Configuracion />` (`modules/manager`) | `<ProtectedRoute>` | Preferencias y configuraciones generales del sistema. |
-| `/empresas` | `<Empresas />` (`modules/manager`) | `<ProtectedRoute>` | Administración de empresas multi-tenant y asignación de módulos contratados. |
-| `/sucursales` | `<Sucursales />` (`modules/manager`) | `<ProtectedRoute>` | Registro y configuración de sedes / sucursales asociadas a empresas. |
-| `/almacenes` | `<Almacenes />` (`modules/manager`) | `<ProtectedRoute>` | Configuración de almacenes físicos asignados a sucursales. |
-| `/cajas` | `<Cajas />` (`modules/manager`) | `<ProtectedRoute>` | Configuración administrativa de series y correlativos de facturación. |
-| `/modulos` | `<Modulos />` (`modules/manager`) | `<ProtectedRoute>` | Catálogo de módulos y submódulos disponibles en el ERP. |
-| `/roles` | `<Roles />` (`modules/manager`) | `<ProtectedRoute>` | Definición de roles y matriz granular de permisos (RBAC). |
+| `/login` | `<Login />` (`modules/auth`) | Pública | Formulario de inicio de sesión con fondo interactivo Canvas (`<AuthBackground />`). |
+| `/` | `<Navigate to="/dashboard" />` | Sesión en `<Layout />` | Redirección automática a la vista principal del dashboard. |
+| `/dashboard` | `<Dashboard />` (`modules/dashboard`) | Dentro de `<Layout />` | Tarjetas KPI y gráficos estadísticos de ventas con Recharts. |
+| `/vender` | `<Vender />` (`modules/vender`) | Dentro de `<Layout />` | Punto de Venta (POS) para armado de carrito, combos y generación de pre-ventas. |
+| `/vender/pagar`, `/pagar` | `<Pagar />` (`modules/vender`) | Dentro de `<Layout />` | Liquidación y cobro multipago, selección de comprobante fiscal y emisión atómica. |
+| `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos y presentaciones, filtros, búsqueda y consulta de kárdex por ítem. |
+| `/precios` | `<PreciosMasivos />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.editar">` | Edición masiva atómica en grilla de listas de precios y descuentos por presentación. |
+| `/consulta-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.ver">` | Consultador rápido de precios y stock por código de barras o descripción. |
+| `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute>` (`consultar-precios.ver`) | Alias con inferencia dinámica de permiso para el consultador de precios. |
+| `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de combos promocionales, stock virtual dinámico y edición de componentes. |
+| `/stock` | `<Stock />` (`modules/stock`) | `<ProtectedRoute requirePermission="stock.ver">` | Saldos de stock actual por almacén, ajustes manuales, carga masiva, reinicio a cero y kárdex físico. |
+| `/movalmacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute>` (`movalmacen.ver`) | Gestión de ingresos y salidas de almacén, lotes, condiciones de crédito, auditoría e impresión. |
+| `/clientes` | `<Clientes />` (`modules/clientes`) | `<ProtectedRoute>` (`clientes.ver`) | Directorio de clientes con consulta RUC/DNI, control de línea de crédito y exportación Excel. |
+| `/caja` | `<Caja />` (`modules/caja`) | `<ProtectedRoute>` (`caja.ver`) | Operación de turnos de caja: apertura, ingresos/egresos manuales con arqueo y cierre conciliado. |
+| `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico de comprobantes de venta emitidos, detalle, reimpresión térmica y anulación. |
+| `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` (`facturacion.ver` / `listfacturacion.ver`) | Bandeja especializada de comprobantes electrónicos (Facturas y Boletas) con filtros y exportación. |
+| `/vales`, `/listvales` | `<Vales />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y gestión de vales / notas de venta internas con filtros de rango de fechas. |
+| `/gespreventas` | `<Preventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Bandeja de órdenes de pre-venta pendientes de cobro, edición, escaneo por código y anulación. |
+| `/reportes` | `<Reportes />` (`modules/reportes`) | Dentro de `<Layout />` | Generador de reportes tabulares de ventas, inventario y clientes con descarga a Excel. |
+| `/proveedores` | `<Proveedores />` (`modules/proveedores`) | `<ProtectedRoute>` (`proveedores.ver`) | Directorio de proveedores comerciales con validación y autocompletado RUC SUNAT. |
+| `/usuarios` | `<Usuarios />` (`modules/manager`) | `<ProtectedRoute>` (`usuarios.ver`) | Administración de usuarios y asignación de accesos multi-tenant (empresa + sucursal + rol). |
+| `/configuracion` | `<Configuracion />` (`modules/manager`) | `<ProtectedRoute>` (ruta base autenticada) | Catálogo maestro de flags y preferencias del sistema. |
+| `/empresas` | `<Empresas />` (`modules/manager`) | `<ProtectedRoute>` (`empresas.ver`) | Gestión de empresas multi-tenant, módulos habilitados y flags de configuración por empresa. |
+| `/sucursales` | `<Sucursales />` (`modules/manager`) | `<ProtectedRoute>` (`sucursales.ver`) | Registro y configuración de sucursales/sedes, ubigeo y credenciales SIRE. |
+| `/almacenes` | `<Almacenes />` (`modules/manager`) | `<ProtectedRoute>` (`almacenes.ver`) | Mantenimiento de almacenes físicos asignados a cada sucursal. |
+| `/cajas` | `<Cajas />` (`modules/manager`) | `<ProtectedRoute>` (`cajas.ver`) | Configuración administrativa de cajas físicas, series fiscales y correlativos. |
+| `/modulos` | `<Modulos />` (`modules/manager`) | `<ProtectedRoute>` (`modulos.ver`) | Administración del árbol jerárquico de módulos, menús y acciones del ERP. |
+| `/roles` | `<Roles />` (`modules/manager`) | `<ProtectedRoute>` (`roles.ver`) | Gestión de roles por jerarquía y asignación granular de permisos RBAC. |
+| `/permisos` | `<PermisosEspeciales />` (`modules/manager`) | `<ProtectedRoute requirePermission="roles.ver">` | Catálogo centralizado CRUD y sincronización de Permisos Especiales (`R10B`). |
 
-> **Mecanismo de Protección:**  
-> Las rutas del módulo administrativo `manager` están envueltas en `<ProtectedRoute>`. Este componente verifica que exista sesión activa (`token` y `isAuthenticated`) y valida que la ruta requerida coincida con los permisos y módulos autorizados dinámicamente en el menú del usuario.
+> **Mecanismo Real de `<ProtectedRoute />` ([`src/components/layout/ProtectedRoute.jsx`](src/components/layout/ProtectedRoute.jsx)):**  
+> 1. Verifica sesión activa (`isAuthenticated` y `user` en `useAuthStore`); de lo contrario redirige a `/login`.  
+> 2. Si recibe `requireSuperAdmin`, exige `user.es_super_admin === true`.  
+> 3. Si la ruta no pertenece a la lista blanca base (`['dashboard', 'perfil', 'configuracion', '']`), evalúa en tiempo constante $O(1)$ mediante `usePermission()` el permiso explícito `requirePermission` o infiere automáticamente `<primerSegmentoURL>.ver` (con bypass implícito para `es_super_admin`). Si falla, redirige de forma segura a `/dashboard`.
 
 ---
 
-## 3. 🧩 Índice de Componentes Principales y su Ubicación
+## 3. 🧩 Índice de Componentes Principales, Modales y Hooks
 
-### A. Layout y Estructura Global
-* **`<Layout />`** ([`FRONT/src/components/layout/Layout.jsx`](FRONT/src/components/layout/Layout.jsx)): Envoltorio principal que estructura el `Sidebar` lateral colapsable, el `Navbar` superior y el área de contenido (`<Outlet />`).
-* **`<Navbar />`** ([`FRONT/src/components/layout/Navbar.jsx`](FRONT/src/components/layout/Navbar.jsx)): Barra de navegación superior con breadcrumb dinámico, paleta de comandos (`Ctrl+K`), campana de notificaciones (`<NotificacionesBell />`), selector de sucursales activas, switch de tema claro/oscuro y menú de perfil de usuario.
-* **`<Sidebar />`** ([`FRONT/src/components/layout/Sidebar.jsx`](FRONT/src/components/layout/Sidebar.jsx)): Menú lateral dinámico que renderiza las opciones según los permisos devueltos por el backend (`/auth/menu`).
-* **`<ProtectedRoute />`** ([`FRONT/src/components/layout/ProtectedRoute.jsx`](FRONT/src/components/layout/ProtectedRoute.jsx)): Componente guardián que bloquea el acceso si no hay token o si el usuario no tiene permisos suficientes.
-* **`menuUtils.js`** ([`FRONT/src/components/layout/menuUtils.js`](FRONT/src/components/layout/menuUtils.js)): Utilidades para normalizar el árbol de navegación (`buildNavData`) y resolver breadcrumbs (`resolveBreadcrumb`).
-* **`<ThemeToggle />`** ([`FRONT/src/components/ThemeToggle.jsx`](FRONT/src/components/ThemeToggle.jsx)): Botón de alternancia entre tema visual claro y oscuro con persistencia en `localStorage`.
+### A. Layout, Estructura Global y Hooks Transversales
+* **`<Layout />`** ([`src/components/layout/Layout.jsx`](src/components/layout/Layout.jsx)): Contenedor maestro con `Sidebar` colapsable, `Navbar` superior y `<Outlet />` de trabajo.
+* **`<Navbar />`** ([`src/components/layout/Navbar.jsx`](src/components/layout/Navbar.jsx)): Barra superior con breadcrumb dinámico, buscador rápido / paleta de comandos (`Ctrl+K`), campana `<NotificacionesBell />`, selector de cambio de sucursal en caliente (`switchBranch`), `<ThemeToggle />` y perfil del usuario.
+* **`<Sidebar />`** ([`src/components/layout/Sidebar.jsx`](src/components/layout/Sidebar.jsx)): Menú lateral multinivel construido dinámicamente desde el árbol autorizado por `/api/auth/menu`.
+* **`<ProtectedRoute />`** ([`src/components/layout/ProtectedRoute.jsx`](src/components/layout/ProtectedRoute.jsx)): Guardián declarativo de autenticación y permisos RBAC por ruta.
+* **`menuUtils.js`** ([`src/components/layout/menuUtils.js`](src/components/layout/menuUtils.js)): Normalización del árbol de navegación (`buildNavData`) y resolución de migas de pan (`resolveBreadcrumb`).
+* **`<ThemeToggle />`** ([`src/components/ThemeToggle.jsx`](src/components/ThemeToggle.jsx)) + **`useTheme.js`** ([`src/hooks/useTheme.js`](src/hooks/useTheme.js)): Alternancia reactiva entre tema claro y oscuro con persistencia en `localStorage`.
+* **`usePermission.js`** ([`src/hooks/usePermission.js`](src/hooks/usePermission.js)): Memoriza `Set` de `user.permisos` y `user.configuraciones`, exponiendo `hasPermission(code)` y `hasConfig(code)` en complejidad $O(1)$.
 
-### B. Componentes Reutilizables de UI (`components/ui`)
-* **`<DataTable />`** ([`FRONT/src/components/ui/DataTable.jsx`](FRONT/src/components/ui/DataTable.jsx)): Tabla de datos modular potenciada por `@tanstack/react-table` con ordenamiento por columnas, paginación y búsqueda global.
-* **`<Modal />`** ([`FRONT/src/components/ui/Modal.jsx`](FRONT/src/components/ui/Modal.jsx)): Componente unificado para ventanas y paneles de edición. Soporta variantes `modal` (diálogo centrado con zoom), `drawer` (panel lateral deslizante) e `inline` (delega en `ActionSection` para renderizado in-place sin perder el layout).
-* **`<ActionSection />`** ([`FRONT/src/components/ui/ActionSection.jsx`](FRONT/src/components/ui/ActionSection.jsx)): Encapsula la transición fluida in-place (`variant="inline"`) para formularios y sub-vistas del ERP, reemplazando contextualmente la tabla por el formulario con cabecera de retroceso (`Esc`) y pie de acción sticky.
-* **`<Can />`** ([`FRONT/src/components/ui/Can.jsx`](FRONT/src/components/ui/Can.jsx)): Renderizador condicional según permisos de usuario (`hasPermission(permission)`).
-* **`<ErrorBoundary />` / `<RouteErrorBoundary />`** ([`FRONT/src/components/ui/ErrorBoundary.jsx`](FRONT/src/components/ui/ErrorBoundary.jsx)): Captura y recuperación ante excepciones imprevistas en el ciclo de vida de React o en las rutas.
-* **`<ToastContainer />`** ([`FRONT/src/components/ui/ToastContainer.jsx`](FRONT/src/components/ui/ToastContainer.jsx)): Contenedor flotante de notificaciones informativas, de éxito o error.
-* **Otros primitivos UI (`components/ui`):** `ActionButtons.jsx`, `Button.jsx`, `DateRangeFilter.jsx`, `PageHeader.jsx`, `RowActionMenu.jsx` y `SearchableSelect.jsx`.
+### B. Sistema de Componentes UI Reutilizables (`src/components/ui/`)
+* **`<DataTable />`** ([`src/components/ui/DataTable.jsx`](src/components/ui/DataTable.jsx)): Tabla empresarial sobre `@tanstack/react-table` con ordenamiento, filtrado global, estados de carga y paginación.
+* **`<Modal />`** ([`src/components/ui/Modal.jsx`](src/components/ui/Modal.jsx)): Contenedor polimórfico que soporta variantes `modal` (diálogo centrado), `drawer` (panel lateral) e `inline` (delegado a `<ActionSection />`).
+* **`<ActionSection />`** ([`src/components/ui/ActionSection.jsx`](src/components/ui/ActionSection.jsx)): Patrón de edición in-place que sustituye contextualmente el listado por el formulario con cabecera de retorno (`Esc`) y barra inferior fija; documentado en [`docs/MODAL_ACTION_SECTION_GUIDE.md`](docs/MODAL_ACTION_SECTION_GUIDE.md).
+* **`<Can />`** ([`src/components/ui/Can.jsx`](src/components/ui/Can.jsx)): Wrapper condicional para mostrar u ocultar botones/secciones según permisos RBAC.
+* **`<ErrorBoundary />` / `<RouteErrorBoundary />`** ([`src/components/ui/ErrorBoundary.jsx`](src/components/ui/ErrorBoundary.jsx)): Aislamiento y recuperación amigable ante fallos de renderizado o navegación.
+* **`<ToastContainer />`** ([`src/components/ui/ToastContainer.jsx`](src/components/ui/ToastContainer.jsx)): Renderizador flotante conectado a `useNotificationStore`.
+* **Controles y primitivos adicionales:** `PageHeader.jsx`, `Button.jsx`, `ActionButtons.jsx` (`ActionCell`, `ExportExcelButton`, `RefreshButton`, `ViewRowButton`, `PrintRowButton`, `DuplicateRowButton`, etc.), `RowActionMenu.jsx`, `DateRangeFilter.jsx` y `SearchableSelect.jsx`.
 
-### C. Modales de Gestión Administrativa (`modules/manager/components`)
-* **`<EmpresaModal />`**: Alta y edición de empresas con consulta automática de RUC en SUNAT vía API.
-* **`<EmpresaModulosModal />`**: Modal interactivo de asignación de módulos contratados por empresa.
-* **`<EmpresaConfiguracionesModal />`**: Gestión de flags y configuraciones específicas por empresa.
-* **`<SucursalModal />`**: Formulario de creación y modificación de sucursales/sedes.
-* **`<AlmacenModal />`**: Creación y edición de almacenes físicos.
-* **`<CajaModal />`**: Mantenimiento de cajas registradoras y vinculación con tipos de comprobantes.
-* **`<UsuarioModal />`**: Formulario de usuarios (credenciales, email y estado).
-* **`<UsuarioAccesosModal />`**: Asignación granular de permisos, empresa, sucursal y rol por usuario.
-* **`<RolModal />`**: Gestión del catálogo de roles del sistema.
-* **`<RolPermisosModal />`**: Matriz de permisos por módulo asignables a roles.
-* **`<ModuloModal />`**: Catálogo de módulos y rutas del sistema.
-* **`<ModuloPermisosModal />`**: Gestión de permisos asociados a un módulo específico.
+### C. Componentes de Autenticación (`src/modules/auth/components/`)
+* **`<AuthBackground />`**: Lienzo HTML5 Canvas 2D de alto rendimiento con partículas energéticas, trazos de circuito en perspectiva, respuesta al cursor, adaptación cromática a `useTheme` y pausa automática en pestañas inactivas (`0% CPU`).
 
-### D. Modales del Módulo de Caja (`modules/caja/components`)
-* **`<AperturaTurnoModal />`**: Identificación de caja física, verificación de series fiscales e inicialización de fondo en efectivo (`monto_apertura`).
-* **`<MovimientoModal />`**: Registro transaccional de ingresos o egresos manuales con desglose de denominaciones (`caja_arqueos`) y validación de saldo disponible.
-* **`<CierreTurnoModal />`**: Cierre de turno y liquidación con desglose interactivo de billetes/monedas (Opción 1), validación de efectivo físico (VAL-DUR-02 Opción B) y declaración por método de pago.
-* **`<DetalleTurnoModal />`**: Visualización del balance del turno por métodos de pago (`caja_turno_pagos`), fondo de apertura y tarjetas analíticas del snapshot de cierre (`caja_turnos_resumen`).
+### D. Componentes del Punto de Venta y Gestión de Ventas (`vender` y `gestionVentas`)
+* **Armado de Venta (`src/modules/vender/components/`):** `<ProductosList />`, `<CarritoList />`, `<AgregarProductoModal />`, `<ClienteSection />`, `<BuscarClienteModal />`, `<TipoDocumentoSelector />` y `<VentaFooter />`.
+* **Liquidación y Cobro (`src/modules/vender/components/`):** `<ResumenProductosTabla />`, `<MetodosPagoCarrusel />`, `<DetallePagosList />`, `<InfoComplementaria />` y `<CobroModal />`.
+* **Modales de Consulta (`src/modules/gestionVentas/components/`):** `<VentaDetalleModal />` (usado también en `<Facturacion />`) y `<DetallePreventaModal />`.
+* **Hooks Especializados POS:** `useClienteSmartSearch.js` (`modules/vender/hooks/`) para búsqueda local/SUNAT de clientes y `useBarcodeScanner.js` (`modules/gestionVentas/hooks/`) para captura por pistola lectora de códigos de barras.
 
-### E. Componentes de Movimientos de Almacén y Notificaciones
-* **`<MovimientoIngresoModal />`**, **`<MovimientoSalidaModal />`** y **`<CreditFormModal />`** (`modules/movimientosAlmacen/components`): Registro y procesamiento de ingresos, salidas y condiciones de crédito/cuotas de almacén (apoyado por `utils/movimientoPrint.js`).
-* **`<NotificacionesBell />`** ([`FRONT/src/modules/notificaciones/components/NotificacionesBell.jsx`](FRONT/src/modules/notificaciones/components/NotificacionesBell.jsx)): Campana en el `Navbar` con badge de no leídas, listado desplegable y marcado individual/masivo como leídas.
+### E. Componentes de Catálogo, Inventario, Almacén y Directorios
+* **Catálogo y Directorios:** `<ProductoModal />` (`modules/productos/components/`), `<ComboModal />` (`modules/combos/components/`), `<ClienteModal />` (`modules/clientes/components/`) y `<ProveedorModal />` (`modules/proveedores/components/`).
+* **Control de Stock (`src/modules/stock/components/`):** `<StockKardexModal />` (consulta histórica de entradas/salidas), `<StockCargaMasivaModal />` (inventario inicial en lote) y `<StockReinicioModal />` (puesta a cero auditada).
+* **Movimientos de Almacén (`src/modules/movimientosAlmacen/`):** `<MovimientoIngresoModal />`, `<MovimientoSalidaModal />`, `<CreditFormModal />` y el generador de impresión [`movimientoPrint.js`](src/modules/movimientosAlmacen/utils/movimientoPrint.js).
+* **Notificaciones (`src/modules/notificaciones/components/`):** `<NotificacionesBell />` (campana en `Navbar` con contador de no leídas y marcado individual/masivo).
+
+### F. Modales de Operación de Caja (`src/modules/caja/components/`)
+* **`<AperturaTurnoModal />`**: Selección de caja configurada, verificación de series activas y registro de `monto_apertura`.
+* **`<MovimientoModal />`**: Registro de ingresos y egresos manuales de efectivo con conteo por denominaciones y validación de saldo.
+* **`<CierreTurnoModal />`**: Arqueo físico de billetes/monedas, declaración por método de pago y conciliación de cierre (`VAL-DUR-02`).
+* **`<DetalleTurnoModal />`**: Consulta analítica del turno, desglose por medio de pago y resumen fiscal de cierre.
+
+### G. Modales de Administración Enterprise (`src/modules/manager/components/`)
+* **Organización y Sedes:** `<EmpresaModal />` (con autocompletado RUC), `<EmpresaModulosModal />`, `<EmpresaConfiguracionesModal />`, `<SucursalModal />`, `<AlmacenModal />` y `<CajaModal />`.
+* **Seguridad y Accesos:** `<UsuarioModal />`, `<UsuarioAccesosModal />`, `<RolModal />`, `<RolPermisosModal />`, `<ModuloModal />` y `<ModuloPermisosModal />`.
 
 ---
 
 ## 4. ⚡ Gestión del Estado Global (Zustand)
 
-El proyecto utiliza **Zustand** como solución ligera, rápida y reactiva para el estado global sin necesidad de un `Provider` pesado.
+El proyecto emplea **Zustand 4** para gestionar el estado reactivo sin sobrecarga de proveedores anidados:
 
 | Store | Ubicación | Persistencia | Propósito y Contenido del Estado |
 | :--- | :--- | :--- | :--- |
-| **`useAuthStore`** | [`FRONT/src/store/useAuthStore.js`](FRONT/src/store/useAuthStore.js) | `localStorage` (`auth-storage`) | Gestiona la sesión de usuario (`user`, `token`, `isAuthenticated`, `menu`). Provee acciones asíncronas para `login`, cambio de sucursal en caliente (`switchBranch`), obtención del menú dinámico (`fetchMenu`) y `logout`. |
-| **`useFactoresStore`** | [`FRONT/src/store/useFactoresStore.js`](FRONT/src/store/useFactoresStore.js) | `localStorage` (`erp-factores-storage`) | Gestiona los factores de conversión de la tabla `tipo_factores` (`PRECIO`: 100, `VOLUMEN`: 1000000). Provee helpers de conversión (`toPrecioInt`, `toPrecioVisual`, `toVolumenInt`, `toVolumenVisual`) para trabajar en céntimos/submúltiplos en todo el sistema. |
-| **`useNotificationStore`** | [`FRONT/src/store/useNotificationStore.js`](FRONT/src/store/useNotificationStore.js) | En memoria | Cola de notificaciones emergentes (`notifications`). Gestiona timeouts automáticos para auto-cierre y eliminación manual. |
-| **`useProductosStore`** | [`FRONT/src/store/useProductosStore.js`](FRONT/src/store/useProductosStore.js) | En memoria | Almacena y filtra catálogo de productos (`productos`, `busqueda`, `categoriaFiltro`). CRUD local y cálculos derivados. |
-| **`useClientesStore`** | [`FRONT/src/store/useClientesStore.js`](FRONT/src/store/useClientesStore.js) | En memoria | Gestión de clientes comerciales (`clientes`, `busqueda`), filtros por documento/razón social y acciones de actualización. |
-| **`useVentasStore`** | [`FRONT/src/store/useVentasStore.js`](FRONT/src/store/useVentasStore.js) | En memoria | Histórico de ventas (`ventas`, `estadoFiltro`), sumatorias por fechas (`getTotalesPorDia`) y estados de comprobantes. |
-| **`useUsuariosStore`** | [`FRONT/src/store/useUsuariosStore.js`](FRONT/src/store/useUsuariosStore.js) | En memoria | Directorio de usuarios y estados de acceso para vistas rápidas de configuración. |
-| **`useVentaActivaStore`** | [`FRONT/src/modules/vender/store/useVentaActivaStore.js`](FRONT/src/modules/vender/store/useVentaActivaStore.js) | En memoria | Estado local del carrito/venta activa en el módulo POS (`vender`). |
+| **`useAuthStore`** | [`src/store/useAuthStore.js`](src/store/useAuthStore.js) | `localStorage` (`auth-storage`) | Sesión activa (`user`, `token`, `isAuthenticated`, `menu`). Acciones asíncronas: `login`, `switchBranch` (regenera JWT y permisos de la nueva sede), `fetchMenu` y `logout`. |
+| **`useFactoresStore`** | [`src/store/useFactoresStore.js`](src/store/useFactoresStore.js) | `localStorage` (`erp-factores-storage`) | Sincroniza `tipo_factores` (`PRECIO`: `100`, `VOLUMEN`: `1000000`) y expone conversores (`toPrecioInt`, `toPrecioVisual`, `toVolumenInt`, `toVolumenVisual`). |
+| **`useNotificationStore`** | [`src/store/useNotificationStore.js`](src/store/useNotificationStore.js) | En memoria | Cola reactiva de notificaciones toast (`notifications`) con temporizadores de auto-cierre. |
+| **`useVentaActivaStore`** | [`src/modules/vender/store/useVentaActivaStore.js`](src/modules/vender/store/useVentaActivaStore.js) | En memoria | Estado del carrito POS activo, cliente seleccionado, preventa cargada, descuentos y totales en curso. |
+| **`useProductosStore`** | [`src/store/useProductosStore.js`](src/store/useProductosStore.js) | En memoria | Colección local de productos y filtros utilizada por las vistas `<Dashboard />` y `<Reportes />`. |
+| **`useClientesStore`** | [`src/store/useClientesStore.js`](src/store/useClientesStore.js) | En memoria | Colección local de clientes utilizada por `<Dashboard />` y `<Reportes />`. |
+| **`useVentasStore`** | [`src/store/useVentasStore.js`](src/store/useVentasStore.js) | En memoria | Colección local de ventas y agregaciones diarias (`getTotalesPorDia`) usada en `<Dashboard />` y `<Reportes />`. |
+| **`useUsuariosStore`** | [`src/store/useUsuariosStore.js`](src/store/useUsuariosStore.js) | En memoria | Store auxiliar de usuarios en memoria. |
 
 ---
 
-## 5. 🔌 Servicios y Clientes API (Comunicación con Backend)
+## 5. 🔌 Servicios, Clientes API y Variables de Entorno
 
-### Cliente Base de Axios (`src/utils/api.js`)
-La aplicación cuenta con una instancia centralizada de Axios en [`FRONT/src/utils/api.js`](FRONT/src/utils/api.js):
-- **Base URL:** `import.meta.env.VITE_API_URL || 'http://localhost:5000/api'`
-- **Interceptor de Solicitud (Request):** Inyecta automáticamente el token JWT obtenido del estado reactivo de Zustand:
-  ```javascript
-  const token = useAuthStore.getState().token;
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  ```
-- **Interceptor de Respuesta (Response):** Monitorea respuestas con código `401 Unauthorized`. Si el token expira o es revocado, ejecuta automáticamente `useAuthStore.getState().logout()`, redirigiendo al login.
+### 5.1 Cliente Base HTTP (`src/utils/api.js`)
+Instancia centralizada de Axios en [`src/utils/api.js`](src/utils/api.js):
+- **`baseURL`:** `import.meta.env.VITE_API_URL || 'http://localhost:5000/api'`
+- **Interceptor Request:** Lee `useAuthStore.getState().token` e inyecta `Authorization: Bearer <token>`.
+- **Interceptor Response:** Ante cualquier respuesta `401 Unauthorized`, invoca `useAuthStore.getState().logout()` limpiando la sesión persistida.
 
-### Controladores y Endpoints de API Conectados
+### 5.2 Mapa Completo de Controladores Frontend y Endpoints Consumidos
 
-Los módulos de gestión (`modules/manager/controllers/`) implementan la arquitectura de controladores para interactuar con la API REST del backend:
-
-| Controlador | Archivo | Endpoints que Consume en el Backend |
+| Controlador / Servicio | Archivo | Endpoints Reales Consumidos (relativos a `VITE_API_URL`) |
 | :--- | :--- | :--- |
-| **`auth`** (Store) | [`FRONT/src/store/useAuthStore.js`](FRONT/src/store/useAuthStore.js) | `POST /auth/login`<br>`POST /auth/switch-branch`<br>`GET /auth/menu` |
-| **`empresaController`** | [`FRONT/src/modules/manager/controllers/empresa.js`](FRONT/src/modules/manager/controllers/empresa.js) | `GET /empresas`<br>`GET /empresas/:id`<br>`POST /empresas`<br>`PUT /empresas/:id`<br>`DELETE /empresas/:id`<br>`GET /empresas/:id/modulos`<br>`POST /empresas/:id/modulos` |
-| **`sucursalController`** | [`FRONT/src/modules/manager/controllers/sucursal.js`](FRONT/src/modules/manager/controllers/sucursal.js) | `GET /sucursales`<br>`GET /sucursales/:id`<br>`POST /sucursales`<br>`PUT /sucursales/:id`<br>`DELETE /sucursales/:id` |
-| **`almacenController`** | [`FRONT/src/modules/manager/controllers/almacen.js`](FRONT/src/modules/manager/controllers/almacen.js) | `GET /almacenes`<br>`GET /almacenes/:id`<br>`POST /almacenes`<br>`PUT /almacenes/:id`<br>`DELETE /almacenes/:id` |
-| **`cajaController`** | [`FRONT/src/modules/manager/controllers/caja.js`](FRONT/src/modules/manager/controllers/caja.js) | `GET /cajas`<br>`GET /cajas/:id`<br>`POST /cajas`<br>`PUT /cajas/:id`<br>`DELETE /cajas/:id`<br>`GET /tipos-comprobante`<br>`GET /usuarios` |
-| **`usuarioController`** | [`FRONT/src/modules/manager/controllers/usuario.js`](FRONT/src/modules/manager/controllers/usuario.js) | `GET /usuarios`<br>`GET /usuarios/:id`<br>`POST /usuarios`<br>`PUT /usuarios/:id`<br>`DELETE /usuarios/:id`<br>`GET /usuarios/:id/accesos`<br>`POST /usuarios/:id/accesos`<br>`PUT /usuarios/:id/accesos/:accesoId`<br>`DELETE /usuarios/:id/accesos/:accesoId` |
-| **`rolController`** | [`FRONT/src/modules/manager/controllers/rol.js`](FRONT/src/modules/manager/controllers/rol.js) | `GET /roles`<br>`GET /roles/:id`<br>`POST /roles`<br>`PUT /roles/:id`<br>`DELETE /roles/:id`<br>`GET /roles/:id/permisos`<br>`POST /roles/:id/permisos` |
-| **`moduloController`** | [`FRONT/src/modules/manager/controllers/modulo.js`](FRONT/src/modules/manager/controllers/modulo.js) | `GET /modulos`<br>`GET /modulos/:id`<br>`POST /modulos`<br>`PUT /modulos/:id`<br>`DELETE /modulos/:id` |
-| **`permisoController`** | [`FRONT/src/modules/manager/controllers/permiso.js`](FRONT/src/modules/manager/controllers/permiso.js) | `GET /permisos` |
-| **`configuracionController`** | [`FRONT/src/modules/manager/controllers/configuracion.js`](FRONT/src/modules/manager/controllers/configuracion.js) | Gestión de configuraciones de sistema y empresa (`/configuraciones`, `/empresas/:id/configuraciones`). |
-| **`cajaOperativaController`** | [`FRONT/src/modules/caja/controllers/caja.js`](FRONT/src/modules/caja/controllers/caja.js) | Turnos, apertura, movimientos manuales, arqueos y cierre (`/cajas/turnos/*`). |
-| **`combosController`** | [`FRONT/src/modules/combos/controller/combos.js`](FRONT/src/modules/combos/controller/combos.js) | CRUD de combos promocionales (`/combos`). |
-| **`facturacionController`** | [`FRONT/src/modules/facturacion/controllers/facturacion.js`](FRONT/src/modules/facturacion/controllers/facturacion.js) | Operaciones de facturación electrónica. |
-| **`stockController`** | [`FRONT/src/modules/stock/controllers/stock.js`](FRONT/src/modules/stock/controllers/stock.js) | Control de stock, ajustes, reinicio masivo, carga masiva y kárdex (`/stock/*`). |
-| **`movalmacenController`** | [`FRONT/src/modules/movimientosAlmacen/controllers/movalmacen.js`](FRONT/src/modules/movimientosAlmacen/controllers/movalmacen.js) | `GET /movalmacen`<br>`GET /movalmacen/catalogos`<br>`GET /movalmacen/:id`<br>`GET /movalmacen/:id/auditoria`<br>`POST /movalmacen`<br>`POST /movalmacen/desde-compra/:compraId`<br>`PATCH /movalmacen/:id`<br>`DELETE /movalmacen/:id`<br>`POST /movalmacen/:id/detalles`<br>`PUT /movalmacen/:id/detalles/bulk`<br>`DELETE /movalmacen/:id/detalles/:detId`<br>`POST /movalmacen/:id/procesar` |
-| **`notificacionesController`** | [`FRONT/src/modules/notificaciones/controllers/notificaciones.js`](FRONT/src/modules/notificaciones/controllers/notificaciones.js) | `GET /notificaciones`<br>`GET /notificaciones/resumen`<br>`POST /notificaciones/:id/marcar-leida`<br>`POST /notificaciones/marcar-todas-leidas` |
-| **`productoController`** | [`FRONT/src/modules/productos/controllers/producto.js`](FRONT/src/modules/productos/controllers/producto.js) | `GET /productos`<br>`GET /productos/:id`<br>`GET /productos/:id/kardex`<br>`GET /productos/precios`<br>`PUT /productos/precios/masivo`<br>`POST /productos`<br>`PUT /productos/:id`<br>`DELETE /productos/:id` |
-| **`clienteController`** | [`FRONT/src/modules/clientes/controllers/cliente.js`](FRONT/src/modules/clientes/controllers/cliente.js) | `GET /clientes`<br>`GET /clientes/:id`<br>`POST /clientes`<br>`PUT /clientes/:id`<br>`DELETE /clientes/:id` |
-| **`proveedorController`** | [`FRONT/src/modules/proveedores/controllers/proveedor.js`](FRONT/src/modules/proveedores/controllers/proveedor.js) | `GET /proveedores`<br>`GET /proveedores/:id`<br>`POST /proveedores`<br>`PUT /proveedores/:id`<br>`DELETE /proveedores/:id` |
-| **`venderController`** | [`FRONT/src/modules/vender/controllers/venderController.js`](FRONT/src/modules/vender/controllers/venderController.js) | `POST /preventas`<br>`PUT /preventas/:id`<br>`POST /ventas`<br>`GET /clientes?q=`<br>`GET /utils/consulta-documento/:tipo/:numero` |
-| **`ventaController`** | [`FRONT/src/modules/gestionVentas/controllers/ventaController.js`](FRONT/src/modules/gestionVentas/controllers/ventaController.js) | `GET /ventas`<br>`GET /ventas/:id`<br>`GET /preventas`<br>`GET /preventas/:id`<br>`POST /ventas/:id/anular` |
-| **Consultas Sunat / RUC** | [`FRONT/src/modules/manager/components/EmpresaModal.jsx`](FRONT/src/modules/manager/components/EmpresaModal.jsx) | `GET /utils/consulta-documento/RUC/:ruc` |
-| **`tablasFijasService`** | [`FRONT/src/utils/tablasFijas.js`](FRONT/src/utils/tablasFijas.js) | Catálogos públicos y fijos (`/api/tipos-comprobante`, `/api/tipos-documento`, `/api/tipos-afectacion-igv`, `/api/tipos-unidades-medida`, `/api/tipos-moneda`, `/api/tipos-metodo-pago`, `/api/tipos-pago`, `/api/tipos-operacion`, `/api/tipos-tributos`, `/api/tipos-existencia`, `/api/tipos-impuesto`, `/api/tipos-factores`, `/api/tipos-stock`, `/api/tipos-motivo-traslado`, `/api/tipos-detraccion`, `/api/tipos-cambio`). |
-| **Servidor de Correos** | [`FRONT/server/emailServer.js`](FRONT/server/emailServer.js) | `POST /api/email/send`<br>`GET /api/health` |
+| **`useAuthStore`** | [`src/store/useAuthStore.js`](src/store/useAuthStore.js) | `POST /auth/login`<br>`POST /auth/switch-branch`<br>`GET /auth/menu` |
+| **`empresaController`** | [`src/modules/manager/controllers/empresa.js`](src/modules/manager/controllers/empresa.js) | `GET /empresas`, `GET /empresas/:id`, `POST /empresas`, `PUT /empresas/:id`, `DELETE /empresas/:id`<br>`GET /empresas/:id/modulos`, `POST /empresas/:id/modulos`<br>`GET /empresas/:id/configuraciones`, `POST /empresas/:id/configuraciones` |
+| **`sucursalController`** | [`src/modules/manager/controllers/sucursal.js`](src/modules/manager/controllers/sucursal.js) | `GET /sucursales`, `GET /sucursales/:id`, `POST /sucursales`, `PUT /sucursales/:id`, `DELETE /sucursales/:id` |
+| **`almacenController`** | [`src/modules/manager/controllers/almacen.js`](src/modules/manager/controllers/almacen.js) | `GET /almacenes`, `GET /almacenes/:id`, `POST /almacenes`, `PUT /almacenes/:id`, `DELETE /almacenes/:id` |
+| **`cajaController`** *(Admin)* | [`src/modules/manager/controllers/caja.js`](src/modules/manager/controllers/caja.js) | `GET /cajas`, `GET /cajas/:id`, `POST /cajas`, `PUT /cajas/:id`, `DELETE /cajas/:id`<br>`GET /tipos-comprobante`, `GET /usuarios` |
+| **`usuarioController`** | [`src/modules/manager/controllers/usuario.js`](src/modules/manager/controllers/usuario.js) | `GET /usuarios`, `GET /usuarios/:id`, `POST /usuarios`, `PUT /usuarios/:id`, `DELETE /usuarios/:id`<br>`GET /usuarios/:id/accesos`, `POST /usuarios/:id/accesos`, `PUT /usuarios/:id/accesos/:accesoId`, `DELETE /usuarios/:id/accesos/:accesoId` |
+| **`rolController`** | [`src/modules/manager/controllers/rol.js`](src/modules/manager/controllers/rol.js) | `GET /roles`, `GET /roles/:id`, `POST /roles`, `PUT /roles/:id`, `DELETE /roles/:id`<br>`GET /roles/:id/permisos`, `POST /roles/:id/permisos` |
+| **`moduloController`** | [`src/modules/manager/controllers/modulo.js`](src/modules/manager/controllers/modulo.js) | `GET /modulos`, `GET /modulos/:id`, `POST /modulos`, `PUT /modulos/:id`, `DELETE /modulos/:id` |
+| **`permisoController`** | [`src/modules/manager/controllers/permiso.js`](src/modules/manager/controllers/permiso.js) | `GET /permisos`, `POST /permisos`, `PUT /permisos/:id`, `DELETE /permisos/:id` |
+| **`configuracionController`** | [`src/modules/manager/controllers/configuracion.js`](src/modules/manager/controllers/configuracion.js) | `GET /configuraciones`, `POST /configuraciones`, `PUT /configuraciones/:id`, `DELETE /configuraciones/:id` |
+| **`cajaController`** *(Operativa)* | [`src/modules/caja/controllers/caja.js`](src/modules/caja/controllers/caja.js) | `GET /cajas/turnos`, `GET /cajas/turnos/activo`, `GET /cajas/turnos/:id`<br>`POST /cajas/turnos/apertura`, `POST /cajas/turnos/:id/cierre`<br>`GET /cajas/configuradas`, `GET /cajas`, `GET /tipos-metodo-pago`<br>`GET /cajas/turnos/:turnoId/movimientos`, `POST /cajas/turnos/:turnoId/movimientos`<br>`GET /cajas/turnos/:turnoId/arqueos`, `GET /cajas/movimientos/:movimientoId/arqueo`, `POST /cajas/turnos/:turnoId/arqueos` |
+| **`productoController`** | [`src/modules/productos/controllers/producto.js`](src/modules/productos/controllers/producto.js) | `GET /productos`, `GET /productos/:id`, `POST /productos`, `PUT /productos/:id`, `DELETE /productos/:id`<br>`GET /productos/:id/kardex`<br>`GET /productos/precios`, `PUT /productos/precios/masivo` |
+| **`combosController`** | [`src/modules/combos/controller/combos.js`](src/modules/combos/controller/combos.js) | `GET /combos`, `GET /combos/:id`, `POST /combos`, `PUT /combos/:id`, `PATCH /combos/:id`, `DELETE /combos/:id`<br>`GET /productos` *(búsqueda de componentes activos)* |
+| **`stockController`** | [`src/modules/stock/controllers/stock.js`](src/modules/stock/controllers/stock.js) | `GET /stock`, `GET /stock/kardex`<br>`POST /stock/ajuste`, `POST /stock/reiniciar-masivo`, `POST /stock/carga-masiva` |
+| **`movalmacenController`** | [`src/modules/movimientosAlmacen/controllers/movalmacen.js`](src/modules/movimientosAlmacen/controllers/movalmacen.js) | `GET /movalmacen`, `GET /movalmacen/catalogos`, `GET /movalmacen/:id`, `GET /movalmacen/:id/auditoria`<br>`POST /movalmacen`, `POST /movalmacen/desde-compra/:compraId`, `PATCH /movalmacen/:id`, `DELETE /movalmacen/:id`<br>`POST /movalmacen/:id/detalles`, `PUT /movalmacen/:id/detalles/bulk`, `DELETE /movalmacen/:id/detalles/:detId`<br>`POST /movalmacen/:id/procesar` |
+| **`notificacionesController`** | [`src/modules/notificaciones/controllers/notificaciones.js`](src/modules/notificaciones/controllers/notificaciones.js) | `GET /notificaciones`, `GET /notificaciones/resumen`<br>`POST /notificaciones/:id/marcar-leida`, `POST /notificaciones/marcar-todas-leidas` |
+| **`clienteController`** | [`src/modules/clientes/controllers/cliente.js`](src/modules/clientes/controllers/cliente.js) | `GET /clientes`, `GET /clientes/:id`, `POST /clientes`, `PUT /clientes/:id`, `DELETE /clientes/:id` |
+| **`proveedorController`** | [`src/modules/proveedores/controllers/proveedor.js`](src/modules/proveedores/controllers/proveedor.js) | `GET /proveedores`, `GET /proveedores/:id`, `POST /proveedores`, `PUT /proveedores/:id`, `DELETE /proveedores/:id` |
+| **`venderController`** | [`src/modules/vender/controllers/venderController.js`](src/modules/vender/controllers/venderController.js) | `POST /gespreventas`, `PUT /gespreventas/:id`, `POST /vender`<br>`GET /clientes?q=`, `GET /utils/consulta-documento/:docTipo/:numero` |
+| **`ventaController`** | [`src/modules/gestionVentas/controllers/ventaController.js`](src/modules/gestionVentas/controllers/ventaController.js) | `GET /listventas` *(fallback `/ventas`)*, `GET /listventas/:id` *(fallback `/ventas/:id`)*<br>`GET /gespreventas`, `GET /gespreventas/:id`, `DELETE /gespreventas/:id`<br>`POST /ventas/:id/anular` |
+| **Consulta RUC / DNI** | `EmpresaModal.jsx`, `ProveedorModal.jsx`, `ClienteModal.jsx` | `GET /utils/consulta-documento/:tipo/:numero` |
+| **`tablasFijasService`** | [`src/utils/tablasFijas.js`](src/utils/tablasFijas.js) | 18 catálogos maestros: `/tipos-comprobante`, `/tipos-documento`, `/tipos-afectacion-igv`, `/tipos-unidades-medida`, `/tipos-moneda`, `/tipos-metodo-pago`, `/tipos-pago`, `/tipos-operacion`, `/tipos-tributos`, `/tipos-existencia`, `/tipos-impuesto`, `/tipos-factores`, `/tipos-stock`, `/tipos-motivo-traslado`, `/tipos-detraccion`, `/tipos-cambio`, `/categorias`, `/subcategorias` |
+| **Microservicio Email** | [`server/emailServer.js`](server/emailServer.js) | `POST /api/email/send`, `GET /api/health` *(Express independiente en puerto `3001`)* |
+
+*Nota:* [`src/modules/facturacion/controllers/facturacion.js`](src/modules/facturacion/controllers/facturacion.js) se encuentra vacío actualmente; la página `<Facturacion />` reutiliza `ventaController` de `gestionVentas`.
+
+### 5.3 Variables de Entorno y Puertos de Ejecución
+
+| Variable | Ámbito | Valor por Defecto | Descripción |
+| :--- | :---: | :--- | :--- |
+| `VITE_API_URL` | Frontend (Vite) | `http://localhost:5000/api` | URL base del backend Fastify (`BACK`). |
+| *(Puerto Vite Dev)* | `vite.config.js` | `5175` | Puerto local del servidor de desarrollo React (`http://localhost:5175`). |
+| `PORT` | `server/emailServer.js` | `3001` | Puerto del servidor auxiliar Express de envío de correos. |
+| `EMAIL_HOST` | `server/emailServer.js` | `smtp.gmail.com` | Host SMTP para Nodemailer. |
+| `EMAIL_PORT` | `server/emailServer.js` | `587` | Puerto SMTP. |
+| `EMAIL_USER` / `EMAIL_PASS` | `server/emailServer.js` | — | Credenciales de autenticación SMTP. |
+| `EMAIL_FROM` | `server/emailServer.js` | `"Sistema Market" <EMAIL_USER>` | Remitente por defecto en correos enviados. |
+
 ---
+
+## 6. 🔄 Estado de Paridad Frontend vs Backend (`BACK`)
+
+Contraste actual entre las capacidades ya desplegadas en el backend (`BACK`) y su cobertura en la interfaz de usuario (`FRONT`):
+
+| Dominio / Capacidad en `BACK` | Estado en `FRONT` | Detalle Técnico |
+| :--- | :---: | :--- |
+| **Auth, Manager, Productos, Precios Masivos, Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales y Caja Turnos** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC y multi-sede. |
+| **Compras Enterprise y SIRE (`/api/compras`)** | 🚧 **Pendiente UI** | Existe la carpeta `src/modules/compras/` como esqueleto vacío (`index.js` sin páginas ni controladores). |
+| **Cuentas por Pagar (`/api/cuepagar`)** | 🚧 **Pendiente UI** | Backend completo (cuotas, aging, pago masivo, reprogramación y extorno); falta crear módulo y rutas en `FRONT`. |
+| **Caja Chica Enterprise (`/api/caja-chica`)** | 🚧 **Pendiente UI** | Backend completo (fondos fijos, sesiones, gastos/reembolsos, reportes y auditoría); falta módulo en `FRONT`. |
+| **Kárdex Tributario Valorizado 13.1 (`/api/stock/tributario/*`)** | 🚧 **Pendiente UI** | `FRONT/src/modules/stock` cubre saldos y kárdex físico; falta pestaña/vista para valorización PEPS/Promedio, periodos y exportación PLE 13.1. |
+| **Transferencias en Tránsito (`/api/movalmacen/:id/despachar`, `recepcionar`, `revertir-transito`)** | 🚧 **Parcial** | `MovimientosAlmacen` gestiona ingresos, salidas, procesamiento, lotes y auditoría; falta conectar las 3 acciones de tránsito en `movalmacenController`. |
+| **Monitor y Configuración WhatsApp Evolution API (`/api/notificaciones/envios/*`, `/configuracion-whatsapp`)** | 🚧 **Parcial** | `<NotificacionesBell />` consume la bandeja in-app; falta vista administrativa para cola de envíos WhatsApp, evaluación bajo demanda y credenciales Evolution API. |
+| **Dashboard y Reportes (`/dashboard`, `/reportes`)** | ⚠️ **Datos Locales** | Actualmente leen de stores Zustand en memoria (`useVentasStore`, `useProductosStore`, `useClientesStore`) en lugar de consultar agregaciones del servidor. |
