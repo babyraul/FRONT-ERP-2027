@@ -15,6 +15,7 @@ import { Caja } from '../modules/caja'
 import { Stock } from '../modules/stock'
 import { MovimientosAlmacen } from '../modules/movimientosAlmacen'
 import { Combos } from '../modules/combos'
+import { CuentasPorCobrar } from '../modules/cuentasPorCobrar'
 import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas } from '../modules/manager'
 
 export const router = createBrowserRouter([
@@ -49,6 +50,8 @@ export const router = createBrowserRouter([
       { path: 'vales', element: <Vales /> },
       { path: 'listvales', element: <Vales /> },
       { path: 'gespreventas', element: <Preventas /> },
+      { path: 'cuecobrar', element: <ProtectedRoute requirePermission="cuecobrar.ver"><CuentasPorCobrar /></ProtectedRoute> },
+      { path: 'cuentas-por-cobrar', element: <ProtectedRoute requirePermission="cuecobrar.ver"><CuentasPorCobrar /></ProtectedRoute> },
       { path: 'reportes', element: <Reportes /> },
       { path: 'proveedores', element: <ProtectedRoute><Proveedores /></ProtectedRoute> },
 

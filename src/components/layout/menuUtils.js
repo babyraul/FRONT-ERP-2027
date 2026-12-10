@@ -22,6 +22,55 @@ import {
   TagIcon
 } from '@heroicons/react/24/outline'
 
+export const FAVORITES_KEY = 'erp-nav-favorites'
+export const RECENTS_KEY = 'erp-nav-recents'
+export const ACTIVE_SECTION_KEY = 'erp-nav-active-section'
+export const FAVORITES_EVENT = 'erp-nav-favorites-changed'
+export const MAX_FAVORITES = 5
+export const MAX_RECENTS = 5
+
+export function readJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function writeJsonStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado o cuota excedida)
+  }
+}
+
+const LOWERCASE_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'por', 'para', 'a'])
+const ACRONYM_WORDS = new Set(['POS', 'SUNAT', 'ERP', 'IGV', 'XML', 'PDF', 'CRM', 'RRHH', 'SKU'])
+
+/**
+ * Convierte etiquetas completamente en MAYÚSCULAS a Title Case legible,
+ * respetando preposiciones en español, siglas conocidas y textos ya mixtos.
+ */
+export function formatNavLabel(raw = '') {
+  const str = String(raw ?? '').trim()
+  if (!str) return ''
+  const isAllUpper = str === str.toUpperCase() && str !== str.toLowerCase()
+  if (!isAllUpper) return str
+
+  return str
+    .split(/\s+/)
+    .map((word, idx) => {
+      const upper = word.toUpperCase()
+      if (ACRONYM_WORDS.has(upper)) return upper
+      const lower = word.toLowerCase()
+      if (idx > 0 && LOWERCASE_WORDS.has(lower)) return lower
+      return lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join(' ')
+}
+
 /**
  * Mapa unificado de íconos Heroicons por código/nombre de módulo.
  */
@@ -58,39 +107,36 @@ export function buildNavData(menu = [], user = null, { includeConfig = false } =
 
   const filtered = includeConfig ? menu : menu.filter((m) => m.codigo !== 'CONFIGURACION')
 
-  const sections = filtered.map((root) => ({
-    id: root.id,
-    title: root.nombre,
-    codigo: root.codigo,
-    ruta: root.ruta,
-    icon: getIconForModule(root.codigo || root.nombre),
-    items: (root.items || []).map((child) => ({
-      id: child.id,
-      to: child.ruta || `/${String(child.codigo || '').toLowerCase()}`,
-      icon: getIconForModule(child.codigo || child.nombre),
-      label: child.nombre,
-      codigo: child.codigo || '',
-      sectionTitle: root.nombre
-    }))
-  }))
+  const sections = filtered.map((root) => {
+    const title = formatNavLabel(root.nombre)
+    return {
+      id: root.id,
+      title,
+      codigo: root.codigo,
+      ruta: root.ruta,
+      icon: getIconForModule(root.codigo || root.nombre),
+      items: (root.items || []).map((child) => ({
+        id: child.id,
+        to: child.ruta || `/${String(child.codigo || '').toLowerCase()}`,
+        icon: getIconForModule(child.codigo || child.nombre),
+        label: formatNavLabel(child.nombre),
+        codigo: child.codigo || '',
+        sectionTitle: title
+      }))
+    }
+  })
 
-  const hasDashboard = sections.some((s) => s.items.some((i) => i.to === '/dashboard'))
+  const hasDashboard = sections.some(
+    (s) => s.ruta === '/dashboard' || s.items.some((i) => i.to === '/dashboard')
+  )
   if (!hasDashboard && user) {
     sections.unshift({
       id: 'dashboard-root',
-      title: 'Principal',
-      codigo: 'PRINCIPAL',
+      title: 'Dashboard',
+      codigo: 'DASHBOARD',
+      ruta: '/dashboard',
       icon: HomeIcon,
-      items: [
-        {
-          id: 'dashboard-item',
-          to: '/dashboard',
-          icon: HomeIcon,
-          label: 'Dashboard',
-          codigo: 'DASHBOARD',
-          sectionTitle: 'Principal'
-        }
-      ]
+      items: []
     })
   }
 
@@ -103,7 +149,7 @@ export function buildNavData(menu = [], user = null, { includeConfig = false } =
         icon: sec.icon,
         label: sec.title,
         codigo: sec.codigo || '',
-        sectionTitle: sec.title
+        sectionTitle: sec.codigo === 'DASHBOARD' ? 'Principal' : sec.title
       })
     } else {
       sec.items.forEach((it) => flatItems.push(it))
@@ -122,6 +168,7 @@ const EXTRA_ROUTE_LABELS = {
 }
 
 export function resolveBreadcrumb(pathname, flatItems = []) {
+  if (pathname === '/dashboard') return { sectionTitle: 'Principal', label: 'Dashboard' }
   if (EXTRA_ROUTE_LABELS[pathname]) return EXTRA_ROUTE_LABELS[pathname]
   const exact = flatItems.find((it) => it.to === pathname)
   if (exact) return { sectionTitle: exact.sectionTitle, label: exact.label }

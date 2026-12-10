@@ -89,7 +89,10 @@ export default function Ventas() {
         totalAnulados += totalNum
       } else {
         totalAceptados += totalNum
-        totalPagado += totalNum
+        const cobradoNum = v.monto_cobrado !== undefined && v.monto_cobrado !== null
+          ? Number(v.monto_cobrado)
+          : (String(v.tipo_pago_id || '') === '2' ? 0 : totalNum)
+        totalPagado += cobradoNum
       }
     })
 
@@ -435,12 +438,29 @@ export default function Ventas() {
       {
         accessorKey: 'modalidad_pago',
         header: 'Modalidad Pago',
-        cell: ({ row }) => (
-          <span className="text-xs text-slate-700 dark:text-slate-300 block text-center whitespace-nowrap">
-            {row.original.modalidad_pago || (row.original.tipo_pago_id === '2' ? 'Crédito' : 'Contado')}
-          </span>
-        ),
-        size: 110
+        cell: ({ row }) => {
+          const esCred = row.original.tipo_pago_id === '2' || row.original.modalidad_pago === 'Crédito'
+          const estPago = String(row.original.estado_pago || '').toUpperCase()
+          return (
+            <div className="text-center whitespace-nowrap">
+              <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+                {row.original.modalidad_pago || (esCred ? 'Crédito' : 'Contado')}
+              </span>
+              {esCred && estPago && (
+                <span className={`ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                  estPago === 'PAGADO'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : estPago === 'PARCIAL'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-rose-100 text-rose-700'
+                }`}>
+                  {estPago}
+                </span>
+              )}
+            </div>
+          )
+        },
+        size: 130
       },
       {
         accessorKey: 'tipo_documento',

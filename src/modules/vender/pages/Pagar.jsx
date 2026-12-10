@@ -7,10 +7,11 @@ import DetallePagosList from '../components/DetallePagosList.jsx'
 import InfoComplementaria from '../components/InfoComplementaria.jsx'
 import BuscarClienteModal from '../components/BuscarClienteModal.jsx'
 import AgregarProductoModal from '../components/AgregarProductoModal.jsx'
+import ConfigurarCreditoModal from '../components/ConfigurarCreditoModal.jsx'
 import { venderController } from '../controllers/venderController.js'
 import { clienteController } from '../../clientes/controllers/cliente.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
-import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
+import { calcularTotalesVenta, calcularCronogramaCredito, getFechaLimaIso } from '../../../utils/Operaciones.js'
 import { toast } from '../../../utils/toast.js'
 
 export default function Pagar() {
@@ -52,6 +53,15 @@ export default function Pagar() {
   // Modales auxiliares para edición en este panel
   const [isBuscarClienteOpen, setIsBuscarClienteOpen] = useState(false)
   const [isAgregarProductoOpen, setIsAgregarProductoOpen] = useState(false)
+  const [isCreditoModalOpen, setIsCreditoModalOpen] = useState(false)
+  const [pendingMetodoCredito, setPendingMetodoCredito] = useState(null)
+  const [creditoConfig, setCreditoConfig] = useState(null)
+
+  const esClienteReal = useMemo(() => {
+    const doc = String(cliente?.numero_documento || '').trim()
+    const nom = String(cliente?.nombre_razon_social || cliente?.razonSocial || '').trim().toUpperCase()
+    return Boolean(doc) && doc !== '99999999' && doc !== '00000000' && nom !== 'VARIOS'
+  }, [cliente])
 
   // Totales calculados con Operaciones.js (sin redondeo)
   const totales = useMemo(() => {
@@ -135,17 +145,48 @@ export default function Pagar() {
   const [isReserving, setIsReserving] = useState(false)
 
   // Cálculos de Pagos y Vuelto
+  const esPagoCreditoItem = (p) =>
+    String(p?.metodo_id) === '4' || String(p?.metodo_nombre || '').toUpperCase().includes('CREDITO')
+
+  const tieneCredito = useMemo(() => pagos.some(esPagoCreditoItem), [pagos])
+  const tieneContado = useMemo(() => pagos.some((p) => !esPagoCreditoItem(p)), [pagos])
+
+  // Si cambia el total estando en Crédito, recalcular automáticamente el cronograma
+  useEffect(() => {
+    if (!tieneCredito || !creditoConfig) return
+    if (totales.total <= 0) {
+      setCreditoConfig(null)
+      return
+    }
+    const recalc = calcularCronogramaCredito({
+      totalVisual: totales.total,
+      cantDiasCredito: creditoConfig.cant_dias_credito,
+      cantCuotas: creditoConfig.cant_cuotas,
+      fechaEmision: getFechaLimaIso()
+    })
+    if (recalc.valid) {
+      setCreditoConfig({
+        cant_dias_credito: recalc.cant_dias_credito,
+        cant_cuotas: recalc.cant_cuotas,
+        fecha_vencimiento: recalc.fecha_vencimiento,
+        cuotas: recalc.cuotas
+      })
+    }
+  }, [totales.total, tieneCredito])
+
   const totalPagado = useMemo(() => {
     return pagos.reduce((sum, p) => sum + Number(p.monto || 0), 0)
   }, [pagos])
 
   const vuelto = useMemo(() => {
+    if (tieneCredito) return 0
     return Math.max(0, Number((totalPagado - totales.total).toFixed(2)))
-  }, [totalPagado, totales.total])
+  }, [totalPagado, totales.total, tieneCredito])
 
   const saldoPendiente = useMemo(() => {
+    if (tieneCredito) return 0
     return Math.max(0, Number((totales.total - totalPagado).toFixed(2)))
-  }, [totalPagado, totales.total])
+  }, [totalPagado, totales.total, tieneCredito])
 
   // ── Handlers de Edición de Preventa en el Panel ──
   const handleCambioTipoDocumento = (nuevoTipo) => {
@@ -157,6 +198,14 @@ export default function Pagar() {
 
   const handleSelectCliente = (nuevoCliente) => {
     setCliente(nuevoCliente)
+    const doc = String(nuevoCliente?.numero_documento || '').trim()
+    const nom = String(nuevoCliente?.nombre_razon_social || nuevoCliente?.razonSocial || '').trim().toUpperCase()
+    const nuevoEsReal = Boolean(doc) && doc !== '99999999' && doc !== '00000000' && nom !== 'VARIOS'
+    if (!nuevoEsReal && tieneCredito) {
+      setPagos([])
+      setCreditoConfig(null)
+      toast.warning('Crédito removido', 'El cliente genérico (99999999) no puede comprar al crédito.')
+    }
     toast.success('Cliente asignado', nuevoCliente.nombre_razon_social || nuevoCliente.razonSocial)
   }
 
@@ -212,6 +261,33 @@ export default function Pagar() {
 
   // ── Manejadores de métodos de pago ──
   const handleSelectMetodoCarrusel = (metodo) => {
+    const esCreditoSel =
+      String(metodo.id) === '4' || String(metodo.nombre || '').toUpperCase().includes('CREDITO')
+
+    if (esCreditoSel) {
+      if (!esClienteReal) {
+        toast.warning('Cliente obligatorio para Crédito', 'Debe seleccionar un cliente real (no 99999999) antes de elegir Crédito.')
+        setIsBuscarClienteOpen(true)
+        return
+      }
+      if (tieneContado) {
+        toast.warning('Sin pago mixto con Crédito', 'Elimine primero los métodos de pago al contado para configurar Crédito.')
+        return
+      }
+      if (totales.total <= 0) {
+        toast.error('Total inválido', 'El monto total de la venta debe ser mayor a S/ 0.00 para otorgar crédito.')
+        return
+      }
+      setPendingMetodoCredito(metodo)
+      setIsCreditoModalOpen(true)
+      return
+    }
+
+    if (tieneCredito) {
+      toast.warning('Crédito activo', 'El pago al crédito no admite pagos mixtos con contado.')
+      return
+    }
+
     const yaExiste = pagos.some(
       (p) =>
         String(p.metodo_id) === String(metodo.id) ||
@@ -246,6 +322,31 @@ export default function Pagar() {
     ])
   }
 
+  const handleConfirmCreditoConfig = (config) => {
+    const metodoCred = pendingMetodoCredito ||
+      metodosDisponibles.find((m) => String(m.id) === '4' || String(m.nombre || '').toUpperCase().includes('CREDITO')) || {
+        id: '4',
+        nombre: 'CREDITO',
+        imagen_url: '/images/credito.png',
+        color: '#6c757d'
+      }
+
+    setCreditoConfig(config)
+    setPagos([
+      {
+        id: `pago-credito-${Date.now()}`,
+        metodo_id: metodoCred.id,
+        metodo_nombre: metodoCred.nombre,
+        imagen_url: metodoCred.imagen_url,
+        color: metodoCred.color,
+        monto: totales.total,
+        referencia: `${config.cant_cuotas} cuota(s) · ${config.cant_dias_credito}d`
+      }
+    ])
+    setIsCreditoModalOpen(false)
+    setPendingMetodoCredito(null)
+  }
+
   const handleUpdateMontoPago = (index, nuevoMonto) => {
     setPagos((prev) =>
       prev.map((p, idx) => (idx === index ? { ...p, monto: Math.max(0, nuevoMonto) } : p))
@@ -263,6 +364,10 @@ export default function Pagar() {
   }
 
   const handleRemovePago = (index) => {
+    const removed = pagos[index]
+    if (removed && esPagoCreditoItem(removed)) {
+      setCreditoConfig(null)
+    }
     setPagos((prev) => prev.filter((_, idx) => idx !== index))
   }
 
@@ -342,20 +447,41 @@ export default function Pagar() {
       return
     }
 
-    const tieneCredito = pagos.some((p) =>
-      (p.metodo_nombre || '').toUpperCase().includes('CREDITO')
-    )
-
-    if (!tieneCredito && totalPagado < totales.total) {
-      toast.error(
-        'Pago insuficiente',
-        `Faltan S/. ${saldoPendiente.toFixed(2)} para cubrir el total de la venta.`
-      )
+    if (totales.total < 0 || pagos.some((p) => Number(p.monto || 0) < 0)) {
+      toast.error('Montos no válidos', 'No se permiten montos negativos en la venta o pagos.')
       return
     }
 
     if (pagos.length === 0) {
       toast.error('Seleccione un método de pago', 'Debe agregar al menos un método de pago.')
+      return
+    }
+
+    if (tieneCredito && tieneContado) {
+      toast.error('Combinación no permitida', 'No se permite pago mixto entre Crédito y contado.')
+      return
+    }
+
+    if (tieneCredito) {
+      if (!esClienteReal) {
+        toast.error('Cliente obligatorio para Crédito', 'Seleccione un cliente real (no 99999999).')
+        setIsBuscarClienteOpen(true)
+        return
+      }
+      if (totales.total <= 0) {
+        toast.error('Total inválido', 'El monto total para vender al crédito debe ser mayor a S/ 0.00.')
+        return
+      }
+      if (!creditoConfig || !creditoConfig.cuotas?.length) {
+        toast.warning('Configure las cuotas', 'Complete los días y cuotas de crédito antes de confirmar.')
+        setIsCreditoModalOpen(true)
+        return
+      }
+    } else if (totalPagado < totales.total) {
+      toast.error(
+        'Pago insuficiente',
+        `Faltan S/. ${saldoPendiente.toFixed(2)} para cubrir el total de la venta.`
+      )
       return
     }
 
@@ -436,6 +562,9 @@ export default function Pagar() {
       observaciones,
       orden_compra: ordenCompra,
       guia_remision: guiaRemision,
+      tipo_pago_id: tieneCredito ? '2' : '1',
+      es_credito: tieneCredito,
+      credito_config: tieneCredito ? creditoConfig : null,
       pagos: pagos.map((p) => {
         const esEfectivo = (p.metodo_nombre || '').toUpperCase().includes('EFECTIVO')
         return {
@@ -470,8 +599,10 @@ export default function Pagar() {
 
     if (res.success) {
       toast.success(
-        'Venta procesada con éxito',
-        `Comprobante emitido correctamente por S/. ${totales.total.toFixed(2)}`
+        tieneCredito ? 'Venta al crédito registrada' : 'Venta procesada con éxito',
+        tieneCredito
+          ? `Comprobante emitido al crédito (${creditoConfig?.cant_cuotas || 1} cuota(s)) y registrado en Cuentas por Cobrar.`
+          : `Comprobante emitido correctamente por S/. ${totales.total.toFixed(2)}`
       )
       clearVenta()
       navigate('/vender', { state: null, replace: true })
@@ -510,6 +641,8 @@ export default function Pagar() {
             <DetallePagosList
               pagos={pagos}
               tipoDocumento={tipoDocumento}
+              creditoConfig={creditoConfig}
+              onEditCredito={() => setIsCreditoModalOpen(true)}
               onUpdateMontoPago={handleUpdateMontoPago}
               onUpdateReferenciaPago={handleUpdateReferenciaPago}
               onRemovePago={handleRemovePago}
@@ -524,7 +657,7 @@ export default function Pagar() {
               </span>
               {totalPagado >= totales.total && totales.total > 0 && (
                 <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">
-                  Pago completo
+                  {tieneCredito ? 'Crédito configurado' : 'Pago completo'}
                 </span>
               )}
             </div>
@@ -534,6 +667,9 @@ export default function Pagar() {
               onSelectMetodo={handleSelectMetodoCarrusel}
               selectedMetodos={pagos}
               isPagoCompleto={totalPagado >= totales.total && totales.total > 0}
+              esClienteReal={esClienteReal}
+              tieneCredito={tieneCredito}
+              tieneContado={tieneContado}
             />
           </div>
 
@@ -644,6 +780,19 @@ export default function Pagar() {
         isOpen={isAgregarProductoOpen}
         onClose={() => setIsAgregarProductoOpen(false)}
         onAgregarItem={handleAgregarProducto}
+      />
+
+      {/* ── MODAL AUXILIAR: Configuración de Pago al Crédito ── */}
+      <ConfigurarCreditoModal
+        isOpen={isCreditoModalOpen}
+        onClose={() => {
+          setIsCreditoModalOpen(false)
+          setPendingMetodoCredito(null)
+        }}
+        cliente={cliente}
+        totalVenta={totales.total}
+        initialConfig={creditoConfig}
+        onConfirm={handleConfirmCreditoConfig}
       />
     </div>
   )

@@ -160,11 +160,72 @@ export function calcularSubtotalItem(cantidad = 0, precioUnitario = 0, descuento
   return Number((totalScaled / FACTOR_MONETARIO).toFixed(2))
 }
 
+export function getFechaLimaIso(dateInput = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(dateInput)
+}
+
+export function addDaysIso(dateStr, days) {
+  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Calcula cronograma de cuotas al crédito operando en céntimos enteros (R169).
+ */
+export function calcularCronogramaCredito({ totalVisual, cantDiasCredito, cantCuotas, fechaEmision }) {
+  const totalNum = Number(totalVisual)
+  const dias = Number(cantDiasCredito)
+  const n = Number(cantCuotas)
+
+  if (!Number.isFinite(totalNum) || totalNum <= 0) {
+    return { valid: false, error: 'El total de la venta debe ser mayor a S/ 0.00.', cuotas: [] }
+  }
+  if (!Number.isInteger(dias) || dias < 1) {
+    return { valid: false, error: 'La cantidad de días debe ser un entero mayor o igual a 1.', cuotas: [] }
+  }
+  if (!Number.isInteger(n) || n < 1) {
+    return { valid: false, error: 'La cantidad de cuotas debe ser un entero mayor o igual a 1.', cuotas: [] }
+  }
+
+  const totalInt = Math.round(totalNum * 100)
+  const cuotaBase = Math.floor(totalInt / n)
+  if (cuotaBase < 1) {
+    return { valid: false, error: 'El monto por cuota no puede ser menor a S/ 0.01.', cuotas: [] }
+  }
+
+  const fechaBase = fechaEmision ? String(fechaEmision).slice(0, 10) : getFechaLimaIso()
+  const resto = totalInt - cuotaBase * n
+  const cuotas = []
+
+  for (let i = 1; i <= n; i++) {
+    const d = i === n ? dias : Math.max(1, Math.round((dias * i) / n))
+    const montoInt = i === n ? cuotaBase + resto : cuotaBase
+    cuotas.push({
+      numero_cuota: i,
+      fecha_programada: addDaysIso(fechaBase, d),
+      monto: Number((montoInt / 100).toFixed(2))
+    })
+  }
+
+  return {
+    valid: true,
+    error: null,
+    cant_dias_credito: dias,
+    cant_cuotas: n,
+    fecha_vencimiento: cuotas[cuotas.length - 1]?.fecha_programada || fechaBase,
+    cuotas
+  }
+}
+
 export default {
   TASA_IGV,
   MONTO_ICBPER,
   FACTOR_MONETARIO,
   getGrupoAfectacion,
   calcularTotalesVenta,
-  calcularSubtotalItem
+  calcularSubtotalItem,
+  getFechaLimaIso,
+  addDaysIso,
+  calcularCronogramaCredito
 }
