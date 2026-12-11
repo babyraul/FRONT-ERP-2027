@@ -71,13 +71,48 @@ export const productoController = {
     }
   },
 
-  updatePreciosMasivo: async (items = []) => {
+  getCatalogosCargaMasiva: async () => {
     try {
-      const response = await api.put('/productos/precios/masivo', { items })
-      return { success: true, data: response.data?.data || response.data }
+      const response = await api.get('/productos/carga-masiva/catalogos')
+      return { success: true, data: response.data?.data || {} }
     } catch (error) {
-      console.error('Error al actualizar precios masivamente:', error)
-      return { success: false, error: error.response?.data?.message || 'Error al actualizar precios' }
+      console.error('Error al obtener catálogos de carga masiva:', error)
+      return {
+        success: false,
+        data: {},
+        error: error.response?.data?.message || 'Error al obtener catálogos de carga masiva'
+      }
+    }
+  },
+
+  validarCargaMasiva: async ({ rows = [], almacen_id = null } = {}) => {
+    try {
+      const response = await api.post('/productos/carga-masiva/validar', { rows, almacen_id })
+      return { success: true, data: response.data?.data || {} }
+    } catch (error) {
+      console.error('Error al validar carga masiva de productos:', error)
+      return {
+        success: false,
+        error: error.response?.data?.message || 'Error al validar el archivo de productos'
+      }
+    }
+  },
+
+  ejecutarCargaMasiva: async ({ rows = [], almacen_id = null } = {}, idempotencyKey = null) => {
+    try {
+      const headers = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}
+      const response = await api.post('/productos/carga-masiva', { rows, almacen_id }, { headers })
+      return {
+        success: true,
+        message: response.data?.message || 'Carga masiva completada',
+        data: response.data?.data || {}
+      }
+    } catch (error) {
+      console.error('Error al ejecutar carga masiva de productos:', error)
+      return {
+        success: false,
+        error: error.response?.data?.message || 'Error al importar productos'
+      }
     }
   }
 }

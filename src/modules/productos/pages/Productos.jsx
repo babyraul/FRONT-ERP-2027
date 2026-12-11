@@ -7,10 +7,10 @@ import {
   PencilIcon,
   TrashIcon,
   ArchiveBoxIcon,
-  TagIcon,
   ClipboardDocumentListIcon,
   ExclamationTriangleIcon,
   ArrowPathIcon,
+  ArrowUpTrayIcon,
   SparklesIcon
 } from '@heroicons/react/24/outline'
 import { useProductosStore } from '../../../store/useProductosStore.js'
@@ -18,6 +18,7 @@ import { productoController } from '../controllers/producto.js'
 import { exportToExcel, formatCurrency } from '../../../utils/exportExcel.js'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import ProductoModal from '../components/ProductoModal.jsx'
+import ProductoCargaMasivaModal from '../components/ProductoCargaMasivaModal.jsx'
 import StockKardexModal from '../../stock/components/StockKardexModal.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
@@ -43,6 +44,7 @@ export default function Productos() {
   const [busq, setBusq] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('activos') // 'activos' | 'inactivos' | 'todos'
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [cargaMasivaOpen, setCargaMasivaOpen] = useState(false)
   const [productoEdit, setProductoEdit] = useState(null)
   const [kardexModalOpen, setKardexModalOpen] = useState(false)
   const [kardexProducto, setKardexProducto] = useState(null)
@@ -536,15 +538,16 @@ export default function Productos() {
               </Link>
             </Can>
 
-            <Can I="editar" a="productos">
-              <Link
-                to="/precios"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
-                title="Gestión masiva de precios y listas"
+            <Can I="carga_masiva" a="productos">
+              <button
+                type="button"
+                onClick={() => setCargaMasivaOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+                title="Importación masiva de productos desde Excel"
               >
-                <TagIcon className="h-4 w-4" />
-                Precios Masivos
-              </Link>
+                <ArrowUpTrayIcon className="h-4 w-4" />
+                Carga Masiva
+              </button>
             </Can>
 
             <Can I="crear" a="productos">
@@ -603,6 +606,13 @@ export default function Productos() {
           onClose={() => setIsModalOpen(false)}
           producto={productoEdit}
           onSave={() => fetchProductos()}
+          variant="inline"
+        />
+      ) : cargaMasivaOpen ? (
+        <ProductoCargaMasivaModal
+          isOpen={cargaMasivaOpen}
+          onClose={() => setCargaMasivaOpen(false)}
+          onImportCompleted={() => fetchProductos()}
           variant="inline"
         />
       ) : kardexModalOpen ? (

@@ -101,7 +101,7 @@ FRONT/
         ├── manager/                  # Administración multi-tenant (empresas, sedes, almacenes, cajas, roles, usuarios, módulos, config)
         ├── movimientosAlmacen/       # Ingresos/salidas de almacén, lotes, crédito, auditoría e impresión
         ├── notificaciones/           # Campana y bandeja desplegable de notificaciones in-app
-        ├── productos/                # Catálogo de productos, presentaciones, precios masivos y consultador
+        ├── productos/                # Catálogo de productos, presentaciones, carga masiva y consultador
         ├── proveedores/              # Directorio de proveedores con consulta RUC SUNAT
         ├── reportes/                 # Generación y exportación de reportes a Excel
         ├── stock/                    # Saldos de stock actual, ajustes, carga masiva, reinicio y kárdex físico
@@ -136,8 +136,7 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 | `/dashboard` | `<Dashboard />` (`modules/dashboard`) | Dentro de `<Layout />` | Tarjetas KPI y gráficos estadísticos de ventas con Recharts. |
 | `/vender` | `<Vender />` (`modules/vender`) | Dentro de `<Layout />` | Punto de Venta (POS) para armado de carrito, combos y generación de pre-ventas. |
 | `/vender/pagar`, `/pagar` | `<Pagar />` (`modules/vender`) | Dentro de `<Layout />` | Liquidación y cobro multipago, selección de comprobante fiscal y emisión atómica. |
-| `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos y presentaciones, filtros, búsqueda y consulta de kárdex por ítem. |
-| `/precios` | `<PreciosMasivos />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.editar">` | Edición masiva atómica en grilla de listas de precios y descuentos por presentación. |
+| `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos, presentaciones, carga masiva Excel, filtros y kárdex por ítem. |
 | `/consulta-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.ver">` | Consultador rápido de precios y stock por código de barras o descripción. |
 | `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute>` (`consultar-precios.ver`) | Alias con inferencia dinámica de permiso para el consultador de precios. |
 | `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de combos promocionales, stock virtual dinámico y edición de componentes. |
@@ -265,7 +264,7 @@ Instancia centralizada de Axios en [`src/utils/api.js`](src/utils/api.js):
 | **`permisoController`** | [`src/modules/manager/controllers/permiso.js`](src/modules/manager/controllers/permiso.js) | `GET /permisos`, `POST /permisos`, `PUT /permisos/:id`, `DELETE /permisos/:id` |
 | **`configuracionController`** | [`src/modules/manager/controllers/configuracion.js`](src/modules/manager/controllers/configuracion.js) | `GET /configuraciones`, `POST /configuraciones`, `PUT /configuraciones/:id`, `DELETE /configuraciones/:id` |
 | **`cajaController`** *(Operativa)* | [`src/modules/caja/controllers/caja.js`](src/modules/caja/controllers/caja.js) | `GET /cajas/turnos`, `GET /cajas/turnos/activo`, `GET /cajas/turnos/:id`<br>`POST /cajas/turnos/apertura`, `POST /cajas/turnos/:id/cierre`<br>`GET /cajas/configuradas`, `GET /cajas`, `GET /tipos-metodo-pago`<br>`GET /cajas/turnos/:turnoId/movimientos`, `POST /cajas/turnos/:turnoId/movimientos`<br>`GET /cajas/turnos/:turnoId/arqueos`, `GET /cajas/movimientos/:movimientoId/arqueo`, `POST /cajas/turnos/:turnoId/arqueos` |
-| **`productoController`** | [`src/modules/productos/controllers/producto.js`](src/modules/productos/controllers/producto.js) | `GET /productos`, `GET /productos/:id`, `POST /productos`, `PUT /productos/:id`, `DELETE /productos/:id`<br>`GET /productos/:id/kardex`<br>`GET /productos/precios`, `PUT /productos/precios/masivo` |
+| **`productoController`** | [`src/modules/productos/controllers/producto.js`](src/modules/productos/controllers/producto.js) | `GET /productos`, `GET /productos/:id`, `POST /productos`, `PUT /productos/:id`, `DELETE /productos/:id`<br>`GET /productos/:id/kardex`, `GET /productos/precios`<br>`GET /productos/carga-masiva/catalogos`, `POST /productos/carga-masiva/validar`, `POST /productos/carga-masiva` |
 | **`combosController`** | [`src/modules/combos/controller/combos.js`](src/modules/combos/controller/combos.js) | `GET /combos`, `GET /combos/:id`, `POST /combos`, `PUT /combos/:id`, `PATCH /combos/:id`, `DELETE /combos/:id`<br>`GET /productos` *(búsqueda de componentes activos)* |
 | **`stockController`** | [`src/modules/stock/controllers/stock.js`](src/modules/stock/controllers/stock.js) | `GET /stock`, `GET /stock/kardex`<br>`POST /stock/ajuste`, `POST /stock/reiniciar-masivo`, `POST /stock/carga-masiva` |
 | **`movalmacenController`** | [`src/modules/movimientosAlmacen/controllers/movalmacen.js`](src/modules/movimientosAlmacen/controllers/movalmacen.js) | `GET /movalmacen`, `GET /movalmacen/catalogos`, `GET /movalmacen/:id`, `GET /movalmacen/:id/auditoria`<br>`POST /movalmacen`, `POST /movalmacen/desde-compra/:compraId`, `PATCH /movalmacen/:id`, `DELETE /movalmacen/:id`<br>`POST /movalmacen/:id/detalles`, `PUT /movalmacen/:id/detalles/bulk`, `DELETE /movalmacen/:id/detalles/:detId`<br>`POST /movalmacen/:id/procesar` |
@@ -304,7 +303,7 @@ Contraste actual entre las capacidades ya desplegadas en el backend (`BACK`) y s
 
 | Dominio / Capacidad en `BACK` | Estado en `FRONT` | Detalle Técnico |
 | :--- | :---: | :--- |
-| **Auth, Manager, Productos, Precios Masivos, Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales, Caja Turnos, Caja Chica (`/api/caja-chica`), Cuentas por Cobrar (`/api/cuecobrar`) y Cuentas por Pagar (`/api/cuepagar`)** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC, idempotencia y aislamiento multi-sede. |
+| **Auth, Manager, Productos (Carga Masiva), Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales, Caja Turnos, Caja Chica (`/api/caja-chica`), Cuentas por Cobrar (`/api/cuecobrar`) y Cuentas por Pagar (`/api/cuepagar`)** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC, idempotencia y aislamiento multi-sede. |
 | **Compras Enterprise y SIRE (`/api/compras`)** | ✅ **Operativo** | Módulo completo en `src/modules/compras/` con rutas `/compras` y `/listcompras`, importación XML UBL 2.1, SIRE, detracción SPOT, recepción en almacén, NC (07) y flujo inverso. |
 | **Kárdex Tributario Valorizado 13.1 (`/api/stock/tributario/*`)** | 🚧 **Pendiente UI** | `FRONT/src/modules/stock` cubre saldos y kárdex físico; falta pestaña/vista para valorización PEPS/Promedio, periodos y exportación PLE 13.1. |
 | **Transferencias en Tránsito (`/api/movalmacen/:id/despachar`, `recepcionar`, `revertir-transito`)** | 🚧 **Parcial** | `MovimientosAlmacen` gestiona ingresos, salidas, procesamiento, lotes y auditoría; falta conectar las 3 acciones de tránsito en `movalmacenController`. |
