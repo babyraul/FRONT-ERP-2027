@@ -326,9 +326,9 @@ export function Almacenes() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar almacén?"
-        message="El almacén quedará inactivo y podrá reactivarse editándolo."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Almacén"
+        message="El almacén quedará suspendido (inactivo) y podrá reactivarse editándolo."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

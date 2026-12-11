@@ -386,9 +386,9 @@ export default function Roles() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar rol?"
-        message="El rol quedará inactivo y podrá reactivarse editándolo."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Rol"
+        message="El rol quedará suspendido (inactivo) y podrá reactivarse editándolo."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

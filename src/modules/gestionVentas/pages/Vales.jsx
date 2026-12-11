@@ -691,7 +691,16 @@ export default function Vales() {
           </>
         }
       />
-
+      {/* ── TARJETAS DE RESUMEN DE TOTALES (2 decimales exactos en moneda base) ── */}
+      {canSeeTotalOnVales && (
+        <KpiSummary
+          items={[
+            { label: 'Total de Seleccionados', value: totales.totalSelectedStr, prefix: 'S/', tone: 'teal' },
+            { label: 'Total de Emitidos', value: totales.totalEmitidosStr, prefix: 'S/', tone: 'muted' },
+            { label: 'Total de Todos los Vales', value: totales.totalGeneralStr, prefix: 'S/', tone: 'default' }
+          ]}
+        />
+      )}
       {/* ── ACCIONES DE SELECCIÓN RÁPIDA EN LOTE (RN-04 / RN-05) ── */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {hasEditPerm && (
@@ -729,17 +738,6 @@ export default function Vales() {
         )}
       </div>
 
-      {/* ── TARJETAS DE RESUMEN DE TOTALES (2 decimales exactos en moneda base) ── */}
-      {canSeeTotalOnVales && (
-        <KpiSummary
-          items={[
-            { label: 'Total de Seleccionados', value: totales.totalSelectedStr, prefix: 'S/', tone: 'teal' },
-            { label: 'Total de Emitidos', value: totales.totalEmitidosStr, prefix: 'S/', tone: 'muted' },
-            { label: 'Total de Todos los Vales', value: totales.totalGeneralStr, prefix: 'S/', tone: 'default' }
-          ]}
-        />
-      )}
-
       {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
       {isModalOpen ? (
         <VentaDetalleModal
@@ -772,6 +770,7 @@ export default function Vales() {
               setValeParaAnular(null)
             }
           }}
+          variant="modal"
           title={`Anular Vale: ${valeParaAnular.serie}-${valeParaAnular.correlativo || ''}`}
           size="md"
         >

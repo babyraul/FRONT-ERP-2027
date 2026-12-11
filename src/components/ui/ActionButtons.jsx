@@ -114,8 +114,8 @@ export function EditRowButton({ title = 'Editar', className = '', ...props }) {
   )
 }
 
-// Eliminar / Inactivar / Anular (Rojo, estándar de Proveedores/Clientes)
-export function DeleteRowButton({ title = 'Eliminar', className = '', ...props }) {
+// Suspender / Inactivar / Anular (Rojo, estándar de Proveedores/Clientes)
+export function DeleteRowButton({ title = 'Suspender', className = '', ...props }) {
   return (
     <button
       type="button"

@@ -357,9 +357,9 @@ export function Sucursales() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar sucursal?"
-        message="La sucursal quedará inactiva y podrá reactivarse editándola."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Sucursal"
+        message="La sucursal quedará suspendida (inactiva) y podrá reactivarse editándola."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

@@ -179,7 +179,7 @@ export default function Combos() {
               {isActivo ? (
                 <DeleteRowButton
                   onClick={() => handleSolicitarInactivar(combo)}
-                  title="Inactivar / Dar de baja el combo"
+                  title="Suspender combo"
                 />
               ) : (
                 <ReactivateRowButton
@@ -389,7 +389,7 @@ export default function Combos() {
         />
       )}
 
-      {/* MODAL CONFIRMACIÓN DE INACTIVACIÓN / DAR DE BAJA (Nunca eliminación de BD) */}
+      {/* MODAL CONFIRMACIÓN DE SUSPENSIÓN (Nunca eliminación física) */}
       <Modal
         isOpen={inactivarModalOpen}
         onClose={() => {
@@ -398,9 +398,10 @@ export default function Combos() {
             setComboAInactivar(null)
           }
         }}
-        title="Confirmar Baja de Combo"
+        variant="modal"
+        title="Confirmar Suspensión de Combo"
         size="md"
-        confirmText={isInactivating ? 'Inactivando...' : 'Sí, dar de baja'}
+        confirmText={isInactivating ? 'Suspendiendo...' : 'Sí, suspender'}
         cancelText="Cancelar"
         isProcessing={isInactivating}
         onConfirm={handleConfirmarInactivar}
@@ -412,10 +413,10 @@ export default function Combos() {
             </div>
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white">
-                ¿Está seguro de dar de baja este combo?
+                ¿Está seguro de suspender este combo?
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                El combo <strong>&quot;{comboAInactivar?.nombre || comboAInactivar?.Nombre}&quot;</strong> pasará al estado <strong>Inactivo</strong> y ya no se mostrará como opción disponible para facturación rápida en la pantalla de ventas. Podrás reactivarlo en cualquier momento.
+                El combo <strong>&quot;{comboAInactivar?.nombre || comboAInactivar?.Nombre}&quot;</strong> pasará al estado <strong>Inactivo</strong> (suspendido) y ya no se mostrará como opción disponible para facturación rápida en la pantalla de ventas. Podrás reactivarlo en cualquier momento.
               </p>
             </div>
           </div>

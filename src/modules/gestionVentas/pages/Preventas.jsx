@@ -45,7 +45,7 @@ export default function Preventas() {
 
   // Permisos según especificación
   // RN-05 / RN-06: tienePermisoCaja permite procesar / cobrar.
-  const tienePermisoCaja = hasPermission('caja.editar') || hasPermission('cajas.editar') || hasPermission('ventas.crear') || hasPermission('caja.ver')
+  const tienePermisoCaja = hasPermission('cajas.ver') || hasPermission('cajas.editar') || hasPermission('caja.editar') || hasPermission('ventas.crear') || hasPermission('caja.ver')
   const canUpdate = hasPermission('gespreventas.editar') || hasPermission('preventas.editar') || hasPermission('vender.crear')
   const canDelete = hasPermission('gespreventas.eliminar') || hasPermission('preventas.eliminar')
 
@@ -459,6 +459,7 @@ export default function Preventas() {
             setPreventaParaAnular(null)
           }
         }}
+        variant="modal"
         title="¿Desea anular esta pre-venta?"
         subtitle={
           preventaParaAnular

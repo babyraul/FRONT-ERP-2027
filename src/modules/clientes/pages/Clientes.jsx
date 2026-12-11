@@ -110,12 +110,12 @@ export default function Clientes() {
     setIsDeleting(false)
 
     if (res.success) {
-      toast.success(res.message || 'Cliente eliminado correctamente')
+      toast.success(res.message || 'Cliente suspendido correctamente')
       setEliminarModalOpen(false)
       setClienteAEliminar(null)
       loadClientes()
     } else {
-      toast.error(res.message || 'Error al eliminar el cliente')
+      toast.error(res.message || 'Error al suspender el cliente')
     }
   }
 
@@ -140,7 +140,7 @@ export default function Clientes() {
 
   // Columnas para TanStack DataTable
   const columns = useMemo(() => [
-,
+    ,
     {
       id: 'acciones',
       header: 'Acciones',
@@ -155,7 +155,7 @@ export default function Clientes() {
           <Can I="eliminar" a="clientes">
             <DeleteRowButton
               onClick={() => handleSolicitarEliminar(row.original)}
-              title="Eliminar Cliente"
+              title="Suspender Cliente"
             />
           </Can>
         </ActionCell>
@@ -168,7 +168,7 @@ export default function Clientes() {
       header: 'Documento',
       cell: ({ row }) => {
         const c = row.original
-        const badgeColor = c.tipo_documento_id === '6' 
+        const badgeColor = c.tipo_documento_id === '6'
           ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800'
           : 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800'
 
@@ -328,7 +328,7 @@ export default function Clientes() {
         <DataTable data={clientes} columns={columns} pagination={true} loading={isLoading} />
       )}
 
-      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE ELIMINACIÓN ── */}
+      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE SUSPENSIÓN ── */}
       <Modal
         isOpen={eliminarModalOpen}
         onClose={() => {
@@ -337,9 +337,10 @@ export default function Clientes() {
             setClienteAEliminar(null)
           }
         }}
-        title="Confirmar Eliminación de Cliente"
+        variant="modal"
+        title="Confirmar Suspensión de Cliente"
         size="md"
-        confirmText={isDeleting ? 'Eliminando...' : 'Sí, eliminar'}
+        confirmText={isDeleting ? 'Suspendiendo...' : 'Sí, suspender'}
         cancelText="Cancelar"
         isProcessing={isDeleting}
         onConfirm={handleConfirmarEliminar}
@@ -351,10 +352,10 @@ export default function Clientes() {
             </div>
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white">
-                ¿Está seguro de eliminar a este cliente?
+                ¿Está seguro de suspender a este cliente?
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                El cliente <strong>&quot;{clienteAEliminar?.nombre_razon_social}&quot;</strong> ({clienteAEliminar?.numero_documento}) será dado de baja del directorio. Esta acción puede afectar la emisión rápida de comprobantes si tiene transacciones recientes asociadas.
+                El cliente <strong>&quot;{clienteAEliminar?.nombre_razon_social}&quot;</strong> ({clienteAEliminar?.numero_documento}) pasará al estado <strong>Inactivo</strong> (suspendido) y no estará disponible para nuevas operaciones. Podrás reactivarlo en cualquier momento.
               </p>
             </div>
           </div>

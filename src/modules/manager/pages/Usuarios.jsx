@@ -388,9 +388,9 @@ export default function Usuarios() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar usuario?"
-        message="El usuario quedará inactivo y no podrá iniciar sesión hasta reactivarlo."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Usuario"
+        message="El usuario quedará suspendido (inactivo) y no podrá iniciar sesión hasta reactivarlo."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

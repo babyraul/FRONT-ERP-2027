@@ -18,6 +18,7 @@ import { Combos } from '../modules/combos'
 import { CuentasPorCobrar } from '../modules/cuentasPorCobrar'
 import { CuentasPorPagar } from '../modules/cuentasPorPagar'
 import { CajaChica } from '../modules/cajaChica'
+import { Compras } from '../modules/compras'
 import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, Comunicaciones } from '../modules/manager'
 
 export const router = createBrowserRouter([
@@ -45,8 +46,10 @@ export const router = createBrowserRouter([
       { path: 'movalmacen', element: <ProtectedRoute><MovimientosAlmacen /></ProtectedRoute> },
       // { path: 'kardexprod', element: <ProtectedRoute requirePermission="kardexprod.ver"><Stock /></ProtectedRoute> },
       { path: 'clientes', element: <ProtectedRoute><Clientes /></ProtectedRoute> },
-      { path: 'caja', element: <ProtectedRoute><Caja /></ProtectedRoute> },
+      { path: 'cajas', element: <ProtectedRoute requirePermission="cajas.ver"><Caja /></ProtectedRoute> },
       { path: 'caja-chica', element: <ProtectedRoute requirePermission="caja_chica.ver"><CajaChica /></ProtectedRoute> },
+      { path: 'compras', element: <ProtectedRoute requirePermission="listcompras.ver"><Compras /></ProtectedRoute> },
+      { path: 'listcompras', element: <ProtectedRoute requirePermission="listcompras.ver"><Compras /></ProtectedRoute> },
       { path: 'listventas', element: <Ventas /> },
       { path: 'facturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
       { path: 'listfacturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
@@ -66,7 +69,7 @@ export const router = createBrowserRouter([
       { path: 'empresas', element: <ProtectedRoute><Empresas /></ProtectedRoute> },
       { path: 'sucursales', element: <ProtectedRoute><Sucursales /></ProtectedRoute> },
       { path: 'almacenes', element: <ProtectedRoute><Almacenes /></ProtectedRoute> },
-      { path: 'cajas', element: <ProtectedRoute><Cajas /></ProtectedRoute> },
+      { path: 'caja', element: <ProtectedRoute requirePermission="caja.ver"><Cajas /></ProtectedRoute> },
       { path: 'modulos', element: <ProtectedRoute><Modulos /></ProtectedRoute> },
       { path: 'roles', element: <ProtectedRoute><Roles /></ProtectedRoute> },
       { path: 'permisos', element: <ProtectedRoute requirePermission="roles.ver"><PermisosEspeciales /></ProtectedRoute> },

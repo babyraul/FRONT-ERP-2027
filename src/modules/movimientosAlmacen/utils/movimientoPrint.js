@@ -66,14 +66,19 @@ export function imprimirTicketMovimiento({ movimiento, detalles = [], empresa = 
     })
     .join('')
 
+  const esTransferencia = Boolean(movimiento.id_almacen_origen)
   const html = `
     <div class="center bold">${empresa.razon_social || 'MOVIMIENTO DE ALMACÉN'}</div>
     <div class="center">${movimiento.almacen_nombre || ''}</div>
     <div class="line"></div>
-    <div><span class="bold">Tipo:</span> ${movimiento.tipo_movimiento === 1 ? 'INGRESO' : 'SALIDA'}</div>
+    <div><span class="bold">Tipo:</span> ${esTransferencia ? 'TRANSFERENCIA' : movimiento.tipo_movimiento === 1 ? 'INGRESO' : 'SALIDA'}</div>
     <div><span class="bold">Doc:</span> ${movimiento.nro_documento_sunat || movimiento.numero || '-'}</div>
     <div><span class="bold">Fecha:</span> ${String(movimiento.fecha_movimiento || '').slice(0, 10)}</div>
-    <div><span class="bold">Proveedor:</span> ${movimiento.proveedor_nombre || '-'}</div>
+    ${
+      esTransferencia
+        ? `<div><span class="bold">Origen:</span> ${movimiento.almacen_origen_nombre || '-'}</div><div><span class="bold">Destino:</span> ${movimiento.almacen_destino_nombre || movimiento.almacen_nombre || '-'}</div>`
+        : `<div><span class="bold">Proveedor:</span> ${movimiento.proveedor_nombre || '-'}</div>`
+    }
     <div class="line"></div>
     <table>
       <thead>
@@ -118,7 +123,11 @@ export function imprimirPdfMovimiento({ movimiento, detalles = [], empresa = {} 
       </div>
     </div>
     <div class="line"></div>
-    <div><span class="bold">Proveedor:</span> ${movimiento.proveedor_nombre || '-'} (${movimiento.proveedor_ruc || '-'})</div>
+    ${
+      movimiento.id_almacen_origen
+        ? `<div><span class="bold">Ruta:</span> ${movimiento.almacen_origen_nombre || '-'} → ${movimiento.almacen_destino_nombre || movimiento.almacen_nombre || '-'}</div>`
+        : `<div><span class="bold">Proveedor:</span> ${movimiento.proveedor_nombre || '-'} (${movimiento.proveedor_ruc || '-'})</div>`
+    }
     <div><span class="bold">Fecha:</span> ${String(movimiento.fecha_movimiento || '').slice(0, 10)}</div>
     <div><span class="bold">Glosa:</span> ${movimiento.observacion || '-'}</div>
     <table>
@@ -142,12 +151,14 @@ export function imprimirPdfMovimiento({ movimiento, detalles = [], empresa = {} 
 export function exportarExcelMovimientos(items = []) {
   const rows = items.map((m) => ({
     Estado: m.estado,
-    Tipo: m.tipo_movimiento === 1 ? 'Ingreso' : 'Salida',
+    Tipo: m.id_almacen_origen ? 'Transferencia' : m.tipo_movimiento === 1 ? 'Ingreso' : 'Salida',
     Codigo: m.numero || '',
     Fecha: String(m.fecha_movimiento || '').slice(0, 10),
     Numero_Doc: m.nro_documento_sunat || '-',
     Tipo_Doc: m.tipo_comprobante_desc || '',
-    Proveedor: m.proveedor_nombre || '',
+    Proveedor_o_Ruta: m.id_almacen_origen
+      ? `${m.almacen_origen_nombre || 'Origen'} -> ${m.almacen_destino_nombre || 'Destino'}`
+      : m.proveedor_nombre || '',
     Total_Inafectas: Number(m.total_inafectos || 0).toFixed(2),
     Total_Exoneradas: Number(m.total_exoneradas || 0).toFixed(2),
     Total: Number(m.total || 0).toFixed(2),

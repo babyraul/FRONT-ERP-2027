@@ -8,7 +8,8 @@ import {
   KeyIcon, 
   UsersIcon,
   Squares2X2Icon,
-  ChatBubbleLeftRightIcon
+  ChatBubbleLeftRightIcon,
+  BanknotesIcon
 } from '@heroicons/react/24/outline'
 
 const iconMap = {
@@ -18,7 +19,8 @@ const iconMap = {
   'ROLES': KeyIcon,
   'USUARIOS': UsersIcon,
   'MODULOS': Squares2X2Icon,
-  'COMUNICACIONES': ChatBubbleLeftRightIcon
+  'COMUNICACIONES': ChatBubbleLeftRightIcon,
+  'CAJA': BanknotesIcon
 }
 
 export default function Configuracion() {

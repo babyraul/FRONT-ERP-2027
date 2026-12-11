@@ -418,9 +418,9 @@ export function Empresas() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar empresa?"
-        message="La empresa quedará inactiva y podrá reactivarse editándola."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Empresa"
+        message="La empresa quedará suspendida (inactiva) y podrá reactivarse editándola."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

@@ -343,7 +343,7 @@ export function Cajas() {
                       </span>
                     )}
                     <div className="flex items-center ml-1 border-l border-slate-200 dark:border-slate-700 pl-1.5 gap-1">
-                      <Can I="editar" a="cajas">
+                      <Can I="editar" a="caja">
                         <button
                           type="button"
                           onClick={() => handleOpenEditSerie(s)}
@@ -354,7 +354,7 @@ export function Cajas() {
                         </button>
                       </Can>
                       {s.activo ? (
-                        <Can I="eliminar" a="cajas">
+                        <Can I="eliminar" a="caja">
                           <button
                             type="button"
                             onClick={() => handleSolicitarEstadoSerie(s, false)}
@@ -365,7 +365,7 @@ export function Cajas() {
                           </button>
                         </Can>
                       ) : (
-                        <Can I="editar" a="cajas">
+                        <Can I="editar" a="caja">
                           <button
                             type="button"
                             onClick={() => handleSolicitarEstadoSerie(s, true)}
@@ -409,7 +409,7 @@ export function Cajas() {
             <ActionCell>
               <Can
                 I="editar"
-                a="cajas"
+                a="caja"
                 fallback={
                   <button
                     disabled
@@ -429,7 +429,7 @@ export function Cajas() {
               {grupo.activo ? (
                 <Can
                   I="eliminar"
-                  a="cajas"
+                  a="caja"
                   fallback={
                     <button
                       disabled
@@ -446,7 +446,7 @@ export function Cajas() {
                   />
                 </Can>
               ) : (
-                <Can I="editar" a="cajas">
+                <Can I="editar" a="caja">
                   <ReactivateRowButton
                     onClick={() => handleSolicitarEstadoGrupo(grupo, true)}
                     title="Reactivar caja y todas sus series"
@@ -486,7 +486,7 @@ export function Cajas() {
               label="Excel"
               title="Exportar listado de cajas y series a Excel"
             />
-            <Can I="crear" a="cajas">
+            <Can I="crear" a="caja">
               <NewButton onClick={handleOpenNew} label="Nueva Caja" title="Registrar nueva Caja" />
             </Can>
           </>
@@ -652,21 +652,21 @@ export function Cajas() {
 
                     {/* Acciones de la Caja completa */}
                     <ActionCell className="shrink-0">
-                      <Can I="editar" a="cajas">
+                      <Can I="editar" a="caja">
                         <EditRowButton
                           onClick={() => handleOpenManageGrupo(grupo)}
                           title="Gestionar caja y sus series"
                         />
                       </Can>
                       {tieneActivo ? (
-                        <Can I="eliminar" a="cajas">
+                        <Can I="eliminar" a="caja">
                           <DeleteRowButton
                             onClick={() => handleSolicitarEstadoGrupo(grupo, false)}
                             title="Inactivar caja y todas sus series"
                           />
                         </Can>
                       ) : (
-                        <Can I="editar" a="cajas">
+                        <Can I="editar" a="caja">
                           <ReactivateRowButton
                             onClick={() => handleSolicitarEstadoGrupo(grupo, true)}
                             title="Reactivar caja y todas sus series"
@@ -735,7 +735,7 @@ export function Cajas() {
                             </div>
 
                             <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2">
-                              <Can I="editar" a="cajas">
+                              <Can I="editar" a="caja">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditSerie(s)}
@@ -746,7 +746,7 @@ export function Cajas() {
                                 </button>
                               </Can>
                               {s.activo ? (
-                                <Can I="eliminar" a="cajas">
+                                <Can I="eliminar" a="caja">
                                   <button
                                     type="button"
                                     onClick={() => handleSolicitarEstadoSerie(s, false)}
@@ -757,7 +757,7 @@ export function Cajas() {
                                   </button>
                                 </Can>
                               ) : (
-                                <Can I="editar" a="cajas">
+                                <Can I="editar" a="caja">
                                   <button
                                     type="button"
                                     onClick={() => handleSolicitarEstadoSerie(s, true)}
@@ -811,10 +811,10 @@ export function Cajas() {
           confirmTarget?.mode === 'grupo'
             ? confirmTarget.activo
               ? 'Confirmar Reactivación de Caja'
-              : 'Confirmar Inactivación de Caja'
+              : 'Confirmar Suspensión de Caja'
             : confirmTarget?.activo
               ? 'Confirmar Reactivación de Serie'
-              : 'Confirmar Baja de Serie de Facturación'
+              : 'Confirmar Suspensión de Serie de Facturación'
         }
         size="md"
         confirmText={
@@ -822,7 +822,7 @@ export function Cajas() {
             ? 'Procesando...'
             : confirmTarget?.activo
               ? 'Sí, reactivar'
-              : 'Sí, inactivar'
+              : 'Sí, suspender'
         }
         cancelText="Cancelar"
         isProcessing={isUpdatingStatus}
@@ -839,10 +839,10 @@ export function Cajas() {
                   {confirmTarget.mode === 'grupo'
                     ? confirmTarget.activo
                       ? `¿Reactivar la caja "${confirmTarget.item.nombre}"?`
-                      : `¿Inactivar la caja "${confirmTarget.item.nombre}"?`
+                      : `¿Está seguro de suspender la caja "${confirmTarget.item.nombre}"?`
                     : confirmTarget.activo
                       ? `¿Reactivar la serie "${confirmTarget.item.serie}"?`
-                      : `¿Está seguro de inactivar la serie "${confirmTarget.item.serie}"?`}
+                      : `¿Está seguro de suspender la serie "${confirmTarget.item.serie}"?`}
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                   {confirmTarget.mode === 'grupo' ? (

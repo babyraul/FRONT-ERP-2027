@@ -439,9 +439,9 @@ export function Modulos() {
         isOpen={!!confirmId}
         onClose={() => !confirmLoading && setConfirmId(null)}
         onConfirm={confirmDelete}
-        title="¿Inactivar módulo?"
-        message="El módulo quedará inactivo y podrá reactivarse editándolo."
-        confirmText="Inactivar"
+        title="Confirmar Suspensión de Módulo"
+        message="El módulo quedará suspendido (inactivo) y podrá reactivarse editándolo."
+        confirmText="Sí, suspender"
         variant="warning"
         isLoading={confirmLoading}
       />

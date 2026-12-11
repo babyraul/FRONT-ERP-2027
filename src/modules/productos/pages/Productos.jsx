@@ -627,7 +627,7 @@ export default function Productos() {
         />
       )}
 
-      {/* Modal Confirmación de Baja / Inactivación (Modal flotante contextual) */}
+      {/* Modal Confirmación de Suspensión (Modal flotante contextual) */}
       <Modal
         isOpen={bajaModalOpen}
         onClose={() => {
@@ -636,9 +636,10 @@ export default function Productos() {
             setProductoABajar(null)
           }
         }}
-        title="Confirmar Baja de Producto"
+        variant="modal"
+        title="Confirmar Suspensión de Producto"
         size="md"
-        confirmText={isDeleting ? 'Inactivando...' : 'Sí, dar de baja'}
+        confirmText={isDeleting ? 'Suspendiendo...' : 'Sí, suspender'}
         cancelText="Cancelar"
         isProcessing={isDeleting}
         onConfirm={handleConfirmarBaja}
@@ -647,7 +648,7 @@ export default function Productos() {
           <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50">
             <ExclamationTriangleIcon className="h-6 w-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-              <p className="font-bold">¿Está seguro de dar de baja este producto?</p>
+              <p className="font-bold">¿Está seguro de suspender este producto?</p>
               <p className="mt-1">
                 El producto dejará de estar disponible para nuevas ventas en caja y catálogo activo, pero su historial de kárdex, stock y comprobantes pasados se preservarán intactos.
               </p>

@@ -2,7 +2,7 @@
 
 > **Enfoque de Negocio:** ERP Multi-Tenant para **Markets y Comercios de Productos Terminados**, con arquitectura escalable (Multi-Empresa, Multi-Sucursal, Multi-Almacén, POS de alta concurrencia, Facturación/SIRE SUNAT, Kárdex Tributario 13.1 y Tesorería).  
 > **Propósito del Documento:** Registro vivo de seguimiento para conciliar el estado real entre **Base de Datos**, **Backend (`BACK`)**, **Frontend (`FRONT`)**, **Reglas de Negocio (`ReglasERP.txt`)**, **RBAC** y **Pruebas Automatizadas** a medida que avanza el desarrollo.  
-> **Última Conciliación:** `2026-12-10`
+> **Última Conciliación:** `2026-12-11`
 
 ---
 
@@ -12,7 +12,7 @@
 | :--- | :--- | :---: | :--- |
 | **Base de Datos** | PostgreSQL 18 + Drizzle ORM | 🟢 **Consolidado** | Esquema unificado en `BACK/src/db/schema.js` y `FRONT/ERPEstructuraDB.txt` (`0000`–`0002_cuentas_por_cobrar.sql`). |
 | **Backend (`BACK`)** | Node.js + Fastify v4 + Zod + Vitest | 🟢 **Muy Avanzado** | 14 módulos DDD operativos, workers Outbox/Alertas/Expiración, idempotencia HTTP (`Idempotency-Key`) y `FOR UPDATE`. |
-| **Frontend (`FRONT`)** | React 18 + Vite 5 + Tailwind + Zustand + TanStack Table | 🟡 **En Conciliación** | POS, Ventas, Vales, Preventas, Catálogo, Stock, Movimientos, Caja, CxC y CxP operativos; faltan UIs de Compras, Caja Chica, Kárdex Tributario 13.1 y Monitor WhatsApp. |
+| **Frontend (`FRONT`)** | React 18 + Vite 5 + Tailwind + Zustand + TanStack Table | 🟡 **En Conciliación** | POS, Ventas, Vales, Preventas, Catálogo, Stock, Movimientos, Caja, Caja Chica, Compras/SIRE, CxC y CxP operativos; faltan UIs de Kárdex Tributario 13.1 y Monitor WhatsApp. |
 | **Documentación** | `ReglasERP.txt` (`R01`–`R180`), `backend_index.md`, `frontend_index.md` | 🟢 **Actualizado** | Índices de `BACK` y `FRONT` recién sincronizados con la estructura real del código. |
 
 ---
@@ -30,7 +30,7 @@
 | 5 | **Productos, Presentaciones y Precios Masivos** | ✅ | ✅ `productos/` | ✅ `productos/` (`/productos`, `/precios`, `/consulta-precios`) | `R16`, `R114`–`R127`, `R134`–`R141`, `R174`, `R176` | `conciliacion.almacen_productos.test.js` | ✅ **Conciliado** |
 | 6 | **Combos Promocionales** | ✅ | ✅ `combos/` | ✅ `combos/` (`/combos`) | `R18`–`R19`, `R23`, `R123`, `R138` | — | ✅ **Conciliado** |
 | 7 | **Stock Operativo y Kárdex Físico** | ✅ | ✅ `stock/` | ✅ `stock/` (`/stock`) | `R20`–`R23`, `R113`–`R120`, `R175` | `conciliacion.almacen_productos.test.js` | ✅ **Conciliado** |
-| 8 | **Movimientos de Almacén, Lotes y Tránsito** | ✅ | ✅ `movimientosAlmacen/` | 🟡 `movimientosAlmacen/` (`/movalmacen`) | `R24`, `R49`, `R55`, `R64` | `conciliacion.almacen_productos.test.js` | 🟡 **Falta conectar 3 acciones de tránsito en UI** |
+| 8 | **Movimientos de Almacén, Lotes y Tránsito** | ✅ | ✅ `movimientosAlmacen/` | ✅ `movimientosAlmacen/` (`/movalmacen`) | `R24`, `R49`, `R54`, `R55`, `R64`, `R124`, `R125`, `R136`–`R139` | `movimientosAlmacen.routes.test.js` · `MovimientosAlmacen.test.jsx` | ✅ **Conciliado** |
 | 9 | **Kárdex Tributario Valorizado (Formato 13.1)** | ✅ | ✅ `stock/` + `kardexTributarioWorker` | 🚧 *(Pendiente UI)* | `R97`–`R112` | `kardex.tributario.test.js` | 🚧 **Backend completo; falta vista en `FRONT`** |
 | 10 | **POS (`Vender` / `Pagar`) y Pre-Ventas** | ✅ | ✅ `ventas/` + `preventasExpirationWorker` | ✅ `vender/` + `gestionVentas/Preventas` | `R25`–`R30`, `R160`–`R161`, `R167`–`R170` | — | ✅ **Operativo** |
 | 11 | **Gestión de Ventas (`Ventas.jsx`), Vales y Facturación** | ✅ | ✅ `ventas/` | ✅ `gestionVentas/`, `facturacion/` | `R162`–`R166`, `R177`–`R180` | — | 🟡 **Operativo** *(pendiente envío XML/CDR SUNAT real)* |
@@ -38,7 +38,7 @@
 | 13 | **Cuentas por Pagar (`CUEPAGAR`)** | ✅ | ✅ `cuentasPorPagar/` | ✅ `cuentasPorPagar/` (`/cuepagar`) | `R64`, `R76`–`R86`, `R179` | `cuentasPorPagar.test.js` | ✅ **Conciliado (Backend + UI)** |
 | 14 | **Caja, Turnos y Arqueos POS** | ✅ | ✅ `caja/` | ✅ `caja/` (`/caja`) | `R31`–`R37` | — | ✅ **Operativo** |
 | 15 | **Caja Chica Enterprise (`CAJA_CHICA`)** | ✅ | ✅ `cajaChica/` | ✅ `cajaChica/` (`/caja-chica`) | `R89`–`R96` | `cajaChica.test.js` | ✅ **Conciliado (Backend + UI)** |
-| 16 | **Compras Enterprise y SIRE (`LISTCOMPRAS`)** | ✅ | ✅ `compras/` | 🚧 `compras/` *(carpeta vacía)* | `R40`–`R41`, `R65`–`R75`, `R86`–`R88` | `compras.test.js` | 🚧 **Backend completo; falta UI en `FRONT`** |
+| 16 | **Compras Enterprise y SIRE (`LISTCOMPRAS`)** | ✅ | ✅ `compras/` | ✅ `compras/` (`/compras`, `/listcompras`) | `R40`–`R41`, `R51`, `R65`–`R75`, `R80`, `R85`–`R88` | `compras.routes.test.js` · `Compras.test.jsx` | ✅ **Conciliado (Backend + UI)** |
 | 17 | **Notificaciones In-App y WhatsApp Evolution API** | ✅ | ✅ `notificaciones/` + `inventarioAlertasWorker` | 🟡 `NotificacionesBell.jsx` | `R142`–`R156` | `notificaciones.engine.test.js`, `whatsapp.evolution.test.js` | 🟡 **Falta vista Monitor y Config. WhatsApp** |
 | 18 | **Dashboard y Reportes Generales** | — | — | ⚠️ `dashboard/`, `reportes/` | — | — | ⚠️ **Leen stores en memoria en vez de API agregada** |
 | 19 | **Guías de Remisión (`GUIAS`) y Notas de Crédito (`07`)** | ✅ | ❌ *(Pendiente)* | ❌ *(Pendiente)* | `R43`–`R44`, `R80`, `R172` | — | ❌ **Diseñado en BD/Reglas; pendiente desarrollo** |
@@ -48,10 +48,10 @@
 ## 3. ⚠️ Brechas Técnicas y Desfases Detectados (Backlog Priorizado)
 
 ### A. Brechas Frontend ↔ Backend (Paridad Funcional)
-1. **Compras Enterprise y SIRE (`/api/compras`):** El backend está completo (`compras.service.js` + `compras.test.js`), pero `FRONT/src/modules/compras/` es un esqueleto vacío. Es clave para markets con alto volumen de reposición de productos terminados.
-2. **Caja Chica (`/api/caja-chica`):** Backend completo con sesiones, gastos, reposiciones, arqueo y auditoría (`R89`–`R96`); falta crear el módulo UI en `FRONT` y enlazarlo al router.
+1. ~~**Compras Enterprise y SIRE (`/api/compras`):**~~ ✅ Implementado en `FRONT/src/modules/compras/` (`Compras.jsx`, `CompraFormModal.jsx`, `DetalleCompraModal.jsx`, `RecepcionCompraModal.jsx`, `NotaCreditoCompraModal.jsx`, `VincularMovimientoModal.jsx`, `SireModals.jsx`, `AnularCompraModal.jsx`, `xmlUblParser.js`) y conectado a `/compras` y `/listcompras`.
+2. ~~**Caja Chica (`/api/caja-chica`):**~~ ✅ Implementado en `FRONT/src/modules/cajaChica/` (`/caja-chica`).
 3. **Kárdex Tributario Valorizado 13.1 (`/api/stock/tributario/*`):** Worker `kardexTributarioWorker.js` y endpoints operativos en `BACK`; falta pestaña/vista de valorización PEPS/Promedio, cierre de periodos y exportación PLE 13.1 en `FRONT/src/modules/stock/`.
-4. **Transferencias en Tránsito (`/api/movalmacen/:id/despachar|recepcionar|revertir-transito`):** Falta exponer los botones/acciones en `FRONT/src/modules/movimientosAlmacen/`.
+4. ~~**Transferencias en Tránsito (`/api/movalmacen/:id/despachar|recepcionar|revertir-transito`):**~~ ✅ Implementado en `MovimientoTransferenciaModal.jsx`, `RecepcionTransitoModal.jsx` y `MovimientosAlmacen.jsx` (incluye despacho intra/inter-sucursal, recepción con faltantes/Maker-Checker, reversión con motivo obligatorio, lotes/series y `F. Vencimiento`).
 5. **Monitor y Configuración WhatsApp (`/api/notificaciones/envios/*`, `/configuracion-whatsapp`):** Falta pantalla administrativa para cola de envíos, reintentos y credenciales Evolution API.
 6. **Dashboard y Reportes con datos reales de servidor:** Migrar `Dashboard.jsx` y `Reportes.jsx` de stores en memoria (`useVentasStore`, `useProductosStore`, `useClientesStore`) a endpoints agregados en PostgreSQL.
 
@@ -93,3 +93,5 @@
 | `2026-12-10` | **Cuentas por Cobrar (`CUECOBRAR`)** | Auditoría y corrección en `BACK` (`cobroMasivo` atómico, extorno compensatorio en caja, RLS en `listarAuditoria`, anti-duplicidad de voucher) y en `FRONT` (KPIs/Excel estrictos sobre `filteredCuentas`, `CobroMasivoModal.jsx`, botón PDF). | `FRONT/src/modules/cuentasPorCobrar/`, `BACK/src/modules/cuentasPorCobrar/` |
 | `2026-12-10` | **Documentación Técnica** | Sincronización de `BACK/backend_index.md` y `FRONT/frontend_index.md` con la estructura real del proyecto y creación de `ESTADO_DEL_PROYECTO.md`. | `BACK/backend_index.md`, `FRONT/frontend_index.md`, `ESTADO_DEL_PROYECTO.md` |
 | `2026-12-10` | **Caja Chica (`CAJA_CHICA`)** | Implementación completa del módulo Frontend (`CajaChica.jsx`, modales de fondo fijo, movimientos, cierre/arqueo y detalle de sesión, ruta `/caja-chica`) y actualización de `frontend_index.md` y `ESTADO_DEL_PROYECTO.md`. | `FRONT/src/modules/cajaChica/`, `FRONT/frontend_index.md`, `FRONT/ESTADO_DEL_PROYECTO.md` |
+| `2026-12-11` | **Compras Enterprise y SIRE (`LISTCOMPRAS`)** | Correcciones en `BACK` (`schema.usuarios.nombre`, `generarRecepcionAlmacen` con `tipo_movimiento=1` y `estado='Sin procesar'`, `validarNoCombos`, `editarCompra`, validación `R80` en NC, tesorería al contado en `crearObligacionTx`, `GET /api/compras/catalogos`, permisos `listcompras.*`), implementación completa en `FRONT/src/modules/compras/` (`/compras`, `/listcompras`, importación XML UBL 2.1, SIRE, detracción SPOT, recepción en almacén, NC y flujo inverso) y pruebas unitarias (`compras.routes.test.js`, `Compras.test.jsx`). | `BACK/src/modules/compras/`, `FRONT/src/modules/compras/`, `BACK/tests/unit/compras.routes.test.js`, `FRONT/tests/unit/Compras.test.jsx` |
+| `2026-12-11` | **Movimientos de Almacén, Lotes y Tránsito (`MOVALMACEN`)** | Ajustes contractuales en `BACK` para transferencias sin proveedor, visibilidad dual origen/destino y stock/lotes de origen; creación en `FRONT` de `MovimientoTransferenciaModal.jsx` y `RecepcionTransitoModal.jsx`, despacho/recepción/reversión de tránsito en `MovimientosAlmacen.jsx` (con `KpiSummary`), soporte de `F. Vencimiento` y lotes/series (`R124`, `R125`, `R136`–`R139`). | `FRONT/src/modules/movimientosAlmacen/`, `BACK/src/modules/movimientosAlmacen/` |

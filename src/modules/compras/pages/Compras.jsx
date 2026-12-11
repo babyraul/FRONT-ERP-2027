@@ -1,0 +1,734 @@
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import { ArrowUpTrayIcon, LinkIcon, ArrowRightCircleIcon } from '@heroicons/react/24/outline'
+import PageHeader from '../../../components/ui/PageHeader.jsx'
+import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
+import {
+  ActionCell,
+  ExportExcelButton,
+  NewButton,
+  RefreshButton,
+  ViewRowButton,
+  EditRowButton,
+  DeleteRowButton,
+} from '../../../components/ui/ActionButtons.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
+import { usePermission } from '../../../hooks/usePermission.js'
+import { comprasController } from '../controllers/comprasController.js'
+import CompraFormModal from '../components/CompraFormModal.jsx'
+import DetalleCompraModal from '../components/DetalleCompraModal.jsx'
+import AnularCompraModal from '../components/AnularCompraModal.jsx'
+import { ImportarSireModal, ConciliarSireModal } from '../components/SireModals.jsx'
+import { exportToExcel } from '../../../utils/exportExcel.js'
+import { toast } from '../../../utils/toast.js'
+
+const getInicioMesStr = () => {
+  const hoy = new Date()
+  return toDateStr(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
+}
+
+const getPeriodoActual = () => {
+  const hoy = new Date()
+  return `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}`
+}
+
+const BADGE_CLASSES = {
+  ACEPTADO: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+  ANULADO: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
+  PAGADO: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+  PARCIAL: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  PENDIENTE: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  RECIBIDO: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
+  CONCILIADO: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
+  CONCILIADO_SIRE: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
+  DISCREPANCIA: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+  REGISTRADO: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+}
+
+export default function Compras() {
+  const { hasPermission } = usePermission()
+  const canCrear = hasPermission('listcompras.crear') || hasPermission('compras.crear')
+  const canEditar = hasPermission('listcompras.editar') || hasPermission('compras.editar')
+  const canAnular =
+    hasPermission('listcompras.anular') ||
+    hasPermission('compras.anular') ||
+    hasPermission('listcompras.eliminar') ||
+    hasPermission('compras.eliminar')
+  const canSire = hasPermission('listcompras.sire_sync') || hasPermission('compras.sire_sync') || canCrear
+
+  const [tab, setTab] = useState('compras')
+  const [filtroRapido, setFiltroRapido] = useState('TODOS')
+  const [compras, setCompras] = useState([])
+  const [filteredCompras, setFilteredCompras] = useState([])
+  const [sireRows, setSireRows] = useState([])
+  const [auditoriaRows, setAuditoriaRows] = useState([])
+  const [catalogos, setCatalogos] = useState({
+    almacenes: [],
+    bancos: [],
+    detracciones: [],
+    movimientos_sin_compra: [],
+  })
+  const [loading, setLoading] = useState(false)
+
+  const [fechaDesde, setFechaDesde] = useState(getInicioMesStr)
+  const [fechaHasta, setFechaHasta] = useState(getTodayStr)
+  const [periodoSire, setPeriodoSire] = useState(getPeriodoActual)
+
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [compraEdit, setCompraEdit] = useState(null)
+  const [sireInicial, setSireInicial] = useState(null)
+  const [selectedCompraId, setSelectedCompraId] = useState(null)
+  const [compraAnular, setCompraAnular] = useState(null)
+  const [isImportSireOpen, setIsImportSireOpen] = useState(false)
+  const [sireConciliar, setSireConciliar] = useState(null)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    const [resCompras, resCat, resSire, resAud] = await Promise.all([
+      comprasController.listar({
+        fecha_desde: fechaDesde || undefined,
+        fecha_hasta: fechaHasta || undefined,
+        limit: 100,
+      }),
+      comprasController.obtenerCatalogos(),
+      comprasController.listarSire({
+        periodo: periodoSire || undefined,
+        limit: 200,
+      }),
+      comprasController.listarAuditoria({ limit: 100 }),
+    ])
+
+    if (resCompras.success) {
+      const list = resCompras.data || []
+      setCompras(list)
+      setFilteredCompras(list)
+    } else {
+      toast.error('Error al cargar compras', resCompras.message)
+    }
+    if (resCat.success) setCatalogos(resCat.data)
+    if (resSire.success) setSireRows(resSire.data || [])
+    if (resAud.success) setAuditoriaRows(resAud.data || [])
+
+    setLoading(false)
+  }, [fechaDesde, fechaHasta, periodoSire])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
+
+  const comprasVisibles = useMemo(() => {
+    if (filtroRapido === 'PENDIENTE_PAGO') {
+      return compras.filter((c) => c.estado !== 'ANULADO' && ['PENDIENTE', 'PARCIAL'].includes(c.estado_pago))
+    }
+    if (filtroRapido === 'PENDIENTE_RECEPCION') {
+      return compras.filter((c) => c.estado !== 'ANULADO' && ['PENDIENTE', 'PARCIAL'].includes(c.estado_recepcion))
+    }
+    if (filtroRapido === 'SIRE') {
+      return compras.filter((c) => c.estado !== 'ANULADO' && c.estado_sunat === 'CONCILIADO_SIRE')
+    }
+    return compras
+  }, [compras, filtroRapido])
+
+  const kpis = useMemo(() => {
+    let totalMonto = 0
+    let pendientesPago = 0
+    let pendientesRecepcion = 0
+    let conciliadasSire = 0
+
+    filteredCompras.forEach((c) => {
+      if (c.estado === 'ANULADO') return
+      totalMonto += Number(c.total || 0)
+      if (['PENDIENTE', 'PARCIAL'].includes(c.estado_pago)) pendientesPago += 1
+      if (['PENDIENTE', 'PARCIAL'].includes(c.estado_recepcion)) pendientesRecepcion += 1
+      if (c.estado_sunat === 'CONCILIADO_SIRE') conciliadasSire += 1
+    })
+
+    return { totalMonto, pendientesPago, pendientesRecepcion, conciliadasSire }
+  }, [filteredCompras])
+
+  const handleExportExcel = () => {
+    if (tab === 'sire') {
+      if (sireRows.length === 0) {
+        toast.info('Sin datos', 'No hay registros SIRE para exportar.')
+        return
+      }
+      const rows = sireRows.map((s) => ({
+        Periodo: s.periodo,
+        RUC: s.proveedor_ruc,
+        Proveedor: s.proveedor_nombre,
+        Tipo: s.tipo_comprobante,
+        Serie: s.serie,
+        Correlativo: s.correlativo,
+        Emisión: String(s.fecha_emision || '').slice(0, 10),
+        Moneda: s.moneda,
+        Neto: Number(s.monto_neto || 0).toFixed(2),
+        IGV: Number(s.monto_igv || 0).toFixed(2),
+        Total: Number(s.monto_total || 0).toFixed(2),
+        Conciliación: s.estado_reconciliacion,
+      }))
+      exportToExcel(rows, `Compras_SIRE_${periodoSire || getTodayStr()}`, 'SIRE')
+      return
+    }
+
+    if (tab === 'auditoria') {
+      if (auditoriaRows.length === 0) {
+        toast.info('Sin datos', 'No hay registros de auditoría para exportar.')
+        return
+      }
+      const rows = auditoriaRows.map((a) => ({
+        Fecha: new Date(a.created_at).toLocaleString('es-PE'),
+        Acción: a.accion,
+        Usuario: a.usuario_nombre || '-',
+        'Estado Ant.': a.estado_anterior || '-',
+        'Estado Nuevo': a.estado_nuevo || '-',
+        Motivo: a.motivo || '-',
+      }))
+      exportToExcel(rows, `Compras_Auditoria_${getTodayStr()}`, 'Auditoria')
+      return
+    }
+
+    if (filteredCompras.length === 0) {
+      toast.info('Sin datos', 'No hay compras filtradas para exportar.')
+      return
+    }
+    const rows = filteredCompras.map((c) => ({
+      Emisión: String(c.fecha_emision || '').slice(0, 10),
+      Tipo: c.tipo_comprobante_id,
+      Comprobante: `${c.serie}-${c.correlativo}`,
+      Origen: c.tipo_origen,
+      Formal: c.es_formal ? 'SI' : 'NO',
+      RUC: c.proveedor_ruc || '-',
+      Proveedor: c.proveedor_razon_social || '-',
+      Moneda: c.id_moneda || 'PEN',
+      Subtotal: Number(c.subtotal || 0).toFixed(2),
+      IGV: Number(c.igv || 0).toFixed(2),
+      Flete: Number(c.monto_flete || 0).toFixed(2),
+      Detracción: Number(c.monto_detraccion || 0).toFixed(2),
+      Total: Number(c.total || 0).toFixed(2),
+      'Estado Pago': c.estado_pago,
+      'Estado Recepción': c.estado_recepcion,
+      'Estado SIRE': c.estado_sunat,
+      Estado: c.estado,
+    }))
+    exportToExcel(rows, `Compras_${getTodayStr()}`, 'Compras')
+  }
+
+  const comprasColumns = useMemo(
+    () => [
+      {
+        id: 'acciones',
+        header: 'Acciones',
+        cell: ({ row }) => {
+          const c = row.original
+          const puedeEditarOAnular = c.estado !== 'ANULADO' && c.estado_recepcion === 'PENDIENTE' && c.estado_pago !== 'PAGADO'
+          return (
+            <ActionCell>
+              <ViewRowButton
+                onClick={() => setSelectedCompraId(c.id)}
+                title="Ver detalle, recepcionar, NC y auditoría"
+              />
+              {canEditar && puedeEditarOAnular && (
+                <EditRowButton
+                  onClick={() => {
+                    setSireInicial(null)
+                    setCompraEdit(c)
+                    setIsFormOpen(true)
+                  }}
+                  title="Editar compra"
+                />
+              )}
+              {canAnular && puedeEditarOAnular && (
+                <DeleteRowButton
+                  onClick={() => setCompraAnular(c)}
+                  title="Anular compra"
+                />
+              )}
+            </ActionCell>
+          )
+        },
+        enableColumnFilter: false,
+        enableSorting: false,
+      },
+      {
+        id: 'comprobante',
+        header: 'Comprobante',
+        accessorFn: (r) => `${r.tipo_comprobante_id} ${r.serie}-${r.correlativo}`,
+        cell: ({ row }) => {
+          const c = row.original
+          return (
+            <div className="flex flex-col">
+              <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+                {c.tipo_comprobante_id} · {c.serie}-{c.correlativo}
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {c.es_formal ? 'Formal' : 'Informal'} · {c.tipo_origen}
+              </span>
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'fecha_emision',
+        header: 'Emisión',
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{String(row.original.fecha_emision || '').slice(0, 10)}</span>
+        ),
+      },
+      {
+        accessorKey: 'proveedor_razon_social',
+        header: 'Proveedor',
+        cell: ({ row }) => (
+          <div className="flex flex-col max-w-[220px]">
+            <span className="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate">
+              {row.original.proveedor_razon_social || '-'}
+            </span>
+            <span className="text-[10px] text-slate-500 font-mono">{row.original.proveedor_ruc || ''}</span>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'total',
+        header: 'Total',
+        cell: ({ row }) => {
+          const c = row.original
+          return (
+            <div className="text-right">
+              <div className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+                {c.id_moneda || 'PEN'} {Number(c.total || 0).toFixed(2)}
+              </div>
+              {c.aplica_detraccion && (
+                <div className="text-[10px] font-mono text-amber-600">
+                  Detr: -{Number(c.monto_detraccion || 0).toFixed(2)}
+                </div>
+              )}
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'estado_pago',
+        header: 'Pago',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'PENDIENTE', label: 'PENDIENTE' },
+            { value: 'PARCIAL', label: 'PARCIAL' },
+            { value: 'PAGADO', label: 'PAGADO' },
+            { value: 'ANULADO', label: 'ANULADO' },
+          ],
+        },
+        cell: ({ row }) => {
+          const c = row.original
+          return (
+            <div className="flex flex-col items-start gap-0.5">
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[c.estado_pago] || BADGE_CLASSES.PENDIENTE}`}>
+                {c.estado_pago}
+              </span>
+              <span className="text-[10px] text-slate-400">{c.tipo_pago === '6' ? 'Crédito' : 'Contado'}</span>
+            </div>
+          )
+        },
+      },
+      {
+        accessorKey: 'estado_recepcion',
+        header: 'Recepción',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'PENDIENTE', label: 'PENDIENTE' },
+            { value: 'PARCIAL', label: 'PARCIAL' },
+            { value: 'RECIBIDO', label: 'RECIBIDO' },
+          ],
+        },
+        cell: ({ row }) => (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[row.original.estado_recepcion] || BADGE_CLASSES.PENDIENTE}`}>
+            {row.original.estado_recepcion}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'estado_sunat',
+        header: 'SIRE',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'REGISTRADO', label: 'REGISTRADO' },
+            { value: 'CONCILIADO_SIRE', label: 'CONCILIADO_SIRE' },
+          ],
+        },
+        cell: ({ row }) => (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[row.original.estado_sunat] || BADGE_CLASSES.REGISTRADO}`}>
+            {row.original.estado_sunat}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'estado',
+        header: 'Estado',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'ACEPTADO', label: 'ACEPTADO' },
+            { value: 'ANULADO', label: 'ANULADO' },
+          ],
+        },
+        cell: ({ row }) => (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[row.original.estado] || BADGE_CLASSES.ACEPTADO}`}>
+            {row.original.estado}
+          </span>
+        ),
+      },
+    ],
+    [canEditar, canAnular]
+  )
+
+  const sireColumns = useMemo(
+    () => [
+      {
+        id: 'acciones',
+        header: 'Acciones',
+        cell: ({ row }) => {
+          const s = row.original
+          const conciliado = s.estado_reconciliacion === 'CONCILIADO'
+          return (
+            <ActionCell>
+              {!conciliado && canCrear && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompraEdit(null)
+                    setSireInicial(s)
+                    setIsFormOpen(true)
+                  }}
+                  title="Convertir propuesta SIRE a Compra"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
+                >
+                  <ArrowRightCircleIcon className="h-3.5 w-3.5" />
+                  Convertir
+                </button>
+              )}
+              {!conciliado && canSire && (
+                <button
+                  type="button"
+                  onClick={() => setSireConciliar(s)}
+                  title="Conciliar con compra existente"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[11px] font-bold hover:bg-blue-100 cursor-pointer"
+                >
+                  <LinkIcon className="h-3.5 w-3.5" />
+                  Conciliar
+                </button>
+              )}
+            </ActionCell>
+          )
+        },
+        enableColumnFilter: false,
+        enableSorting: false,
+      },
+      { accessorKey: 'periodo', header: 'Periodo' },
+      {
+        accessorKey: 'proveedor_nombre',
+        header: 'Proveedor SUNAT',
+        cell: ({ row }) => (
+          <div className="flex flex-col">
+            <span className="font-semibold text-xs">{row.original.proveedor_nombre}</span>
+            <span className="text-[10px] font-mono text-slate-500">{row.original.proveedor_ruc}</span>
+          </div>
+        ),
+      },
+      {
+        id: 'comprobante',
+        header: 'Comprobante',
+        accessorFn: (r) => `${r.tipo_comprobante} ${r.serie}-${r.correlativo}`,
+        cell: ({ row }) => (
+          <span className="font-mono text-xs font-bold">
+            {row.original.tipo_comprobante} · {row.original.serie}-{row.original.correlativo}
+          </span>
+        ),
+      },
+      {
+        accessorKey: 'fecha_emision',
+        header: 'Emisión',
+        cell: ({ row }) => <span className="font-mono text-xs">{String(row.original.fecha_emision || '').slice(0, 10)}</span>,
+      },
+      {
+        accessorKey: 'monto_total',
+        header: 'Total SUNAT',
+        cell: ({ row }) => (
+          <div className="text-right font-mono font-bold text-xs">
+            {row.original.moneda} {Number(row.original.monto_total || 0).toFixed(2)}
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'estado_reconciliacion',
+        header: 'Conciliación',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'PENDIENTE', label: 'PENDIENTE' },
+            { value: 'CONCILIADO', label: 'CONCILIADO' },
+            { value: 'DISCREPANCIA', label: 'DISCREPANCIA' },
+          ],
+        },
+        cell: ({ row }) => (
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[row.original.estado_reconciliacion] || BADGE_CLASSES.PENDIENTE}`}>
+            {row.original.estado_reconciliacion}
+          </span>
+        ),
+      },
+    ],
+    [canCrear, canSire]
+  )
+
+  const auditoriaColumns = useMemo(
+    () => [
+      {
+        accessorKey: 'created_at',
+        header: 'Fecha / Hora',
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{new Date(row.original.created_at).toLocaleString('es-PE')}</span>
+        ),
+      },
+      {
+        accessorKey: 'accion',
+        header: 'Acción',
+        meta: {
+          filterVariant: 'select',
+          filterOptions: [
+            { value: 'CREACION', label: 'CREACION' },
+            { value: 'IMPORTACION_XML', label: 'IMPORTACION_XML' },
+            { value: 'CONVERSION_SIRE', label: 'CONVERSION_SIRE' },
+            { value: 'CONCILIACION_SIRE', label: 'CONCILIACION_SIRE' },
+            { value: 'EDICION', label: 'EDICION' },
+            { value: 'RECEPCION_ALMACEN', label: 'RECEPCION_ALMACEN' },
+            { value: 'NOTA_CREDITO', label: 'NOTA_CREDITO' },
+            { value: 'ANULACION', label: 'ANULACION' },
+          ],
+        },
+        cell: ({ row }) => (
+          <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">
+            {row.original.accion}
+          </span>
+        ),
+      },
+      { accessorKey: 'usuario_nombre', header: 'Usuario' },
+      { accessorKey: 'estado_anterior', header: 'Estado Ant.' },
+      { accessorKey: 'estado_nuevo', header: 'Estado Nuevo' },
+      { accessorKey: 'motivo', header: 'Motivo / Sustento' },
+    ],
+    []
+  )
+
+  const getRowClassName = useCallback((rowData) => {
+    if (String(rowData.estado || '').toUpperCase() === 'ANULADO') {
+      return 'bg-[#ffcccc]/70 dark:bg-rose-950/40 text-rose-950 dark:text-rose-200 hover:bg-[#ffb3b3]/80 dark:hover:bg-rose-950/60'
+    }
+    return ''
+  }, [])
+
+  const exportDisabled =
+    isLoading ||
+    (tab === 'compras'
+      ? filteredCompras.length === 0
+      : tab === 'sire'
+        ? sireRows.length === 0
+        : auditoriaRows.length === 0)
+
+  const hasInlineOpen = isFormOpen || Boolean(selectedCompraId)
+
+  return (
+    <div className="space-y-6 p-6">
+      <PageHeader
+        title="Compras"
+        dateRange={{
+          from: fechaDesde,
+          to: fechaHasta,
+          onChange: ({ from, to }) => {
+            setFechaDesde(from)
+            setFechaHasta(to)
+          },
+        }}
+        actions={
+          <>
+            <RefreshButton loading={isLoading} onClick={handleRefresh} title="Actualizar compras" />
+            <ExportExcelButton disabled={exportDisabled} onClick={handleExportExcel} label="Excel" />
+            {tab === 'sire' && canSire && (
+              <button
+                type="button"
+                onClick={() => setIsImportSireOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#01a59c]/40 bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-xs font-bold hover:bg-teal-100/70 cursor-pointer"
+              >
+                <ArrowUpTrayIcon className="h-4 w-4" />
+                Importar SIRE
+              </button>
+            )}
+            {canCrear && (
+              <NewButton
+                label="Nueva Compra"
+                onClick={() => {
+                  setCompraEdit(null)
+                  setSireInicial(null)
+                  setIsFormOpen(true)
+                }}
+              />
+            )}
+          </>
+        }
+      />
+
+      {!hasInlineOpen && (
+        <>
+          <KpiSummary
+            items={[
+              {
+                label: 'Total Compras',
+                value: kpis.totalMonto,
+                currency: true,
+                tone: 'default',
+                active: filtroRapido === 'TODOS',
+                onClick: () => setFiltroRapido('TODOS'),
+              },
+              {
+                label: 'Pendientes de Pago',
+                value: kpis.pendientesPago,
+                tone: 'danger',
+                active: filtroRapido === 'PENDIENTE_PAGO',
+                onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_PAGO' ? 'TODOS' : 'PENDIENTE_PAGO')),
+              },
+              {
+                label: 'Pendientes de Recepción',
+                value: kpis.pendientesRecepcion,
+                tone: 'muted',
+                active: filtroRapido === 'PENDIENTE_RECEPCION',
+                onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_RECEPCION' ? 'TODOS' : 'PENDIENTE_RECEPCION')),
+              },
+              {
+                label: 'Conciliadas SIRE',
+                value: kpis.conciliadasSire,
+                tone: 'teal',
+                active: filtroRapido === 'SIRE',
+                onClick: () => setFiltroRapido((prev) => (prev === 'SIRE' ? 'TODOS' : 'SIRE')),
+              },
+            ]}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: 'compras', label: `Compras (${comprasVisibles.length})` },
+                { key: 'sire', label: `Conciliación SIRE (${sireRows.length})` },
+                { key: 'auditoria', label: `Auditoría (${auditoriaRows.length})` },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTab(t.key)}
+                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${
+                    tab === t.key
+                      ? 'bg-[#01a59c] text-white'
+                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {tab === 'sire' && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-500">Periodo:</span>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={periodoSire}
+                  onChange={(e) => setPeriodoSire(e.target.value.replace(/\D/g, ''))}
+                  placeholder="202612"
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-[#01a59c]"
+                />
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {isFormOpen ? (
+        <CompraFormModal
+          isOpen={isFormOpen}
+          onClose={() => {
+            setIsFormOpen(false)
+            setCompraEdit(null)
+            setSireInicial(null)
+          }}
+          compraEdit={compraEdit}
+          sireInicial={sireInicial}
+          catalogos={catalogos}
+          onSuccess={loadData}
+        />
+      ) : selectedCompraId ? (
+        <DetalleCompraModal
+          isOpen={Boolean(selectedCompraId)}
+          onClose={() => setSelectedCompraId(null)}
+          compraId={selectedCompraId}
+          catalogos={catalogos}
+          onEditar={(c) => {
+            setSireInicial(null)
+            setCompraEdit(c)
+            setIsFormOpen(true)
+          }}
+          onChanged={loadData}
+        />
+      ) : tab === 'compras' ? (
+        <DataTable
+          data={comprasVisibles}
+          columns={comprasColumns}
+          pagination={true}
+          loading={isLoading}
+          onFilteredData={setFilteredCompras}
+          getRowClassName={getRowClassName}
+          emptyMessage="No se encontraron compras en el rango seleccionado."
+        />
+      ) : tab === 'sire' ? (
+        <DataTable
+          data={sireRows}
+          columns={sireColumns}
+          pagination={true}
+          loading={isLoading}
+          emptyMessage="No hay registros SIRE importados para este periodo."
+        />
+      ) : (
+        <DataTable
+          data={auditoriaRows}
+          columns={auditoriaColumns}
+          pagination={true}
+          loading={isLoading}
+          emptyMessage="Sin eventos de auditoría registrados."
+        />
+      )}
+
+      <AnularCompraModal
+        isOpen={Boolean(compraAnular)}
+        onClose={() => setCompraAnular(null)}
+        compra={compraAnular}
+        onSuccess={loadData}
+      />
+
+      <ImportarSireModal
+        isOpen={isImportSireOpen}
+        onClose={() => setIsImportSireOpen(false)}
+        periodoInicial={periodoSire}
+        onSuccess={loadData}
+      />
+
+      <ConciliarSireModal
+        isOpen={Boolean(sireConciliar)}
+        onClose={() => setSireConciliar(null)}
+        sireRow={sireConciliar}
+        compras={compras}
+        onSuccess={loadData}
+      />
+    </div>
+  )
+}

@@ -20,6 +20,7 @@ import {
   ActionCell,
   EditRowButton,
   DeleteRowButton,
+  ReactivateRowButton,
   RefreshButton,
   ExportExcelButton,
   NewButton
@@ -34,6 +35,9 @@ export default function Proveedores() {
   const [proveedorAInactivar, setProveedorAInactivar] = useState(null)
   const [inactivarModalOpen, setInactivarModalOpen] = useState(false)
   const [isInactivating, setIsInactivating] = useState(false)
+  const [proveedorAReactivar, setProveedorAReactivar] = useState(null)
+  const [reactivarModalOpen, setReactivarModalOpen] = useState(false)
+  const [isReactivating, setIsReactivating] = useState(false)
 
   const loadProveedores = useCallback(async () => {
     setLoading(true)
@@ -99,12 +103,33 @@ export default function Proveedores() {
     setIsInactivating(false)
 
     if (res.success) {
-      toast.success(res.message || 'Proveedor inactivado correctamente')
+      toast.success(res.message || 'Proveedor suspendido correctamente')
       setInactivarModalOpen(false)
       setProveedorAInactivar(null)
       loadProveedores()
     } else {
-      toast.error(res.message || 'Error al inactivar el proveedor')
+      toast.error(res.message || 'Error al suspender el proveedor')
+    }
+  }
+
+  const handleSolicitarReactivar = (proveedor) => {
+    setProveedorAReactivar(proveedor)
+    setReactivarModalOpen(true)
+  }
+
+  const handleConfirmarReactivar = async () => {
+    if (!proveedorAReactivar) return
+    setIsReactivating(true)
+    const res = await proveedorController.update(proveedorAReactivar.id, { activo: true })
+    setIsReactivating(false)
+
+    if (res.success) {
+      toast.success('Proveedor reactivado correctamente')
+      setReactivarModalOpen(false)
+      setProveedorAReactivar(null)
+      loadProveedores()
+    } else {
+      toast.error(res.message || 'Error al reactivar el proveedor')
     }
   }
 
@@ -131,22 +156,35 @@ export default function Proveedores() {
     {
       id: 'acciones',
       header: 'Acciones',
-      cell: ({ row }) => (
-        <ActionCell>
-          <Can I="editar" a="proveedores">
-            <EditRowButton
-              onClick={() => handleOpenEdit(row.original)}
-              title="Editar Proveedor"
-            />
-          </Can>
-          <Can I="eliminar" a="proveedores">
-            <DeleteRowButton
-              onClick={() => handleSolicitarInactivar(row.original)}
-              title="Inactivar Proveedor"
-            />
-          </Can>
-        </ActionCell>
-      ),
+      cell: ({ row }) => {
+        const prov = row.original
+        const isActivo = prov.activo !== false
+        return (
+          <ActionCell>
+            <Can I="editar" a="proveedores">
+              <EditRowButton
+                onClick={() => handleOpenEdit(prov)}
+                title="Editar Proveedor"
+              />
+            </Can>
+            {isActivo ? (
+              <Can I="eliminar" a="proveedores">
+                <DeleteRowButton
+                  onClick={() => handleSolicitarInactivar(prov)}
+                  title="Suspender proveedor"
+                />
+              </Can>
+            ) : (
+              <Can I="editar" a="proveedores">
+                <ReactivateRowButton
+                  onClick={() => handleSolicitarReactivar(prov)}
+                  title="Reactivar / Dar de alta proveedor"
+                />
+              </Can>
+            )}
+          </ActionCell>
+        )
+      },
       enableColumnFilter: false,
       enableSorting: false
     },
@@ -325,7 +363,7 @@ export default function Proveedores() {
         <DataTable data={proveedores} columns={columns} pagination={true} loading={isLoading} />
       )}
 
-      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE INACTIVACIÓN ── */}
+      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE SUSPENSIÓN ── */}
       <Modal
         isOpen={inactivarModalOpen}
         onClose={() => {
@@ -334,9 +372,10 @@ export default function Proveedores() {
             setProveedorAInactivar(null)
           }
         }}
-        title="Confirmar Inactivación de Proveedor"
+        variant="modal"
+        title="Confirmar Suspensión de Proveedor"
         size="md"
-        confirmText={isInactivating ? 'Inactivando...' : 'Sí, inactivar'}
+        confirmText={isInactivating ? 'Suspendiendo...' : 'Sí, suspender'}
         cancelText="Cancelar"
         isProcessing={isInactivating}
         onConfirm={handleConfirmarInactivar}
@@ -348,10 +387,44 @@ export default function Proveedores() {
             </div>
             <div>
               <h4 className="font-semibold text-slate-900 dark:text-white">
-                ¿Está seguro de inactivar a este proveedor?
+                ¿Está seguro de suspender a este proveedor?
               </h4>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                El proveedor <strong>&quot;{proveedorAInactivar?.razon_social || proveedorAInactivar?.nombre_comercial}&quot;</strong> (RUC: {proveedorAInactivar?.ruc}) pasará al estado <strong>Inactivo</strong> y no estará disponible para nuevas transacciones comerciales. Podrás reactivarlo en cualquier momento.
+                El proveedor <strong>&quot;{proveedorAInactivar?.razon_social || proveedorAInactivar?.nombre_comercial}&quot;</strong> (RUC: {proveedorAInactivar?.ruc}) pasará al estado <strong>Inactivo</strong> (suspendido) y no estará disponible para nuevas transacciones comerciales. Podrás reactivarlo en cualquier momento.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ── MODAL MODERNO DE CONFIRMACIÓN DE REACTIVACIÓN / ALTA ── */}
+      <Modal
+        isOpen={reactivarModalOpen}
+        onClose={() => {
+          if (!isReactivating) {
+            setReactivarModalOpen(false)
+            setProveedorAReactivar(null)
+          }
+        }}
+        variant="modal"
+        title="Confirmar Alta de Proveedor"
+        size="md"
+        confirmText={isReactivating ? 'Reactivando...' : 'Sí, dar de alta'}
+        cancelText="Cancelar"
+        isProcessing={isReactivating}
+        onConfirm={handleConfirmarReactivar}
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 text-emerald-600 dark:text-emerald-400">
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-full shrink-0">
+              <CheckCircleIcon className="h-6 w-6" />
+            </div>
+            <div>
+              <h4 className="font-semibold text-slate-900 dark:text-white">
+                ¿Está seguro de dar de alta a este proveedor?
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                El proveedor <strong>&quot;{proveedorAReactivar?.razon_social || proveedorAReactivar?.nombre_comercial}&quot;</strong> (RUC: {proveedorAReactivar?.ruc}) volverá al estado <strong>Activo</strong> y estará disponible nuevamente para transacciones comerciales.
               </p>
             </div>
           </div>

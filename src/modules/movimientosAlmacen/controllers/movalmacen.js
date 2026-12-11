@@ -1,5 +1,12 @@
 import api from '../../../utils/api.js'
 
+function withIdempotencyHeaders() {
+  const key = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return { headers: { 'Idempotency-Key': key } }
+}
+
 /**
  * Controlador de peticiones HTTP para el Módulo de Movimiento de Almacén
  * Consume los endpoints protegidos bajo /api/movalmacen
@@ -137,12 +144,48 @@ export const movalmacenController = {
 
   procesar: async (movimientoId, payload) => {
     try {
-      const response = await api.post(`/movalmacen/${movimientoId}/procesar`, payload)
+      const response = await api.post(`/movalmacen/${movimientoId}/procesar`, payload, withIdempotencyHeaders())
       return { success: true, data: response.data?.data }
     } catch (error) {
       return {
         success: false,
         message: error.response?.data?.message || error.message || 'Error al procesar movimiento'
+      }
+    }
+  },
+
+  despachar: async (movimientoId) => {
+    try {
+      const response = await api.post(`/movalmacen/${movimientoId}/despachar`, {}, withIdempotencyHeaders())
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Error al despachar transferencia'
+      }
+    }
+  },
+
+  recepcionar: async (movimientoId, payload) => {
+    try {
+      const response = await api.post(`/movalmacen/${movimientoId}/recepcionar`, payload, withIdempotencyHeaders())
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Error al recepcionar transferencia'
+      }
+    }
+  },
+
+  revertirTransito: async (movimientoId, payload) => {
+    try {
+      const response = await api.post(`/movalmacen/${movimientoId}/revertir-transito`, payload, withIdempotencyHeaders())
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Error al revertir transferencia en tránsito'
       }
     }
   },

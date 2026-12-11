@@ -273,12 +273,17 @@ export default function MovimientoIngresoModal({
 
   const handleCommitItem = (detId, field, rawValue) => {
     const isNumeric = field === 'cantidad' || field === 'precio_costo' || field === 'precio_venta'
-    const normalized = isNumeric ? Number(rawValue || 0) : String(rawValue || '').trim().toUpperCase()
+    const normalized = isNumeric
+      ? Number(rawValue || 0)
+      : field === 'fecha_vencimiento'
+      ? String(rawValue || '').slice(0, 10)
+      : String(rawValue || '').trim().toUpperCase()
 
     setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: normalized } : it)))
 
     const committed = committedItemsRef.current[detId]
-    const prevVal = committed ? (committed[field] ?? (isNumeric ? 0 : '')) : (isNumeric ? 0 : '')
+    const prevValRaw = committed ? (committed[field] ?? (isNumeric ? 0 : '')) : (isNumeric ? 0 : '')
+    const prevVal = field === 'fecha_vencimiento' ? String(prevValRaw || '').slice(0, 10) : prevValRaw
     if (normalized === prevVal) return
 
     committedItemsRef.current[detId] = { ...(committed || {}), [field]: normalized }
@@ -290,6 +295,8 @@ export default function MovimientoIngresoModal({
         ? `P. Costo (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
         : field === 'precio_venta'
         ? `P. Venta (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
+        : field === 'fecha_vencimiento'
+        ? `F. Vencimiento (${normalized || '-'})`
         : `Lote (${normalized || '-'})`
     toast.info('Cambio confirmado', `${prodName}: ${fieldLabel}`, 1800)
   }
@@ -579,6 +586,7 @@ export default function MovimientoIngresoModal({
                       <th className="px-3 py-2.5 text-left">Tipo Transacción</th>
                       <th className="px-3 py-2.5 text-right">Cantidad</th>
                       <th className="px-3 py-2.5 text-left">Cod. Lote</th>
+                      <th className="px-3 py-2.5 text-left">F. Vencimiento</th>
                       <th className="px-3 py-2.5 text-right">Porcentaje</th>
                       <th className="px-3 py-2.5 text-right">P. Costo</th>
                       <th className="px-3 py-2.5 text-right">P. Venta</th>
@@ -589,7 +597,7 @@ export default function MovimientoIngresoModal({
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-700/70">
                     {items.length === 0 ? (
-                      <tr><td colSpan={10} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
+                      <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
                     ) : (
                       items.map((item) => {
                         const esBonif = String(item.id_tipo_transaccion) === '7'
@@ -631,15 +639,48 @@ export default function MovimientoIngresoModal({
                               />
                             </td>
                             <td className="px-3 py-2.5">
+                              {(() => {
+                                const requiereLote = Boolean(
+                                  movimiento?.abastecimiento || item.producto_maneja_lotes || item.producto_maneja_series
+                                )
+                                return (
+                                  <div className="space-y-1">
+                                    <input
+                                      type="text"
+                                      disabled={readOnly}
+                                      placeholder={requiereLote ? 'Obligatorio' : 'Opcional'}
+                                      value={item.codigo_lote || ''}
+                                      onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())}
+                                      onBlur={(e) => handleCommitItem(item.id, 'codigo_lote', e.target.value)}
+                                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                      className={`w-28 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 uppercase ${
+                                        requiereLote && !String(item.codigo_lote || '').trim()
+                                          ? 'border-amber-400 dark:border-amber-600'
+                                          : 'border-slate-200 dark:border-slate-700'
+                                      }`}
+                                    />
+                                    {item.producto_maneja_series && (
+                                      <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
+                                        Serie
+                                      </span>
+                                    )}
+                                  </div>
+                                )
+                              })()}
+                            </td>
+                            <td className="px-3 py-2.5">
                               <input
-                                type="text"
+                                type="date"
+                                aria-label={`F. Vencimiento ${item.producto_nombre || ''}`}
                                 disabled={readOnly}
-                                placeholder={movimiento?.abastecimiento ? 'Requerido' : 'Opcional'}
-                                value={item.codigo_lote || ''}
-                                onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())}
-                                onBlur={(e) => handleCommitItem(item.id, 'codigo_lote', e.target.value)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                className="w-28 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 uppercase"
+                                value={item.fecha_vencimiento ? String(item.fecha_vencimiento).slice(0, 10) : ''}
+                                onChange={(e) => handleChangeItem(item.id, 'fecha_vencimiento', e.target.value)}
+                                onBlur={(e) => handleCommitItem(item.id, 'fecha_vencimiento', e.target.value)}
+                                className={`w-34 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 ${
+                                  (movimiento?.abastecimiento || item.producto_maneja_lotes) && !item.fecha_vencimiento
+                                    ? 'border-amber-400 dark:border-amber-600'
+                                    : 'border-slate-200 dark:border-slate-700'
+                                }`}
                               />
                             </td>
                             <td className="px-3 py-2.5 text-right font-mono">{esBonif ? '-' : `${margen}%`}</td>

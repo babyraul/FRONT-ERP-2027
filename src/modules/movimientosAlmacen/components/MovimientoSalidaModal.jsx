@@ -52,7 +52,7 @@ export default function MovimientoSalidaModal({
     observacion: ''
   })
 
-  const readOnly = movimiento?.estado === 'Procesado' || movimiento?.estado === 'Anulado'
+  const readOnly = Boolean(movimiento?.estado && movimiento.estado !== 'Sin procesar')
 
   const loadProveedores = async () => {
     const res = await proveedorController.getAll({ activo: true })
@@ -173,10 +173,9 @@ export default function MovimientoSalidaModal({
     })
     if (!res.success) return toast.error('Error', res.message)
 
-    setItems((prev) => [...prev, res.data])
-    committedItemsRef.current[res.data.id] = { ...res.data }
     setSelectedProdPres('')
     setSelectedCantidad('1')
+    await loadDetalle(currentId)
   }
 
   const handleSaveItems = async () => {
@@ -415,103 +414,134 @@ export default function MovimientoSalidaModal({
                 </div>
               )}
 
-              <div className="table-container max-h-[45vh] overflow-auto">
-                <table className="w-full text-xs">
-                  <thead className="table-thead">
-                    <tr>
-                      <th className="px-3 py-2.5 text-left">Producto / Presentación</th>
-                      <th className="px-3 py-2.5 text-left">Tipo Transacción</th>
-                      {movimiento?.abastecimiento && <th className="px-3 py-2.5 text-left">Cod. Lote</th>}
-                      <th className="px-3 py-2.5 text-right">Stock Actual</th>
-                      <th className="px-3 py-2.5 text-right">Cantidad</th>
-                      <th className="px-3 py-2.5 text-right">Cant. Restante</th>
-                      {!readOnly && <th className="px-3 py-2.5 text-center">Acciones</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/70 dark:divide-slate-700/70">
-                    {items.length === 0 ? (
-                      <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
-                    ) : (
-                      items.map((item) => {
-                        const lotesProd = lotesDisponibles.filter((l) => l.producto_id === item.producto_id)
-                        const loteSel = item.lote_id ? lotesProd.find((l) => l.id === item.lote_id) : null
-                        const stockActual = Number(
-                          loteSel ? loteSel.cantidad_disponible : (item.stock_actual ?? 0)
-                        )
-                        const cantRestante = stockActual - Number(item.cantidad || 0)
-                        return (
-                          <tr
-                            key={item.id}
-                            className="odd:bg-white/70 even:bg-slate-50/80 dark:odd:bg-slate-900/40 dark:even:bg-slate-800/40 hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors"
-                          >
-                            <td className="px-3 py-2.5">
-                              <span className="font-bold text-slate-800 dark:text-white block leading-snug">
-                                {item.producto_nombre}
-                              </span>
-                              {item.presentacion_nombre && (
-                                <span className="inline-block mt-0.5 text-[11px] font-semibold text-[#01a59c] dark:text-teal-400">
-                                  {item.presentacion_nombre}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 font-medium">
-                              {item.tipo_transaccion_nombre || item.id_tipo_transaccion}
-                            </td>
-                            {movimiento?.abastecimiento && (
-                              <td className="px-3 py-2.5 min-w-[230px]">
-                                <SearchableSelect
-                                  disabled={readOnly}
-                                  emptyOptionLabel="-- Seleccione lote --"
-                                  options={lotesProd.map((l) => ({
-                                    value: l.id,
-                                    label: l.codigo_lote,
-                                    sublabel: `F.V: ${String(l.fecha_vencimiento || '').slice(0, 10)} | Disp: ${l.cantidad_disponible}`
-                                  }))}
-                                  value={item.lote_id || ''}
-                                  onChange={(v) => handleChangeItem(item.id, 'lote_id', v || null)}
-                                  placeholder="Seleccione lote..."
-                                />
-                              </td>
-                            )}
-                            <td className="px-3 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-200">
-                              {stockActual.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right">
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                disabled={readOnly}
-                                value={item.cantidad ?? ''}
-                                onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
-                                onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                className="w-24 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-right"
-                              />
-                            </td>
-                            <td
-                              className={`px-3 py-2.5 text-right font-bold ${
-                                cantRestante >= 0
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-rose-600 dark:text-rose-400'
-                              }`}
-                            >
-                              {cantRestante.toFixed(2)}
-                            </td>
-                            {!readOnly && (
-                              <td className="px-3 py-2.5 text-center">
-                                <ActionCell>
-                                  <DeleteRowButton onClick={() => handleDeleteItem(item.id)} title="Quitar ítem" />
-                                </ActionCell>
-                              </td>
-                            )}
-                          </tr>
-                        )
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {(() => {
+                const showLoteCol =
+                  Boolean(movimiento?.abastecimiento) ||
+                  items.some((it) => it.producto_maneja_lotes || it.producto_maneja_series)
+                const hoyIso = new Date().toLocaleDateString('en-CA')
+
+                return (
+                  <div className="table-container max-h-[45vh] overflow-auto">
+                    <table className="w-full text-xs">
+                      <thead className="table-thead">
+                        <tr>
+                          <th className="px-3 py-2.5 text-left">Producto / Presentación</th>
+                          <th className="px-3 py-2.5 text-left">Tipo Transacción</th>
+                          {showLoteCol && <th className="px-3 py-2.5 text-left">Cod. Lote / Serie</th>}
+                          <th className="px-3 py-2.5 text-right">Stock Actual</th>
+                          <th className="px-3 py-2.5 text-right">Cantidad</th>
+                          <th className="px-3 py-2.5 text-right">Cant. Restante</th>
+                          {!readOnly && <th className="px-3 py-2.5 text-center">Acciones</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/70 dark:divide-slate-700/70">
+                        {items.length === 0 ? (
+                          <tr><td colSpan={showLoteCol ? 7 : 6} className="px-3 py-8 text-center text-slate-500">Sin ítems agregados.</td></tr>
+                        ) : (
+                          items.map((item) => {
+                            const itemRequiereLote = Boolean(
+                              movimiento?.abastecimiento || item.producto_maneja_lotes || item.producto_maneja_series
+                            )
+                            const lotesProd = lotesDisponibles.filter((l) => l.producto_id === item.producto_id)
+                            const loteSel = item.lote_id ? lotesProd.find((l) => l.id === item.lote_id) : null
+                            const loteVencido = Boolean(
+                              loteSel?.fecha_vencimiento && String(loteSel.fecha_vencimiento).slice(0, 10) < hoyIso
+                            )
+                            const permiteVencido = ['8', '9'].includes(String(item.id_tipo_transaccion))
+                            const stockActual = Number(
+                              loteSel ? loteSel.cantidad_disponible : (item.stock_actual ?? 0)
+                            )
+                            const cantRestante = stockActual - Number(item.cantidad || 0)
+                            return (
+                              <tr
+                                key={item.id}
+                                className="odd:bg-white/70 even:bg-slate-50/80 dark:odd:bg-slate-900/40 dark:even:bg-slate-800/40 hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors"
+                              >
+                                <td className="px-3 py-2.5">
+                                  <span className="font-bold text-slate-800 dark:text-white block leading-snug">
+                                    {item.producto_nombre}
+                                  </span>
+                                  {item.presentacion_nombre && (
+                                    <span className="inline-block mt-0.5 text-[11px] font-semibold text-[#01a59c] dark:text-teal-400">
+                                      {item.presentacion_nombre}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2.5 text-slate-600 dark:text-slate-300 font-medium">
+                                  {item.tipo_transaccion_nombre || item.id_tipo_transaccion}
+                                </td>
+                                {showLoteCol && (
+                                  <td className="px-3 py-2.5 min-w-[240px]">
+                                    {itemRequiereLote ? (
+                                      <div className="space-y-1">
+                                        <SearchableSelect
+                                          disabled={readOnly}
+                                          emptyOptionLabel="-- Seleccione lote --"
+                                          options={lotesProd.map((l) => {
+                                            const fv = l.fecha_vencimiento ? String(l.fecha_vencimiento).slice(0, 10) : '-'
+                                            const vencido = fv !== '-' && fv < hoyIso
+                                            return {
+                                              value: l.id,
+                                              label: `${l.codigo_lote}${l.es_serie ? ' [SERIE]' : ''}${vencido ? ' [VENCIDO]' : ''}`,
+                                              sublabel: `F.V: ${fv} | Disp: ${l.cantidad_disponible}`
+                                            }
+                                          })}
+                                          value={item.lote_id || ''}
+                                          onChange={(v) => handleChangeItem(item.id, 'lote_id', v || null)}
+                                          placeholder="Seleccione lote..."
+                                        />
+                                        {loteVencido && !permiteVencido && (
+                                          <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                            En cuarentena (R137): solo permitido en Mermas (8) o Desmedros (9).
+                                          </p>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400 text-[11px]">No requiere lote</span>
+                                    )}
+                                  </td>
+                                )}
+                                <td className="px-3 py-2.5 text-right font-semibold text-slate-700 dark:text-slate-200">
+                                  {stockActual.toFixed(2)}
+                                </td>
+                                <td className="px-3 py-2.5 text-right">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    step="0.01"
+                                    disabled={readOnly}
+                                    value={item.cantidad ?? ''}
+                                    onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
+                                    onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                    className="w-24 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-right"
+                                  />
+                                </td>
+                                <td
+                                  className={`px-3 py-2.5 text-right font-bold ${
+                                    cantRestante >= 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : 'text-rose-600 dark:text-rose-400'
+                                  }`}
+                                >
+                                  {cantRestante.toFixed(2)}
+                                </td>
+                                {!readOnly && (
+                                  <td className="px-3 py-2.5 text-center">
+                                    <ActionCell>
+                                      <DeleteRowButton onClick={() => handleDeleteItem(item.id)} title="Quitar ítem" />
+                                    </ActionCell>
+                                  </td>
+                                )}
+                              </tr>
+                            )
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()}
             </div>
           )}
         </div>
