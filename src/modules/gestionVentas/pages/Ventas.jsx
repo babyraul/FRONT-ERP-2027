@@ -1,11 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  CheckCircleIcon,
-  XCircleIcon,
-  CurrencyDollarIcon,
-  ExclamationTriangleIcon
-} from '@heroicons/react/24/outline'
+import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
   ActionCell,
@@ -16,7 +11,7 @@ import {
   DuplicateRowButton,
   DeleteRowButton
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
@@ -24,24 +19,11 @@ import VentaDetalleModal from '../components/VentaDetalleModal.jsx'
 import { ventaController } from '../controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
-import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 
 export default function Ventas() {
   const navigate = useNavigate()
-  const { hasPermission, user } = usePermission()
-
-  // Control de permisos RBAC reales sin bypass || true (R163)
-  const isAdminVentas = Boolean(
-    user?.es_super_admin ||
-    (user?.active_acceso?.rol_nivel !== undefined && user?.active_acceso?.rol_nivel !== null && Number(user.active_acceso.rol_nivel) <= 10) ||
-    hasPermission('listventas.editar')
-  )
-  const canSeeTotalOnVentas = isAdminVentas || hasPermission('listventas.ver_totales') || hasPermission('ventas.ver_totales') || hasPermission('canSeeTotalOnVentas')
-  const canSeeTotalColumnVentas = isAdminVentas || hasPermission('listventas.ver_columna_total') || hasPermission('ventas.ver_columna_total') || hasPermission('canSeeTotalColumnVentas')
-  const canShowPaymentInfo = isAdminVentas || hasPermission('listventas.ver_info_pagos') || hasPermission('ventas.ver_info_pagos') || hasPermission('canShowPaymentInfo')
-  const canAnularVenta = isAdminVentas || hasPermission('listventas.anular') || hasPermission('listventas.eliminar') || hasPermission('ventas.anular')
 
   const [ventas, setVentas] = useState([])
   const [filteredVentas, setFilteredVentas] = useState([])
@@ -252,10 +234,6 @@ export default function Ventas() {
   const handleConfirmarAnular = async () => {
     if (!ventaParaAnular) return
     const motivo = motivoAnulacion.trim()
-    if (motivo.length < 5) {
-      toast.warning('Motivo requerido', 'Debe ingresar un motivo de al menos 5 caracteres para anular el comprobante.')
-      return
-    }
     setAnulando(true)
     const res = await ventaController.anularVenta(ventaParaAnular.id, motivo)
     setAnulando(false)
@@ -283,20 +261,18 @@ export default function Ventas() {
       let tiposPagoExcel = ''
       let montosPagoExcel = ''
 
-      if (canShowPaymentInfo) {
-        if (v.tipos_pago) {
-          tiposPagoExcel = v.tipos_pago.split(',').map(t => t.trim()).join(' - ')
-        } else {
-          tiposPagoExcel = esCredito ? 'Crédito' : 'Efectivo'
-        }
+      if (v.tipos_pago) {
+        tiposPagoExcel = v.tipos_pago.split(',').map(t => t.trim()).join(' - ')
+      } else {
+        tiposPagoExcel = esCredito ? 'Crédito' : 'Efectivo'
+      }
 
-        if (v.montos_pago) {
-          montosPagoExcel = v.montos_pago.split(',').map(m => `S/ ${parseFloat(m.trim()).toFixed(2)}`).join(' - ')
-        } else if (esCredito) {
-          montosPagoExcel = `S/ ${Number(v.monto_cobrado || 0).toFixed(2)}`
-        } else {
-          montosPagoExcel = `S/ ${Number(v.total || v.total_venta || 0).toFixed(2)}`
-        }
+      if (v.montos_pago) {
+        montosPagoExcel = v.montos_pago.split(',').map(m => `S/ ${parseFloat(m.trim()).toFixed(2)}`).join(' - ')
+      } else if (esCredito) {
+        montosPagoExcel = `S/ ${Number(v.monto_cobrado || 0).toFixed(2)}`
+      } else {
+        montosPagoExcel = `S/ ${Number(v.total || v.total_venta || 0).toFixed(2)}`
       }
 
       return {
@@ -320,7 +296,7 @@ export default function Ventas() {
         'ISC': Number(v.isc || 0).toFixed(2),
         'IGV': Number(v.igv || 0).toFixed(2),
         'ICBPER': Number(v.icbper || 0).toFixed(2),
-        'Total': canSeeTotalColumnVentas ? Number(v.total || v.total_venta || 0).toFixed(2) : '',
+        'Total': Number(v.total || v.total_venta || 0).toFixed(2),
         'Moneda': v.moneda || 'PEN'
       }
     })
@@ -336,40 +312,23 @@ export default function Ventas() {
         header: 'Info',
         cell: ({ row }) => {
           const v = row.original
-          const rowIndex = row.index
-
-          let showReimprimir = true
-          let showDetalle = canSeeTotalColumnVentas
-
-          if (!canSeeTotalColumnVentas) {
-            const fechaV = v.fecha_emision ? toDateStr(new Date(v.fecha_emision)) : ''
-            const hoy = getTodayStr()
-            showReimprimir = (fechaV === hoy) && (rowIndex < 3)
-          }
-
           const esAnulado = String(v.estado || v.estado_venta || '').toUpperCase().includes('ANULAD')
-          const esVale = String(v.tipo_documento || '').toLowerCase() === 'vale'
-          const puedeAnular = canAnularVenta && !esAnulado && (esVale || !v.facturado)
 
           return (
             <ActionCell>
-              {showReimprimir && (
-                <PrintRowButton
-                  onClick={() => handleReimprimir(v)}
-                  title="Reimprimir Ticket"
-                />
-              )}
-              {showDetalle && (
-                <ViewRowButton
-                  onClick={() => handleVerDetalle(v)}
-                  title="Ver detalle del comprobante"
-                />
-              )}
+              <PrintRowButton
+                onClick={() => handleReimprimir(v)}
+                title="Reimprimir Ticket"
+              />
+              <ViewRowButton
+                onClick={() => handleVerDetalle(v)}
+                title="Ver detalle del comprobante"
+              />
               <DuplicateRowButton
                 onClick={() => handleDuplicar(v)}
                 title="Duplicar Venta a Pre-Venta"
               />
-              {puedeAnular && (
+              {!esAnulado && (
                 <DeleteRowButton
                   onClick={() => handleAbrirAnular(v)}
                   title="Anular comprobante"
@@ -479,8 +438,8 @@ export default function Ventas() {
     ]
 
     // Columna Total (destacada y con ancho asegurado)
-    if (canSeeTotalColumnVentas) {
-      cols.push({
+    cols.push(
+      {
         accessorKey: 'total',
         header: 'Total',
         cell: ({ row }) => {
@@ -492,10 +451,7 @@ export default function Ventas() {
           )
         },
         size: 130
-      })
-    }
-
-    cols.push(
+      },
       {
         accessorKey: 'modalidad_pago',
         header: 'Tipo de Pago',
@@ -521,7 +477,6 @@ export default function Ventas() {
         accessorKey: 'tipos_pago',
         header: 'Métodos de pago',
         cell: ({ row }) => {
-          if (!canShowPaymentInfo) return <span className="text-slate-400">-</span>
           const esCredito = String(row.original.tipo_pago_id || '') === '2' || row.original.modalidad_pago === 'Crédito'
           const str = row.original.tipos_pago || (esCredito ? 'CREDITO' : 'EFECTIVO')
           const metodos = str.split(',').map(t => t.trim()).filter(Boolean)
@@ -544,7 +499,6 @@ export default function Ventas() {
         accessorKey: 'montos_pago',
         header: 'Montos de pago',
         cell: ({ row }) => {
-          if (!canShowPaymentInfo) return <span className="text-slate-400">-</span>
           const str = row.original.montos_pago
           let montos = []
           if (str) {
@@ -580,17 +534,15 @@ export default function Ventas() {
           const facturado = Boolean(row.original.facturado)
           return (
             <div className="flex flex-col items-center gap-0.5 whitespace-nowrap">
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                esAnulado
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${esAnulado
                   ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
                   : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-              }`}>
+                }`}>
                 {est}
               </span>
               {!esVale && (
-                <span className={`text-[9px] font-semibold uppercase ${
-                  facturado ? 'text-teal-600 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'
-                }`}>
+                <span className={`text-[9px] font-semibold uppercase ${facturado ? 'text-teal-600 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'
+                  }`}>
                   {facturado ? 'SUNAT OK' : 'SUNAT Pend.'}
                 </span>
               )}
@@ -652,7 +604,7 @@ export default function Ventas() {
     )
 
     return cols
-  }, [canSeeTotalColumnVentas, canShowPaymentInfo, canAnularVenta])
+  }, [])
 
   // Resaltado de filas anuladas con fondo rojo claro (RN-08)
   const getRowClassName = useCallback((rowData) => {
@@ -683,28 +635,24 @@ export default function Ventas() {
               loading={isLoading}
               title="Actualizar ventas"
             />
-            {canSeeTotalOnVentas && (
-              <ExportExcelButton
-                onClick={handleExportExcel}
-                disabled={isLoading || filteredVentas.length === 0}
-                label="Descargar Excel"
-                title="Descarga reporte de Ventas en EXCEL"
-              />
-            )}
+            <ExportExcelButton
+              onClick={handleExportExcel}
+              disabled={isLoading || filteredVentas.length === 0}
+              label="Excel"
+              title="Descarga reporte de Ventas en EXCEL"
+            />
           </>
         }
       />
 
       {/* ── TARJETAS DE RESUMEN DE TOTALES (Sin redondeos) ── */}
-      {canSeeTotalOnVentas && (
-        <KpiSummary
-          items={[
-            { label: 'Total Aceptados', value: totales.totalAceptadosStr, prefix: 'S/', tone: 'default' },
-            { label: 'Total Anulados', value: totales.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
-            { label: 'Total Pagado', value: totales.totalPagadoStr, prefix: 'S/', tone: 'teal' }
-          ]}
-        />
-      )}
+      <KpiSummary
+        items={[
+          { label: 'Total Aceptados', value: totales.totalAceptadosStr, prefix: 'S/', tone: 'default' },
+          { label: 'Total Anulados', value: totales.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
+          { label: 'Total Pagado', value: totales.totalPagadoStr, prefix: 'S/', tone: 'teal' }
+        ]}
+      />
 
       {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
       {isModalOpen ? (

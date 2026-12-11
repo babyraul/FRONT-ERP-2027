@@ -1977,7 +1977,11 @@
 //         comprobantes formales `01`/`03` (`R98`, `R109`, excluyendo `VL`); y
 //         exclusión explícita de ventas POS en `auditoria_movimiento_stock` (`R114`).
 //
-// R162. Gestión y Reporte de Ventas (`Ventas.jsx`) — Aislamiento, Paginación y Totales Corregidos:
+// R162. Gestión y Reporte de Ventas (`Ventas.jsx`) — Lista General de Movimientos, Aislamiento y Totales:
+//       - **Lista General Unificada de la Tabla `ventas` (`R180`):** `Ventas.jsx`
+//         actúa como una lista general de movimientos de la tabla `ventas` sin
+//         lógica de validaciones en esta sección, mostrando todo documento emitido
+//         (`Boleta`, `Factura` o `Vale`) sin filtros restrictivos por tipo de comprobante.
 //       - **Aislamiento Estricto en Consulta y Detalle (`R01` / `R02` / `R126`):**
 //         Tanto `GET /api/ventas` (alias `/listventas`) como `GET /api/ventas/:id`
 //         deben filtrar obligatoriamente por `branch_id` del JWT (`active_acceso`,
@@ -1998,21 +2002,16 @@
 //            efectivamente cobrados (ventas al contado `'EMITIDO'` + cuotas/abonos
 //            cobrados en ventas a crédito), jamás incluyendo saldo pendiente de crédito.
 //
-// R163. Permisos RBAC Reales en Gestión de Ventas y Vales (Corregida — Fin del `|| true`):
-//       - **Prohibición de Bypasses en Frontend (`R07` / `R10B` / `R11`):** Queda
-//         estrictamente prohibido mantener `|| true` en evaluaciones `hasPermission`
-//         de `Ventas.jsx` y `Vales.jsx`. Toda validación UI debe estar respaldada en
-//         Fastify y registrada en `public.permisos`.
-//       - **Catálogo de Permisos del Módulo:** Estandarizar `listventas.ver`,
-//         `listventas.anular`, `listventas.ver_totales` (tarjetas resumen y
-//         exportación Excel), `listventas.ver_columna_total` (columna `Total`,
-//         acceso a Detalle y reimpresión histórica) y `listventas.ver_info_pagos`
-//         (medios y montos de pago en tabla y Excel).
-//       - **Reimpresión Restringida sin Permiso Total:** Cuando el usuario carezca
-//         de `listventas.ver_columna_total`, se oculta la columna `Total` y el
-//         botón `Ver detalle`, y el botón `Reimprimir` solo se habilita para
-//         comprobantes emitidos **hoy** dentro de los **3 primeros registros**
-//         (`fecha_emision === hoy && rowIndex < 3`).
+// R163. Permisos RBAC y Alcance sin Validaciones en `Ventas.jsx` vs `Vales.jsx`:
+//       - **`Ventas.jsx` sin Lógica de Validaciones (`R180`):** En `Ventas.jsx` no
+//         se aplican validaciones de permisos RBAC, restricciones de visibilidad
+//         de columnas/totales, límites de reimpresión (`fecha_emision === hoy &&
+//         rowIndex < 3`) ni bloqueos condicionales por estado SUNAT; es una vista
+//         general de movimientos de `ventas` para `Boleta`, `Factura` y `Vale`.
+//       - **Respaldo en Backend y `Vales.jsx` (`R07` / `R10B` / `R11`):** Toda
+//         regla de seguridad y autorización transaccional debe validarse en
+//         Fastify y registrarse en `public.permisos`. En `Vales.jsx`, el flujo
+//         especializado aplica permisos `vales.*` sin bypass `|| true`.
 //
 // R164. Acciones Operativas sobre Comprobantes (`Ventas.jsx`) — Duplicar, Reimprimir, Estado SUNAT, NC y WhatsApp:
 //       - **Duplicar Venta hacia POS (`RN-05`):** Carga ítems, cliente, tipo de
@@ -2336,6 +2335,22 @@
 //       - **Zonificación Horaria (`R132`):** Los filtros `fecha_inicio` / `fecha_fin`
 //         en `ventas.repository.js` deben evaluarse con `AT TIME ZONE 'America/Lima'`
 //         para no desplazar ventas nocturnas al día siguiente.
+//
+// R180. Lista General de Movimientos en `Ventas.jsx` (Sin Lógica de Validaciones):
+//       - **Lista General de la Tabla `ventas`:** `Ventas.jsx` debe funcionar
+//         como una lista general de movimientos de la tabla `ventas`, mostrando
+//         todos los documentos emitidos sin distinción ni exclusión: **Boleta**
+//         (`03`), **Factura** (`01`) y **Vale** (`VL`).
+//       - **Sin Lógica de Validaciones en Frontend:** Esta sección no debe
+//         contener lógica de validaciones ni restricciones condicionales (sin
+//         evaluaciones RBAC para ocultar columnas/totales/pagos, sin límites de
+//         reimpresión por fecha o `rowIndex`, sin bloqueos por estado SUNAT ni
+//         validaciones de formulario en la vista).
+//       - **Visibilidad Completa de Columnas y Acciones:** Todas las columnas
+//         (`Total`, `Métodos de pago`, `Montos de pago`, `Estado / SUNAT`,
+//         impuestos), tarjetas resumen (`KpiSummary`), exportación a Excel y
+//         acciones operativas (reimprimir, ver detalle, duplicar y anular en
+//         comprobantes no anulados) permanecen habilitadas de forma general.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
