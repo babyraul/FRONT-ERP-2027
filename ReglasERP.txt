@@ -2278,6 +2278,64 @@
 //         del mismo producto, el movimiento en `stock` registra siempre la
 //         `presentacion_id` operada, `multiplica_por`, `cantidad`, `cantidad_base` y
 //         el nuevo `saldo` base unificado del producto.
+//
+// R176. Preservación de UUIDs de Presentaciones (`PUT /api/productos/:id`) y Snapshots Inmutables en `detalle_ventas`:
+//       - **Prohibición de `DELETE + INSERT` Destructivo en Presentaciones:**
+//         Al editar un producto (`PUT /api/productos/:id`), queda estrictamente
+//         prohibido borrar todas sus filas en `presentaciones` y reinsertarlas con
+//         nuevos UUIDs. El backend (`syncPresentacionesTx`) debe hacer **upsert**:
+//         1) Emparejar por `id` existente, o en su defecto por
+//            `(unidad_medida_id, multiplica_por)` o `UPPER(TRIM(nombre))`,
+//            ejecutando `UPDATE` conservando intacto su UUID original.
+//         2) Insertar únicamente las presentaciones realmente nuevas.
+//         3) Si una presentación previa fue retirada de la edición y posee
+//            historial referenciado en `detalle_ventas`, `stock`, `stock_actual`
+//            o `combo_detalles`, realizar **baja lógica (`activo = false`)**;
+//            solo eliminar físicamente si carece de historial.
+//       - **Protección de Integridad Histórica en `detalle_ventas`:**
+//         `ventas.repository.js` nunca debe usar `productos.stock_minimo` como
+//         fallback monetario de `precio_costo`; ante ausencia de presentación, usar `0`.
+//
+// R177. Re-Hidratación Viva al Duplicar Comprobantes (`Ventas.jsx` / `Vales.jsx` → `Vender.jsx`):
+//       - **Prohibición de Hardcoding al Duplicar (`RN-05` / `R164`):** Al duplicar
+//         una venta o vale hacia `/vender`, está prohibido fijar `stock: 9999`,
+//         `es_facturable: true` o perder la afectación IGV / flag de combo.
+//       - **Hidratación Vigente desde Catálogo/Sucursal:** `GET /api/ventas/:id` y
+//         `handleDuplicar` deben hidratar `tipo_afectacion_igv` / `tipo_tributo_id`,
+//         `es_facturable`, `es_combo`, `presentacion_nombre` (fallback `'PRINCIPAL'`),
+//         `stock_actual_vigente` calculado para la presentación y `precio_venta_actual`
+//         vigente, además de preservar el `cliente_tipo_documento_id` real.
+//       - **Filtrado y Aviso de Ítems Inactivos:** Si algún producto o presentación
+//         de la venta original está inactivo (`activo = false`), debe excluirse
+//         notificando al usuario (`toast.warning`); si ninguno queda activo,
+//         bloquear la duplicación hacia POS (`toast.error`).
+//
+// R178. Paridad de Contrato API entre Listado, Detalle (`GET /api/ventas/:id`), Ticket y Excel:
+//       - **Completitud de Campos:** `GET /api/ventas/:id` debe retornar los mismos
+//         campos fiscales, de sucursal (`sucursal_nombre`), cliente
+//         (`cliente_tipo_documento_id`), SUNAT (`facturado`, `observacion_sunat`,
+//         `intentos_envio`), anulación (`observacion_venta`) y crédito/cobranza
+//         (`tipo_pago_id`, `modalidad_pago`, `estado_pago`, `monto_cobrado`,
+//         `saldo_pendiente`, `cant_dias_credito`, `cant_cuotas`) que el listado.
+//       - **Pagos Mixtos y Crédito Sin Cobros:** Los agregados `tipos_pago` y
+//         `montos_pago` deben excluir pagos `'ANULADO'` y ordenarse
+//         determinísticamente (`ORDER BY vp.created_at ASC, vp.id ASC`). Las
+//         ventas al crédito sin cobros registrados jamás deben mostrarse como
+//         `'Efectivo'` ni reportar el total pendiente como monto pagado.
+//       - **Encabezado Legal en Ticket (`ticketVentaPrint.js`):** Facturas (`01`)
+//         y Boletas (`03`) muestran título electrónico; los Vales (`VL`) se
+//         imprimen como documento interno (`VALE DE VENTA (DOC. INTERNO)`) sin
+//         leyenda electrónica SUNAT, y sin usar `alert()` nativo en navegador.
+//
+// R179. Exactitud de Filtros Vacíos y Alerta de Límite en Reportes (`Ventas.jsx` / `Vales.jsx`):
+//       - **Cero Fallbacks Engañosos:** Cuando los filtros de columna o búsqueda en
+//         `<DataTable />` produzcan `0` filas visibles, tanto las tarjetas resumen
+//         (`Total Aceptados`, `Total Anulados`, `Total Pagado`) como la exportación
+//         a Excel deben operar estrictamente sobre ese resultado vacío (`0`),
+//         prohibiéndose hacer fallback al array completo `ventas`.
+//       - **Zonificación Horaria (`R132`):** Los filtros `fecha_inicio` / `fecha_fin`
+//         en `ventas.repository.js` deben evaluarse con `AT TIME ZONE 'America/Lima'`
+//         para no desplazar ventas nocturnas al día siguiente.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

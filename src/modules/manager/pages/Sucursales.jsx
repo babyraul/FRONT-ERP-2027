@@ -20,6 +20,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Sucursales() {
   const [sucursales, setSucursales] = useState([])
@@ -42,6 +43,8 @@ export function Sucursales() {
   useEffect(() => {
     loadSucursales()
   }, [loadSucursales])
+
+  const { isLoading, handleRefresh } = useRefresh(loadSucursales, loading)
 
   const handleBusq = (e) => setBusq(e.target.value)
 
@@ -254,14 +257,14 @@ export function Sucursales() {
         actions={
           <>
             <RefreshButton
-              onClick={loadSucursales}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de sucursales"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de sucursales a Excel"
             />
@@ -333,7 +336,7 @@ export function Sucursales() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay sucursales inactivas registradas.'

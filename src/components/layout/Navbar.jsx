@@ -221,7 +221,7 @@ export default function Navbar({ onMenuClick }) {
 
         {breadcrumb && (
           <>
-            <span className="text-xs font-bold text-white truncate sm:hidden">
+            <span className="text-sm font-bold text-white truncate sm:hidden">
               {breadcrumb.label}
             </span>
             <div className="hidden sm:flex items-center gap-1.5 text-white/90 text-xs font-medium min-w-0">
@@ -431,11 +431,10 @@ export default function Navbar({ onMenuClick }) {
                               setPaletteOpen(false)
                             }}
                             onMouseEnter={() => setActiveIdx(idx)}
-                            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
-                              isActive
+                            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${isActive
                                 ? 'bg-teal-50 dark:bg-teal-950/50 text-[#01a59c]'
                                 : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                            }`}
+                              }`}
                           >
                             <Icon className="h-4 w-4 shrink-0" />
                             <div className="flex-1 min-w-0">

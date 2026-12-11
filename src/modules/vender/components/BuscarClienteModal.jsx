@@ -40,7 +40,7 @@ export default function BuscarClienteModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Buscar Cliente" size="2xl">
+    <Modal isOpen={isOpen} onClose={onClose} title="Buscar Cliente" size="2xl" variant="modal" showFooter={false}>
       <div className="space-y-4">
         {/* Buscador y botón nuevo */}
         <div className="flex gap-2 items-center">
@@ -56,37 +56,20 @@ export default function BuscarClienteModal({
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              onClose()
-              onOpenNuevoCliente()
-            }}
-            className="btn-primary flex items-center gap-1.5 shrink-0 text-xs py-2 px-3"
-            title="Registrar nuevo cliente"
-          >
-            <UserPlusIcon className="h-4 w-4" />
-            Nuevo
-          </button>
-        </div>
-
-        {/* Botón rápido clientes varios */}
-        <div className="flex justify-between items-center text-xs text-slate-500">
-          <span>Clientes registrados: {clientes.length}</span>
-          <button
-            type="button"
-            onClick={() =>
-              handleSelect({
-                id: 'varios',
-                tipo_documento_id: '0',
-                numero_documento: '99999999',
-                nombre_razon_social: 'CLIENTES VARIOS'
-              })
-            }
-            className="text-[#01a59c] hover:underline font-semibold"
-          >
-            + Seleccionar "CLIENTES VARIOS"
-          </button>
+          {typeof onOpenNuevoCliente === 'function' && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onOpenNuevoCliente()
+              }}
+              className="btn-primary flex items-center gap-1.5 shrink-0 text-xs py-2 px-3"
+              title="Registrar nuevo cliente"
+            >
+              <UserPlusIcon className="h-4 w-4" />
+              Nuevo
+            </button>
+          )}
         </div>
 
         {/* Tabla / Lista de Clientes */}
@@ -120,10 +103,9 @@ export default function BuscarClienteModal({
 
                 <button
                   type="button"
-                  className="px-2.5 py-1 text-xs rounded-lg bg-[#01a59c]/10 text-[#01a59c] hover:bg-[#01a59c] hover:text-white transition-colors font-medium flex items-center gap-1"
+                  className="px-2.5 py-1 text-xs rounded-lg bg-[#01a59c] text-white transition-colors font-medium flex items-center gap-1"
                 >
-                  <CheckIcon className="h-3.5 w-3.5" />
-                  Elegir
+                  Seleccionar
                 </button>
               </div>
             ))

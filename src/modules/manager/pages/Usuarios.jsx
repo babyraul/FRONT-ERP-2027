@@ -22,6 +22,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState([])
@@ -51,6 +52,8 @@ export default function Usuarios() {
   useEffect(() => {
     loadUsuarios()
   }, [loadUsuarios])
+
+  const { isLoading, handleRefresh } = useRefresh(loadUsuarios, loading)
 
   const handleOpenNew = () => {
     setUsuarioEdit(null)
@@ -275,14 +278,14 @@ export default function Usuarios() {
         actions={
           <>
             <RefreshButton
-              onClick={loadUsuarios}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de usuarios"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de usuarios a Excel"
             />
@@ -364,7 +367,7 @@ export default function Usuarios() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay usuarios inactivos registrados.'

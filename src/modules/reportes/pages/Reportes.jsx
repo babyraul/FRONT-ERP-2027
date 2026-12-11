@@ -4,6 +4,7 @@ import { useVentasStore } from '../../../store/useVentasStore.js'
 import { useProductosStore } from '../../../store/useProductosStore.js'
 import { useClientesStore } from '../../../store/useClientesStore.js'
 import { exportToExcel, formatCurrency } from '../../../utils/exportExcel.js'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 
 const REPORTES = [
   { id: 'ventas',    label: 'Reporte de Ventas',    desc: 'Todas las ventas del período seleccionado.' },
@@ -97,22 +98,13 @@ export default function Reportes() {
       )}
 
       {selected === 'productos' && (
-        <div className="card p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs text-gray-500">Total de productos</p>
-              <p className="text-xl font-bold text-gray-900">{productos.length}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">Valorización inventario</p>
-              <p className="text-xl font-bold text-primary-700">{formatCurrency(valorizacionInventario)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-gray-500">Stock bajo (&lt; 30)</p>
-              <p className="text-xl font-bold text-red-600">{productos.filter((p) => p.stock < 30).length}</p>
-            </div>
-          </div>
-        </div>
+        <KpiSummary
+          items={[
+            { label: 'Total de productos', value: productos.length, tone: 'default' },
+            { label: 'Valorización inventario', value: valorizacionInventario, currency: true, tone: 'teal' },
+            { label: 'Stock bajo (< 30)', value: productos.filter((p) => p.stock < 30).length, tone: 'danger' }
+          ]}
+        />
       )}
 
       <button onClick={handleExport} className="btn-primary text-base px-6 py-3">

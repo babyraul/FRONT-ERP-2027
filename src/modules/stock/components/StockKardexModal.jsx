@@ -9,6 +9,7 @@ import Modal from '../../../components/ui/Modal.jsx'
 import ActionSection from '../../../components/ui/ActionSection.jsx'
 import Can from '../../../components/ui/Can.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { ExportExcelButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { stockController } from '../controllers/stock.js'
@@ -323,73 +324,33 @@ export default function StockKardexModal({
     >
       <div className="space-y-4 text-sm flex flex-col justify-between">
         {/* ── RESUMEN SUPERIOR DEL PRODUCTO / PRESENTACIÓN ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-              <CubeIcon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">Código / UM</span>
-              <p className="font-mono font-bold text-slate-800 dark:text-white truncate">
-                {itemSeleccionado.codigo || 'S/C'} · {itemSeleccionado.unidad_medida_id || 'NIU'}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400">
-              <ArrowUpCircleIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase text-emerald-700/70 dark:text-emerald-400/80 block">
-                Total Entradas
-              </span>
-              <p className="text-sm font-black font-mono text-emerald-700 dark:text-emerald-400">
-                +{resumen.totalEntradas}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-800/50 flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-400">
-              <ArrowDownCircleIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase text-rose-700/70 dark:text-rose-400/80 block">
-                Total Salidas
-              </span>
-              <p className="text-sm font-black font-mono text-rose-700 dark:text-rose-400">
-                -{resumen.totalSalidas}
-              </p>
-            </div>
-          </div>
-
-          <div
-            className={`p-3 rounded-xl border flex items-center justify-between ${resumen.saldoActual < 0
-              ? 'bg-rose-100/80 border-rose-300 dark:bg-rose-950/60 dark:border-rose-800'
-              : 'bg-teal-50/70 border-teal-200 dark:bg-teal-950/30 dark:border-teal-800/60'
-              }`}
-          >
-            <div>
-              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300 block">
-                Saldo Actual
-              </span>
-              <p
-                className={`text-base font-black font-mono ${resumen.saldoActual < 0
-                  ? 'text-rose-700 dark:text-rose-400'
-                  : 'text-[#01a59c] dark:text-teal-400'
-                  }`}
-              >
-                {resumen.saldoActual} {itemSeleccionado.unidad_medida_id || 'NIU'}
-              </p>
-            </div>
-            {resumen.saldoActual < 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-rose-600 text-white">
-                Negativo
-              </span>
-            )}
-          </div>
-        </div>
+        <KpiSummary
+          items={[
+            {
+              label: 'Código / UM',
+              value: itemSeleccionado.codigo || 'S/C',
+              suffix: itemSeleccionado.unidad_medida_id || 'NIU',
+              tone: 'default'
+            },
+            {
+              label: 'Total Entradas',
+              value: `+${resumen.totalEntradas}`,
+              tone: 'teal'
+            },
+            {
+              label: 'Total Salidas',
+              value: `-${resumen.totalSalidas}`,
+              tone: 'danger'
+            },
+            {
+              label: 'Saldo Actual',
+              value: resumen.saldoActual,
+              suffix: itemSeleccionado.unidad_medida_id || 'NIU',
+              sub: resumen.saldoActual < 0 ? 'Negativo' : undefined,
+              tone: resumen.saldoActual < 0 ? 'danger' : 'teal'
+            }
+          ]}
+        />
 
         {/* ── BARRA DE FILTROS DEL KÁRDEX Y ACCIONES ── */}
         <div className="flex flex-wrap items-end justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">

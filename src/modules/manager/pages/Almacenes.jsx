@@ -20,6 +20,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Almacenes() {
   const [almacenes, setAlmacenes] = useState([])
@@ -42,6 +43,8 @@ export function Almacenes() {
   useEffect(() => {
     loadAlmacenes()
   }, [loadAlmacenes])
+
+  const { isLoading, handleRefresh } = useRefresh(loadAlmacenes, loading)
 
   const handleOpenNew = () => {
     setAlmacenEdit(null)
@@ -223,14 +226,14 @@ export function Almacenes() {
         actions={
           <>
             <RefreshButton
-              onClick={loadAlmacenes}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de almacenes"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de almacenes a Excel"
             />
@@ -302,7 +305,7 @@ export function Almacenes() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay almacenes inactivos registrados.'

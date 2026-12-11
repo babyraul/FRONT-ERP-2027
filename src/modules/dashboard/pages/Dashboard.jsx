@@ -7,6 +7,7 @@ import { useVentasStore } from '../../../store/useVentasStore.js'
 import { useProductosStore } from '../../../store/useProductosStore.js'
 import { useClientesStore } from '../../../store/useClientesStore.js'
 import { formatCurrency } from '../../../utils/exportExcel.js'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 
 const ventasMensuales = [
   { mes: 'Abr', ventas: 18400, meta: 20000 },
@@ -16,22 +17,6 @@ const ventasMensuales = [
   { mes: 'Ago', ventas: 21300, meta: 22000 },
   { mes: 'Sep', ventas: 8012,  meta: 23000 },
 ]
-
-function KpiCard({ title, value, sub, color = 'blue' }) {
-  const colors = {
-    blue:   'bg-blue-50 text-blue-700',
-    green:  'bg-green-50 text-green-700',
-    yellow: 'bg-yellow-50 text-yellow-700',
-    red:    'bg-red-50 text-red-700',
-  }
-  return (
-    <div className="card">
-      <p className="text-sm font-medium text-gray-500">{title}</p>
-      <p className={`mt-1 text-2xl font-bold ${colors[color]}`}>{value}</p>
-      {sub && <p className="mt-1 text-xs text-gray-400">{sub}</p>}
-    </div>
-  )
-}
 
 export default function Dashboard() {
   const ventas    = useVentasStore((s) => s.ventas)
@@ -53,12 +38,14 @@ export default function Dashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard title="Ventas del mes"     value={formatCurrency(totalVentas)} sub={`${ventas.length} comprobantes`} color="blue" />
-        <KpiCard title="Ventas pendientes"  value={ventasPendiente}             sub="por cobrar"                       color="yellow" />
-        <KpiCard title="Productos stock bajo" value={stockBajo}                 sub="revisar inventario"              color="red" />
-        <KpiCard title="Clientes activos"   value={clientesActivos}             sub={`de ${clientes.length} total`}   color="green" />
-      </div>
+      <KpiSummary
+        items={[
+          { label: 'Ventas del mes', value: totalVentas, currency: true, sub: `${ventas.length} comprobantes`, tone: 'default' },
+          { label: 'Ventas pendientes', value: ventasPendiente, sub: 'por cobrar', tone: 'muted' },
+          { label: 'Productos stock bajo', value: stockBajo, sub: 'revisar inventario', tone: 'danger' },
+          { label: 'Clientes activos', value: clientesActivos, sub: `de ${clientes.length} total`, tone: 'teal' }
+        ]}
+      />
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

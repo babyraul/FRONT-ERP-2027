@@ -13,6 +13,7 @@ import ProveedorModal from '../components/ProveedorModal.jsx'
 import { proveedorController } from '../controllers/proveedor.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import Can from '../../../components/ui/Can.jsx'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
@@ -48,6 +49,8 @@ export default function Proveedores() {
   useEffect(() => {
     loadProveedores()
   }, [loadProveedores])
+
+  const { isLoading, handleRefresh } = useRefresh(loadProveedores, loading)
 
   const handleExport = () => {
     if (proveedores.length === 0) {
@@ -282,14 +285,14 @@ export default function Proveedores() {
         actions={
           <>
             <RefreshButton
-              onClick={loadProveedores}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de proveedores"
             />
             <Can I="ver" a="proveedores">
               <ExportExcelButton
                 onClick={handleExport}
-                disabled={loading || proveedores.length === 0}
+                disabled={isLoading || proveedores.length === 0}
                 label="Excel"
                 title="Exportar listado a Excel"
               />
@@ -318,13 +321,8 @@ export default function Proveedores() {
           isProcessing={isProcessing}
           variant="inline"
         />
-      ) : loading ? (
-        <div className="flex flex-col items-center justify-center h-64">
-          <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
-          <p className="mt-4 text-slate-500 font-medium">Cargando directorio de proveedores...</p>
-        </div>
       ) : (
-        <DataTable data={proveedores} columns={columns} pagination={true} />
+        <DataTable data={proveedores} columns={columns} pagination={true} loading={isLoading} />
       )}
 
       {/* ── MODAL MODERNO DE CONFIRMACIÓN DE INACTIVACIÓN ── */}

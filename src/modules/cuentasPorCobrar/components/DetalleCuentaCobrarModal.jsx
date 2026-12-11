@@ -109,24 +109,22 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
                 <button
                   type="button"
                   onClick={() => setTab('cuotas')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    tab === 'cuotas'
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'cuotas'
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
                 >
-                  Cronograma de Cuotas ({cuenta.detalles?.length || 0})
+                  Cronograma
                 </button>
                 <button
                   type="button"
                   onClick={() => setTab('auditoria')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    tab === 'auditoria'
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'auditoria'
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
                 >
-                  Auditoría Inmutable ({auditoria.length})
+                  Auditoría
                 </button>
               </div>
 

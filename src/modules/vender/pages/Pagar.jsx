@@ -601,7 +601,7 @@ export default function Pagar() {
       toast.success(
         tieneCredito ? 'Venta al crédito registrada' : 'Venta procesada con éxito',
         tieneCredito
-          ? `Comprobante emitido al crédito (${creditoConfig?.cant_cuotas || 1} cuota(s)) y registrado en Cuentas por Cobrar.`
+          ? `Comprobante emitido al crédito en ${creditoConfig?.cant_cuotas || 1} cuota(s) y registrado en Cuentas por Cobrar.`
           : `Comprobante emitido correctamente por S/. ${totales.total.toFixed(2)}`
       )
       clearVenta()

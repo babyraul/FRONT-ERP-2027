@@ -4,7 +4,7 @@ export const ventaController = {
   // Obtener listado de ventas con filtros (fecha_inicio, fecha_fin, cliente_id, estado, tipo_documento, q)
   getVentas: async (params = {}) => {
     try {
-      const response = await api.get('/listventas', { params }).catch(() => api.get('/ventas', { params }))
+      const response = await api.get('/listventas', { params })
       return {
         success: true,
         data: response.data?.data || response.data || [],
@@ -23,7 +23,7 @@ export const ventaController = {
   // Obtener detalle de una venta por ID
   getVentaById: async (id) => {
     try {
-      const response = await api.get(`/listventas/${id}`).catch(() => api.get(`/ventas/${id}`))
+      const response = await api.get(`/listventas/${id}`)
       return {
         success: true,
         data: response.data?.data || response.data
@@ -90,10 +90,18 @@ export const ventaController = {
     }
   },
 
-  // Anular venta
+  // Anular venta (con Idempotency-Key R113/R165)
   anularVenta: async (id, motivo = '') => {
     try {
-      const response = await api.post(`/ventas/${id}/anular`, { motivo })
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `anul-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+      const response = await api.post(
+        `/ventas/${id}/anular`,
+        { motivo },
+        { headers: { 'Idempotency-Key': idempotencyKey } }
+      )
       return {
         success: true,
         message: response.data?.message || 'Venta anulada correctamente'

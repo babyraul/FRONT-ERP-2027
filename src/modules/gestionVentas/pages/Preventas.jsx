@@ -14,12 +14,14 @@ import {
 import DateRangeFilter, { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import DetallePreventaModal from '../components/DetallePreventaModal.jsx'
 import { ventaController } from '../controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner.js'
 
 export default function Preventas() {
@@ -73,6 +75,8 @@ export default function Preventas() {
   useEffect(() => {
     loadPreventas()
   }, [loadPreventas])
+
+  const { isLoading, handleRefresh } = useRefresh(loadPreventas, loading)
 
   // RN-16: Escaneo global de código de barras PV-<n>
   const handleBarcodeScan = useCallback((rawCode) => {
@@ -419,31 +423,23 @@ export default function Preventas() {
         }}
         actions={
           <>
-            <RefreshButton onClick={loadPreventas} loading={loading} title="Refrescar preventas pendientes" />
-            <ExportExcelButton onClick={handleExport} />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Refrescar preventas pendientes" />
+            <ExportExcelButton onClick={handleExport} disabled={isLoading} />
             <NewButton label="Nueva Pre-Venta" onClick={() => navigate('/vender')} className="hidden sm:inline-flex" />
           </>
         }
       />
 
       {/* ── TARJETAS DE RESUMEN DE PREVENTAS PENDIENTES ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-xl">
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-100/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Pendiente</span>
-          <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 font-mono">
-            S/ {metricas.totalMonto.toFixed(2)}
-          </p>
-        </div>
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Reservas Activas</span>
-          <p className="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5">
-            {metricas.totalItems}
-          </p>
-        </div>
-      </div>
+      <KpiSummary
+        items={[
+          { label: 'Total Pendiente', value: metricas.totalMonto, currency: true, tone: 'default' },
+          { label: 'Reservas Activas', value: metricas.totalItems, tone: 'teal' }
+        ]}
+      />
 
       {/* ── TABLA PRINCIPAL DE PREVENTAS CON TANSTACK DATATABLE Y FILTROS INTEGRADOS ── */}
-      <DataTable data={preventas} columns={columns} pagination={true} />
+      <DataTable data={preventas} columns={columns} pagination={true} loading={isLoading} />
 
       {/* ── MODAL ESPECIALIZADO DE DETALLE DE PREVENTA ── */}
       <DetallePreventaModal

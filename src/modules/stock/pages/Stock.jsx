@@ -16,8 +16,10 @@ import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { ExportExcelButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Can from '../../../components/ui/Can.jsx'
 import { usePermission } from '../../../hooks/usePermission.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { stockController } from '../controllers/stock.js'
 import StockKardexModal from '../components/StockKardexModal.jsx'
 import StockReinicioModal from '../components/StockReinicioModal.jsx'
@@ -95,6 +97,8 @@ export default function Stock() {
   useEffect(() => {
     loadStock()
   }, [loadStock])
+
+  const { isLoading, handleRefresh } = useRefresh(loadStock, loading)
 
   // Agrupar filas recibidas por Producto
   const productosAgrupados = useMemo(() => {
@@ -701,11 +705,11 @@ export default function Stock() {
         title="Control de Stock y Kárdex"
         actions={
           <>
-            <RefreshButton onClick={loadStock} loading={loading} title="Actualizar stock actual" />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar stock actual" />
             <Can I="ver" a="stock">
               <ExportExcelButton
                 onClick={handleExportExcel}
-                disabled={loading || productosAgrupados.length === 0}
+                disabled={isLoading || productosAgrupados.length === 0}
                 label="Descargar Excel"
                 title="Exportar reporte de Stock y Kárdex a Excel"
               />
@@ -739,84 +743,39 @@ export default function Stock() {
       />
 
       {/* ── TARJETAS DE RESUMEN DE INVENTARIO ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div
-          onClick={() => setEstadoStock('todos')}
-          className={`p-3.5 bg-white dark:bg-slate-900 rounded-xl border shadow-xs flex items-center gap-3 cursor-pointer transition-all ${estadoStock === 'todos'
-            ? 'border-[#01a59c] ring-1 ring-[#01a59c]/40'
-            : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'
-            }`}
-        >
-          <div className="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c]">
-            <CubeIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Total Productos
-            </span>
-            <p className="text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5">
-              {productosAgrupados.length}{' '}
-            </p>
-          </div>
-        </div>
-        <div
-          onClick={() => setEstadoStock('negativo')}
-          className={`p-3.5 bg-white dark:bg-slate-900 rounded-xl border shadow-xs flex items-center gap-3 cursor-pointer transition-all ${estadoStock === 'negativo'
-            ? 'border-rose-500 ring-1 ring-rose-500/40'
-            : 'border-slate-200/80 dark:border-slate-800 hover:border-rose-300'
-            }`}
-        >
-          <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
-            <ExclamationTriangleIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              En Stock Negativo
-            </span>
-            <p className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono mt-0.5">
-              {resumen.conStockNegativo}
-            </p>
-          </div>
-        </div>
-        <div
-          onClick={() => setEstadoStock('sin_stock')}
-          className={`p-3.5 bg-white dark:bg-slate-900 rounded-xl border shadow-xs flex items-center gap-3 cursor-pointer transition-all ${estadoStock === 'sin_stock'
-            ? 'border-amber-500 ring-1 ring-amber-500/40'
-            : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'
-            }`}
-        >
-          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
-            <ArchiveBoxXMarkIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Sin Stock (= 0) / Bajo Mín.
-            </span>
-            <p className="text-lg font-black text-amber-600 dark:text-amber-400 font-mono mt-0.5">
-              {resumen.sinStock} <span className="text-xs font-normal text-slate-400">({resumen.bajoStockMinimo} bajo mín.)</span>
-            </p>
-          </div>
-        </div>
-        <div
-          onClick={() => setEstadoStock('positivo')}
-          className={`p-3.5 bg-white dark:bg-slate-900 rounded-xl border shadow-xs flex items-center gap-3 cursor-pointer transition-all ${estadoStock === 'positivo'
-            ? 'border-emerald-500 ring-1 ring-emerald-500/40'
-            : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'
-            }`}
-        >
-          <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-            <CheckCircleIcon className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-              Con Stock Positivo
-            </span>
-            <p className="text-lg font-black text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
-              {resumen.conStockPositivo}
-            </p>
-          </div>
-        </div>
-      </div>
+      <KpiSummary
+        items={[
+          {
+            label: 'Total Productos',
+            value: productosAgrupados.length,
+            tone: 'default',
+            onClick: () => setEstadoStock('todos'),
+            active: estadoStock === 'todos'
+          },
+          {
+            label: 'En Stock Negativo',
+            value: resumen.conStockNegativo,
+            tone: 'danger',
+            onClick: () => setEstadoStock('negativo'),
+            active: estadoStock === 'negativo'
+          },
+          {
+            label: 'Sin Stock (= 0) / Bajo Mín.',
+            value: resumen.sinStock,
+            sub: `${resumen.bajoStockMinimo} bajo mín.`,
+            tone: 'muted',
+            onClick: () => setEstadoStock('sin_stock'),
+            active: estadoStock === 'sin_stock'
+          },
+          {
+            label: 'Con Stock Positivo',
+            value: resumen.conStockPositivo,
+            tone: 'teal',
+            onClick: () => setEstadoStock('positivo'),
+            active: estadoStock === 'positivo'
+          }
+        ]}
+      />
 
       {/* ── FILTROS RÁPIDOS DE ESTADO, DESGLOSE Y ALMACÉN ── */}
       {!isCargaMasivaOpen && (
@@ -946,6 +905,7 @@ export default function Stock() {
           data={productosAgrupados}
           columns={columns}
           pagination={true}
+          loading={isLoading}
           getRowClassName={getRowClassName}
           onFilteredData={setFilteredProducts}
           renderExpandedRow={renderExpandedRow}

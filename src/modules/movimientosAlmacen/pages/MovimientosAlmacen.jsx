@@ -19,6 +19,7 @@ import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
 import { ExportExcelButton, NewButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { usePermission } from '../../../hooks/usePermission'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useAuthStore } from '../../../store/useAuthStore'
 import { toast } from '../../../utils/toast'
 import { cajaController } from '../../caja/controllers/caja'
@@ -96,6 +97,8 @@ export default function MovimientosAlmacen() {
   useEffect(() => {
     loadAll()
   }, [loadAll])
+
+  const { isLoading, handleRefresh } = useRefresh(loadAll, loading)
 
   useEffect(() => {
     if (!location.state?.compraDelaSunat && !location.state?.compraId) return
@@ -310,11 +313,11 @@ export default function MovimientosAlmacen() {
         }
         actions={
           <>
-            <RefreshButton onClick={loadAll} loading={loading} title="Actualizar movimientos de almacén" />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar movimientos de almacén" />
             <Can I="ver" a="movalmacen">
               <ExportExcelButton
                 onClick={() => exportarExcelMovimientos(items)}
-                disabled={loading || items.length === 0}
+                disabled={isLoading || items.length === 0}
                 label="Excel"
                 title="Exportar movimientos de almacén a Excel"
               />
@@ -498,7 +501,7 @@ export default function MovimientosAlmacen() {
             data={items}
             columns={columns}
             pagination={true}
-            loading={loading}
+            loading={isLoading}
             emptyMessage="No se encontraron movimientos de almacén para el rango seleccionado."
           />
         )}

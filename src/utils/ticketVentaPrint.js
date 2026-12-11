@@ -2,14 +2,25 @@
  * Utilitario de impresión térmica para Tickets de Venta (80mm)
  * Compatible con impresoras térmicas POS y diálogo estándar de impresión del navegador.
  */
+import { toast } from './toast.js'
+
 export function printTicketVenta(dataVenta) {
   if (!dataVenta) return
 
   const ventana = window.open('', '_blank', 'width=380,height=600')
   if (!ventana) {
-    alert('Permita ventanas emergentes (popups) para imprimir el ticket.')
+    toast.warning('Popups bloqueados', 'Permita ventanas emergentes (popups) para imprimir el ticket.')
     return
   }
+
+  const tipoDocNorm = String(dataVenta.tipo_documento || dataVenta.tipo_comprobante_id || 'boleta').toLowerCase()
+  const esVale = tipoDocNorm === 'vale' || tipoDocNorm === 'vl'
+  const tituloDoc =
+    tipoDocNorm === 'factura' || tipoDocNorm === '01'
+      ? 'FACTURA ELECTRÓNICA'
+      : esVale
+        ? 'VALE DE VENTA (DOC. INTERNO)'
+        : 'BOLETA DE VENTA ELECTRÓNICA'
 
   const fechaStr = dataVenta.fecha_emision ? new Date(dataVenta.fecha_emision).toLocaleString('es-PE') : ''
   const items = dataVenta.items || dataVenta.detalles || []
@@ -90,7 +101,7 @@ export function printTicketVenta(dataVenta) {
       <div class="divider"></div>
 
       <div class="text-center bold" style="font-size: 11px;">
-        ${String(dataVenta.tipo_documento || 'COMPROBANTE').toUpperCase()} ELECTRÓNICA
+        ${tituloDoc}
       </div>
       <div class="text-center bold" style="font-size: 12px; margin-top: 2px;">
         ${dataVenta.numero || `${dataVenta.serie || 'S/N'}-${String(dataVenta.correlativo || '').padStart(8, '0')}`}
@@ -189,7 +200,9 @@ export function printTicketVenta(dataVenta) {
       <div class="double-divider"></div>
 
       <div class="text-center" style="font-size: 9px; margin-top: 6px;">
-        Representación impresa de Comprobante de Pago Electrónico.<br />
+        ${esVale
+          ? 'Documento de control interno sin valor tributario.<br />'
+          : 'Representación impresa de Comprobante de Pago Electrónico.<br />'}
         ¡Gracias por su compra!
       </div>
     </body>

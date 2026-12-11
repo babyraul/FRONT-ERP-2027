@@ -23,6 +23,7 @@ import {
 } from '../../../components/ui/ActionButtons.jsx'
 import { useAuthStore } from '../../../store/useAuthStore'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export default function Roles() {
   const [roles, setRoles] = useState([])
@@ -51,6 +52,8 @@ export default function Roles() {
   useEffect(() => {
     loadRoles()
   }, [loadRoles])
+
+  const { isLoading, handleRefresh } = useRefresh(loadRoles, loading)
 
   const handleOpenNew = () => {
     setRolEdit(null)
@@ -273,14 +276,14 @@ export default function Roles() {
             </Link>
 
             <RefreshButton
-              onClick={loadRoles}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de roles"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de roles a Excel"
             />
@@ -362,7 +365,7 @@ export default function Roles() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay roles inactivos registrados.'

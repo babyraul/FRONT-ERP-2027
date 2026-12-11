@@ -23,12 +23,14 @@ import {
 } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import VentaDetalleModal from '../components/VentaDetalleModal.jsx'
 import { ventaController } from '../controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 
 const STORAGE_KEY_TIME_RANGE = 'list-vales-time-range'
@@ -125,6 +127,8 @@ export default function Vales() {
   useEffect(() => {
     loadVales()
   }, [loadVales])
+
+  const { isLoading, handleRefresh } = useRefresh(loadVales, loading)
 
   // Totales reactivos (Excluyen vales anulados, redondeo standard de 2 decimales en moneda base)
   const totales = useMemo(() => {
@@ -665,14 +669,14 @@ export default function Vales() {
         actions={
           <>
             <RefreshButton
-              onClick={loadVales}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar vales"
             />
             {canSeeTotalOnVales && (
               <ExportExcelButton
                 onClick={handleExportExcel}
-                disabled={loading || vales.length === 0}
+                disabled={isLoading || vales.length === 0}
                 label="Descargar Excel"
                 title="Descarga reporte de Vales en EXCEL"
               />
@@ -732,49 +736,13 @@ export default function Vales() {
 
       {/* ── TARJETAS DE RESUMEN DE TOTALES (2 decimales exactos en moneda base) ── */}
       {canSeeTotalOnVales && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c]">
-              <CurrencyDollarIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total de Seleccionados
-              </span>
-              <p className="text-base sm:text-lg font-black text-[#01a59c] font-mono mt-0.5">
-                S/ {totales.totalSelectedStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
-              <CheckCircleIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total de Emitidos
-              </span>
-              <p className="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 font-mono mt-0.5">
-                S/ {totales.totalEmitidosStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              <CurrencyDollarIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total de Todos los Vales
-              </span>
-              <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                S/ {totales.totalGeneralStr}
-              </p>
-            </div>
-          </div>
-        </div>
+        <KpiSummary
+          items={[
+            { label: 'Total de Seleccionados', value: totales.totalSelectedStr, prefix: 'S/', tone: 'teal' },
+            { label: 'Total de Emitidos', value: totales.totalEmitidosStr, prefix: 'S/', tone: 'muted' },
+            { label: 'Total de Todos los Vales', value: totales.totalGeneralStr, prefix: 'S/', tone: 'default' }
+          ]}
+        />
       )}
 
       {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
@@ -793,6 +761,7 @@ export default function Vales() {
           data={vales}
           columns={columns}
           pagination={true}
+          loading={isLoading}
           getRowClassName={getRowClassName}
           onFilteredData={setFilteredVales}
         />

@@ -11,6 +11,8 @@ import {
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { ExportExcelButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
+import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { productoController } from '../controllers/producto.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
@@ -60,6 +62,8 @@ export default function PreciosMasivos() {
   useEffect(() => {
     cargarPrecios()
   }, [])
+
+  const { isLoading, handleRefresh } = useRefresh(cargarPrecios, loading)
 
   const categorias = useMemo(() => {
     const map = new Map()
@@ -291,11 +295,11 @@ export default function PreciosMasivos() {
               Volver a Productos
             </Link>
 
-            <RefreshButton onClick={cargarPrecios} loading={loading} title="Recargar precios" />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Recargar precios" />
 
             <ExportExcelButton
               onClick={handleExportExcel}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Plantilla Excel"
               title="Descargar plantilla editable con los precios actuales"
             />
@@ -419,9 +423,11 @@ export default function PreciosMasivos() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {loading ? (
+            {isLoading ? (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-slate-400">Cargando presentaciones...</td>
+                <td colSpan={8} className="p-4">
+                  <ListSkeleton rows={5} />
+                </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>

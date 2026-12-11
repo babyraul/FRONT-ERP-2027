@@ -25,6 +25,7 @@ import { permisoController } from '../controllers/permiso.js'
 import { moduloController } from '../controllers/modulo.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 const CRUD_ACTIONS = ['ver', 'crear', 'editar', 'eliminar']
 
@@ -80,6 +81,8 @@ export default function PermisosEspeciales() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
   const modulosMap = useMemo(() => {
     const map = new Map()
@@ -411,7 +414,7 @@ export default function PermisosEspeciales() {
               Asignar en Roles →
             </Link>
 
-            <RefreshButton onClick={loadData} loading={loading} title="Actualizar catálogo" />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar catálogo" />
 
             <Can I="editar" a="roles">
               <Button
@@ -429,7 +432,7 @@ export default function PermisosEspeciales() {
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
             />
 
@@ -570,7 +573,7 @@ export default function PermisosEspeciales() {
             data={filtered}
             columns={columns}
             pagination={true}
-            loading={loading}
+            loading={isLoading}
             emptyMessage="No se encontraron permisos con los filtros seleccionados."
           />
         )}

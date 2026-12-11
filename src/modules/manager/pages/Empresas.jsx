@@ -24,6 +24,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Empresas() {
   const [empresas, setEmpresas] = useState([])
@@ -54,6 +55,8 @@ export function Empresas() {
   useEffect(() => {
     loadEmpresas()
   }, [loadEmpresas])
+
+  const { isLoading, handleRefresh } = useRefresh(loadEmpresas, loading)
 
   const handleExport = () => {
     const data = filtered.map((e) => ({
@@ -295,14 +298,14 @@ export function Empresas() {
         actions={
           <>
             <RefreshButton
-              onClick={loadEmpresas}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de empresas"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de empresas a Excel"
             />
@@ -393,7 +396,7 @@ export function Empresas() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay empresas inactivas registradas.'

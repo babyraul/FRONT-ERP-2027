@@ -19,8 +19,10 @@ import { toast } from '../../../utils/toast.js'
 import Modal from '../../../components/ui/Modal.jsx'
 import CajaModal from '../components/CajaModal.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import { RefreshButton } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
 import { useAuthStore } from '../../../store/useAuthStore.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Cajas() {
   const [cajas, setCajas] = useState([])
@@ -72,6 +74,8 @@ export function Cajas() {
   useEffect(() => {
     loadData()
   }, [loadData, branchId])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
   const handleBusq = (e) => setBusq(e.target.value)
 
@@ -316,6 +320,7 @@ export function Cajas() {
           </div>
 
           <Can I="ver" a="cajas">
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar cajas y series" />
             <button
               onClick={handleExport}
               className="btn-primary flex items-center gap-2"
@@ -354,7 +359,7 @@ export function Cajas() {
         ) : (
           <div className="transition-all duration-300 ease-in-out opacity-100 translate-y-0">
             {/* Contenido Principal */}
-            {loading ? (
+            {isLoading ? (
               <div className="py-16 text-center text-slate-400 dark:text-slate-500">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[#01a59c] mb-3"></div>
                 <p className="text-sm">Cargando cajas y series...</p>
@@ -491,7 +496,7 @@ export function Cajas() {
               <DataTable
                 data={groupedCajas}
                 columns={tableColumns}
-                loading={loading}
+                loading={isLoading}
                 emptyMessage="No se encontraron series para esta sucursal."
               />
             )}

@@ -20,11 +20,13 @@ import {
 } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import VentaDetalleModal from '../../gestionVentas/components/VentaDetalleModal.jsx'
 import { ventaController } from '../../gestionVentas/controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 
 export default function Facturacion() {
@@ -80,6 +82,8 @@ export default function Facturacion() {
   useEffect(() => {
     loadDocumentos()
   }, [loadDocumentos])
+
+  const { isLoading, handleRefresh } = useRefresh(loadDocumentos, loading)
 
   // Métricas y totales de comprobantes electrónicos
   const resumen = useMemo(() => {
@@ -591,14 +595,14 @@ export default function Facturacion() {
         actions={
           <>
             <RefreshButton
-              onClick={loadDocumentos}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar comprobantes de facturación"
             />
             {canSeeTotalOnVentas && (
               <ExportExcelButton
                 onClick={handleExportExcel}
-                disabled={loading || documentos.length === 0}
+                disabled={isLoading || documentos.length === 0}
                 label="Descargar Excel"
                 title="Descargar reporte de Facturación Electrónica en EXCEL"
               />
@@ -609,63 +613,19 @@ export default function Facturacion() {
 
       {/* ── TARJETAS DE RESUMEN TRIBUTARIO Y TOTALES ── */}
       {canSeeTotalOnVentas && (
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <div className="p-3.5 bg-slate-100/40 shadow-sm dark:bg-slate-900 rounded-xl border-[1px] border-teal-700 dark:border-slate-800 flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-              <CheckCircleIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total Aceptados
-              </span>
-              <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                S/ {resumen.totalAceptadosStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400">
-              <XCircleIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total Anulados
-              </span>
-              <p className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 font-mono mt-0.5">
-                S/ {resumen.totalAnuladosStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c]">
-              <CurrencyDollarIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Total Emitido
-              </span>
-              <p className="text-base sm:text-lg font-black text-teal-600 dark:text-teal-400 font-mono mt-0.5">
-                S/ {resumen.totalMontoStr}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
-              <DocumentTextIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Documentos ({resumen.cantidadTotal})
-              </span>
-              <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                {resumen.cantidadFacturas} Fact. · {resumen.cantidadBoletas} Bol.
-              </p>
-            </div>
-          </div>
-        </div>
+        <KpiSummary
+          items={[
+            { label: 'Total Aceptados', value: resumen.totalAceptadosStr, prefix: 'S/', tone: 'default' },
+            { label: 'Total Anulados', value: resumen.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
+            { label: 'Total Emitido', value: resumen.totalMontoStr, prefix: 'S/', tone: 'teal' },
+            {
+              label: 'Documentos',
+              value: resumen.cantidadTotal,
+              sub: `${resumen.cantidadFacturas} Fact. · ${resumen.cantidadBoletas} Bol.`,
+              tone: 'muted'
+            }
+          ]}
+        />
       )}
 
       {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
@@ -684,6 +644,7 @@ export default function Facturacion() {
           data={documentos}
           columns={columns}
           pagination={true}
+          loading={isLoading}
           getRowClassName={getRowClassName}
           onFilteredData={setFilteredDocumentos}
         />

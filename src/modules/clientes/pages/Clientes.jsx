@@ -13,6 +13,7 @@ import { clienteController } from '../controllers/cliente.js'
 import { tablasFijasService } from '../../../utils/tablasFijas.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import Can from '../../../components/ui/Can.jsx'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
@@ -61,6 +62,8 @@ export default function Clientes() {
   useEffect(() => {
     loadClientes()
   }, [loadClientes])
+
+  const { isLoading, handleRefresh } = useRefresh(loadClientes, loading)
 
   // Exportar a Excel
   const handleExport = () => {
@@ -284,14 +287,14 @@ export default function Clientes() {
         actions={
           <>
             <RefreshButton
-              onClick={loadClientes}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de clientes"
             />
             <Can I="ver" a="clientes">
               <ExportExcelButton
                 onClick={handleExport}
-                disabled={loading || clientes.length === 0}
+                disabled={isLoading || clientes.length === 0}
                 label="Excel"
                 title="Exportar listado a Excel"
               />
@@ -321,13 +324,8 @@ export default function Clientes() {
           isProcessing={isProcessing}
           variant="inline"
         />
-      ) : loading ? (
-        <div className="flex flex-col items-center justify-center h-64">
-          <div className="w-8 h-8 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin"></div>
-          <p className="mt-4 text-slate-500 font-medium">Cargando directorio de clientes...</p>
-        </div>
       ) : (
-        <DataTable data={clientes} columns={columns} pagination={true} />
+        <DataTable data={clientes} columns={columns} pagination={true} loading={isLoading} />
       )}
 
       {/* ── MODAL MODERNO DE CONFIRMACIÓN DE ELIMINACIÓN ── */}

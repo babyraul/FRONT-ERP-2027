@@ -28,6 +28,7 @@ import ComboModal from '../components/ComboModal.jsx'
 import StockKardexModal from '../../stock/components/StockKardexModal.jsx'
 import { combosService } from '../controller/combos.js'
 import { toast } from '../../../utils/toast.js'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export default function Combos() {
   const [combos, setCombos] = useState([])
@@ -62,6 +63,8 @@ export default function Combos() {
   useEffect(() => {
     fetchCombos()
   }, [])
+
+  const { isLoading, handleRefresh } = useRefresh(fetchCombos, loading)
 
   // Filtrado reactivo en frontend
   const filtered = useMemo(() => {
@@ -294,8 +297,8 @@ export default function Combos() {
         actions={
           <>
             <RefreshButton
-              onClick={fetchCombos}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de combos"
             />
             {!isFormOpen && (
@@ -380,7 +383,7 @@ export default function Combos() {
         <DataTable
           columns={columns}
           data={filtered}
-          loading={loading}
+          loading={isLoading}
           pagination={{ pageSize: 10, pageSizes: [5, 10, 20, 25, 50, 100] }}
           emptyMessage="No se encontraron registros de combos."
         />

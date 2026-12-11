@@ -22,6 +22,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Modulos() {
   const [modulos, setModulos] = useState([])
@@ -51,6 +52,8 @@ export function Modulos() {
   useEffect(() => {
     loadModulos()
   }, [loadModulos])
+
+  const { isLoading, handleRefresh } = useRefresh(loadModulos, loading)
 
   const handleOpenNew = () => {
     setModuloEdit(null)
@@ -325,14 +328,14 @@ export function Modulos() {
             </Can>
 
             <RefreshButton
-              onClick={loadModulos}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar listado de módulos"
             />
 
             <ExportExcelButton
               onClick={handleExport}
-              disabled={loading || filtered.length === 0}
+              disabled={isLoading || filtered.length === 0}
               label="Excel"
               title="Exportar listado de módulos a Excel"
             />
@@ -415,7 +418,7 @@ export function Modulos() {
           data={filtered}
           columns={columns}
           pagination={true}
-          loading={loading}
+          loading={isLoading}
           emptyMessage={
             estadoFiltro === 'inactivos'
               ? 'No hay módulos inactivos registrados.'

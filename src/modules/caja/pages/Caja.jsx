@@ -21,6 +21,7 @@ import {
 import AperturaTurnoModal from '../components/AperturaTurnoModal.jsx'
 import CierreTurnoModal from '../components/CierreTurnoModal.jsx'
 import MovimientoModal from '../components/MovimientoModal.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { cajaController } from '../controllers/caja.js'
 import { toast } from '../../../utils/toast.js'
 import Can from '../../../components/ui/Can.jsx'
@@ -28,6 +29,7 @@ import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { RefreshButton } from '../../../components/ui/ActionButtons.jsx'
 import { useAuthStore } from '../../../store/useAuthStore.js'
 import { usePermission } from '../../../hooks/usePermission'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { imprimirTicketMovimiento, imprimirTicketCierre } from '../../../utils/ticketPrint.js'
 
 export default function Caja() {
@@ -115,6 +117,8 @@ export default function Caja() {
     setMovimientoOpen(false)
     loadData()
   }, [loadData, branchId])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
   // Aperturar Turno
   const handleSaveApertura = async (formData) => {
@@ -253,8 +257,8 @@ export default function Caja() {
         actions={
           <div className="flex items-center gap-2">
             <RefreshButton
-              onClick={loadData}
-              loading={loading}
+              onClick={handleRefresh}
+              loading={isLoading}
               title="Actualizar estado de caja"
             />
 
@@ -301,7 +305,7 @@ export default function Caja() {
         }
       />
 
-      {loading ? (
+      {isLoading ? (
         <div className="flex flex-col items-center justify-center h-64 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800/60">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
           <p className="mt-4 text-slate-500 font-medium">Verificando estado de tu turno...</p>
@@ -333,43 +337,28 @@ export default function Caja() {
           </div>
 
           {/* Tarjetas de Métricas Rápidas */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400">
-                <BanknotesIcon className="h-6 w-6" />
-              </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Efectivo en Caja</span>
-                <p className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  {puedeVerTotales ? `S/ ${totalEfectivoSistema.toFixed(2)}` : '••••••'}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400">
-                <ShoppingBagIcon className="h-6 w-6" />
-              </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Ventas del Turno</span>
-                <p className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  {puedeVerTotales ? `S/ ${totalVentasMonto.toFixed(2)}` : '••••••'}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400">
-                <ClockIcon className="h-6 w-6" />
-              </div>
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Comprobantes Emitidos</span>
-                <p className="text-xl font-black font-mono text-slate-900 dark:text-white mt-0.5">
-                  {ventasTurno.length} tickets
-                </p>
-              </div>
-            </div>
-          </div>
+          <KpiSummary
+            items={[
+              {
+                label: 'Efectivo en Caja',
+                value: puedeVerTotales ? totalEfectivoSistema : '••••••',
+                currency: puedeVerTotales,
+                tone: 'default'
+              },
+              {
+                label: 'Ventas del Turno',
+                value: puedeVerTotales ? totalVentasMonto : '••••••',
+                currency: puedeVerTotales,
+                tone: 'teal'
+              },
+              {
+                label: 'Comprobantes Emitidos',
+                value: ventasTurno.length,
+                suffix: 'tickets',
+                tone: 'muted'
+              }
+            ]}
+          />
 
           {/* Navegación por Pestañas del Turno O Panel de Acción con Transición Animada In-Place */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">

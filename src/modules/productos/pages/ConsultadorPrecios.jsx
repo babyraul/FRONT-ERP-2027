@@ -13,6 +13,8 @@ import { productoController } from '../controllers/producto.js'
 import { formatCurrency } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { RefreshButton } from '../../../components/ui/ActionButtons.jsx'
+import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export default function ConsultadorPrecios() {
   const [query, setQuery] = useState('')
@@ -49,6 +51,8 @@ export default function ConsultadorPrecios() {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [])
+
+  const { isLoading, handleRefresh } = useRefresh(cargarCatalogo, loading)
 
   useEffect(() => {
     const onFsChange = () => {
@@ -148,7 +152,7 @@ export default function ConsultadorPrecios() {
         </div>
 
         <div className="flex items-center gap-2">
-          <RefreshButton onClick={cargarCatalogo} loading={loading} title="Recargar lista de precios" />
+          <RefreshButton onClick={handleRefresh} loading={isLoading} title="Recargar lista de precios" />
 
           <button
             type="button"
@@ -284,7 +288,7 @@ export default function ConsultadorPrecios() {
               </div>
             )}
           </div>
-        ) : !loading ? (
+        ) : !isLoading ? (
           <div className="glass-card rounded-3xl p-8 text-center border border-white/70 dark:border-slate-800/80">
             <TagIcon className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
@@ -298,7 +302,7 @@ export default function ConsultadorPrecios() {
       )}
 
       {/* Tabla completa de productos / coincidencias adicionales */}
-      {tablaItems.length > 0 && (
+      {(isLoading || tablaItems.length > 0) && (
         <div className="table-container">
           <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
             <table className="w-full text-xs text-left border-collapse">
@@ -312,7 +316,14 @@ export default function ConsultadorPrecios() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {tablaItems.map((item) => (
+                {isLoading ? (
+                  <tr>
+                    <td colSpan={5} className="p-4">
+                      <ListSkeleton rows={5} />
+                    </td>
+                  </tr>
+                ) : (
+                  tablaItems.map((item) => (
                   <tr
                     key={item.presentacion_id}
                     onClick={() => {
@@ -339,7 +350,8 @@ export default function ConsultadorPrecios() {
                       {formatCurrency(Number(item.precio_venta || 0))}
                     </td>
                   </tr>
-                ))}
+                  ))
+                )}
               </tbody>
             </table>
           </div>

@@ -1,6 +1,9 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
+import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
+import { useRefresh } from '../../../hooks/useRefresh.js'
 import { ActionCell, ExportExcelButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaCobrarModal from '../components/DetalleCuentaCobrarModal.jsx'
@@ -51,6 +54,8 @@ export default function CuentasPorCobrar() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
   const kpis = useMemo(() => {
     let totalCartera = 0
@@ -248,46 +253,25 @@ export default function CuentasPorCobrar() {
         }}
         actions={
           <>
-            <RefreshButton onClick={loadData} loading={loading} title="Actualizar cartera" />
-            <ExportExcelButton onClick={handleExportGenerico} label="Excel Resumen" />
-            <ExportExcelButton onClick={handleExportDetallado} label="Excel Detallado" />
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar cartera" />
+            <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading} label="Excel" />
+            <ExportExcelButton onClick={handleExportDetallado} disabled={isLoading} label="Excel Detallado" />
           </>
         }
       />
 
-      {/* ── TARJETAS DE RESUMEN DE CARTERA (Estándar Preventas.jsx) ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl">
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Cartera</span>
-          <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5 ">
-            S/ {kpis.totalCartera.toFixed(2)}
-          </p>
-        </div>
-
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Cobrado</span>
-          <p className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 mt-0.5 ">
-            S/ {kpis.totalCobrado.toFixed(2)}
-          </p>
-        </div>
-
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Saldo Pendiente</span>
-          <p className="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400 mt-0.5 ">
-            S/ {kpis.saldoPendiente.toFixed(2)}
-          </p>
-        </div>
-
-        <div className="p-3 bg-zinc-100/50 dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Saldo Vencido</span>
-          <p className="text-base sm:text-lg font-black text-rose-600 dark:text-rose-400 mt-0.5 ">
-            S/ {kpis.saldoVencido.toFixed(2)}
-          </p>
-        </div>
-      </div>
+      {/* ── RESUMEN DE CARTERA ── */}
+      <KpiSummary
+        items={[
+          { label: 'Total Cartera', value: kpis.totalCartera, currency: true, tone: 'default' },
+          { label: 'Total Cobrado', value: kpis.totalCobrado, currency: true, tone: 'teal' },
+          { label: 'Saldo Pendiente', value: kpis.saldoPendiente, currency: true, tone: 'muted' },
+          { label: 'Saldo Vencido', value: kpis.saldoVencido, currency: true, tone: 'danger' }
+        ]}
+      />
 
       {/* ── PESTAÑAS Y FILTROS SECUNDARIOS ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-100/50 dark:bg-slate-900 p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div className="flex gap-2">
           <button
             type="button"
@@ -345,7 +329,7 @@ export default function CuentasPorCobrar() {
           onRefreshList={loadData}
         />
       ) : tab === 'cartera' ? (
-        <DataTable data={cuentas} columns={columns} pagination={true} />
+        <DataTable data={cuentas} columns={columns} pagination={true} loading={isLoading} />
       ) : (
         <div className="table-container">
           <table className="w-full text-xs">
@@ -360,7 +344,13 @@ export default function CuentasPorCobrar() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {antiguedad.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={6} className="p-4">
+                    <ListSkeleton rows={5} />
+                  </td>
+                </tr>
+              ) : antiguedad.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-6 text-center text-slate-400">
                     No hay saldos pendientes de clientes.
