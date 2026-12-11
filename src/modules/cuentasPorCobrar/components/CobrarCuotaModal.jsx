@@ -40,7 +40,7 @@ export default function CobrarCuotaModal({
     setNuevoBancoNombre('')
     setNuevoBancoCuenta('')
     setNumeroOperacion('')
-    setNuevaFechaProgramada(detalle.fecha_programada || '')
+    setNuevaFechaProgramada(String(detalle.fecha_programada || '').slice(0, 10))
     setObservacion('')
 
     tablasFijasService.getTiposMetodoPago().then((res) => {

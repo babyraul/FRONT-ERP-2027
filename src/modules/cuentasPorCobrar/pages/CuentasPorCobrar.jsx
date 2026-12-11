@@ -1,12 +1,15 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { PrinterIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
+import { usePermission } from '../../../hooks/usePermission.js'
 import { ActionCell, ExportExcelButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaCobrarModal from '../components/DetalleCuentaCobrarModal.jsx'
+import CobroMasivoModal from '../components/CobroMasivoModal.jsx'
 import { cuentasPorCobrarController } from '../controllers/cuentasPorCobrarController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
@@ -17,7 +20,11 @@ const getInicioMesStr = () => {
 }
 
 export default function CuentasPorCobrar() {
+  const { hasPermission } = usePermission()
+  const canCobrar = hasPermission('cuecobrar.cobrar')
+
   const [cuentas, setCuentas] = useState([])
+  const [filteredCuentas, setFilteredCuentas] = useState([])
   const [antiguedad, setAntiguedad] = useState([])
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState('cartera')
@@ -28,6 +35,8 @@ export default function CuentasPorCobrar() {
   const [fechaFin, setFechaFin] = useState(getTodayStr)
 
   const [selectedCuentaId, setSelectedCuentaId] = useState(null)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [isCobroMasivoOpen, setIsCobroMasivoOpen] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -41,7 +50,10 @@ export default function CuentasPorCobrar() {
       cuentasPorCobrarController.antiguedad()
     ])
     if (resCxc.success) {
-      setCuentas(resCxc.data || [])
+      const list = resCxc.data || []
+      setCuentas(list)
+      setFilteredCuentas(list)
+      setSelectedIds(new Set())
     } else {
       toast.error('Error al cargar cartera', resCxc.message)
     }
@@ -57,6 +69,7 @@ export default function CuentasPorCobrar() {
 
   const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
+  // R179: KPIs estrictamente sobre filteredCuentas (sin fallback engañoso)
   const kpis = useMemo(() => {
     let totalCartera = 0
     let totalCobrado = 0
@@ -64,7 +77,7 @@ export default function CuentasPorCobrar() {
     let saldoVencido = 0
     const hoy = getTodayStr()
 
-    cuentas.forEach((c) => {
+    filteredCuentas.forEach((c) => {
       if (c.estado === 'ANULADO') return
       totalCartera += Number(c.monto_total_visual || 0)
       totalCobrado += Number(c.monto_cobrado_visual || 0)
@@ -76,14 +89,39 @@ export default function CuentasPorCobrar() {
     })
 
     return { totalCartera, totalCobrado, saldoPendiente, saldoVencido }
+  }, [filteredCuentas])
+
+  const handleToggleSelect = useCallback((cuenta) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(cuenta.id)) {
+        next.delete(cuenta.id)
+        return next
+      }
+      if (next.size > 0) {
+        const firstId = next.values().next().value
+        const firstCuenta = cuentas.find((c) => c.id === firstId)
+        if (firstCuenta && firstCuenta.cliente_id !== cuenta.cliente_id) {
+          toast.warning('Mismo cliente requerido', 'El cobro masivo solo permite agrupar créditos de un mismo cliente.')
+          return prev
+        }
+      }
+      next.add(cuenta.id)
+      return next
+    })
   }, [cuentas])
 
+  const selectedCuentas = useMemo(
+    () => cuentas.filter((c) => selectedIds.has(c.id)),
+    [cuentas, selectedIds]
+  )
+
   const handleExportGenerico = () => {
-    if (cuentas.length === 0) {
-      toast.info('Sin datos', 'No hay cuentas por cobrar para exportar.')
+    if (filteredCuentas.length === 0) {
+      toast.info('Sin datos', 'No hay cuentas por cobrar filtradas para exportar.')
       return
     }
-    const rows = cuentas.map((c) => ({
+    const rows = filteredCuentas.map((c) => ({
       'Comprobante': c.venta_numero || c.venta_id,
       'Cliente': c.cliente_nombre || '-',
       'N° Documento': c.cliente_documento || '-',
@@ -132,14 +170,27 @@ export default function CuentasPorCobrar() {
       {
         id: 'acciones',
         header: 'Info',
-        cell: ({ row }) => (
-          <ActionCell>
-            <ViewRowButton
-              onClick={() => setSelectedCuentaId(row.original.id)}
-              title="Ver cronograma, cobrar y auditar"
-            />
-          </ActionCell>
-        ),
+        cell: ({ row }) => {
+          const c = row.original
+          const seleccionable = canCobrar && ['PENDIENTE', 'PARCIAL'].includes(c.estado)
+          return (
+            <ActionCell>
+              {seleccionable && (
+                <input
+                  type="checkbox"
+                  checked={selectedIds.has(c.id)}
+                  onChange={() => handleToggleSelect(c)}
+                  title="Seleccionar para cobro masivo (mismo cliente)"
+                  className="accent-[#01a59c] cursor-pointer"
+                />
+              )}
+              <ViewRowButton
+                onClick={() => setSelectedCuentaId(c.id)}
+                title="Ver cronograma, cobrar y auditar"
+              />
+            </ActionCell>
+          )
+        },
         enableColumnFilter: false,
         enableSorting: false
       },
@@ -235,7 +286,7 @@ export default function CuentasPorCobrar() {
         }
       }
     ],
-    []
+    [canCobrar, selectedIds, handleToggleSelect]
   )
 
   return (
@@ -253,9 +304,28 @@ export default function CuentasPorCobrar() {
         }}
         actions={
           <>
+            {canCobrar && selectedIds.size > 0 && (
+              <button
+                type="button"
+                onClick={() => setIsCobroMasivoOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#01a59c] text-white text-xs font-bold hover:bg-[#018e86] cursor-pointer shadow-sm"
+              >
+                <BanknotesIcon className="h-4 w-4" />
+                Cobro Masivo ({selectedIds.size})
+              </button>
+            )}
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar cartera" />
-            <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading} label="Excel" />
+            <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading || filteredCuentas.length === 0} label="Excel" />
             <ExportExcelButton onClick={handleExportDetallado} disabled={isLoading} label="Excel Detallado" />
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+              title="Imprimir o guardar como PDF (R173 / R84)"
+            >
+              <PrinterIcon className="h-4 w-4" />
+              PDF
+            </button>
           </>
         }
       />
@@ -329,7 +399,13 @@ export default function CuentasPorCobrar() {
           onRefreshList={loadData}
         />
       ) : tab === 'cartera' ? (
-        <DataTable data={cuentas} columns={columns} pagination={true} loading={isLoading} />
+        <DataTable
+          data={cuentas}
+          columns={columns}
+          pagination={true}
+          loading={isLoading}
+          onFilteredData={setFilteredCuentas}
+        />
       ) : (
         <div className="table-container">
           <table className="w-full text-xs">
@@ -375,6 +451,13 @@ export default function CuentasPorCobrar() {
           </table>
         </div>
       )}
+
+      <CobroMasivoModal
+        isOpen={isCobroMasivoOpen}
+        onClose={() => setIsCobroMasivoOpen(false)}
+        selectedCuentas={selectedCuentas}
+        onSuccess={loadData}
+      />
     </div>
   )
 }
