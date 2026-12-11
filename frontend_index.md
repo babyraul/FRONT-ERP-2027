@@ -89,6 +89,7 @@ FRONT/
     └── modules/                      # 🏛️ Módulos por Dominios de Negocio
         ├── auth/                     # Autenticación (Login.jsx, AuthBackground.jsx)
         ├── caja/                     # Operación de turnos, movimientos manuales y arqueos de caja
+        ├── cajaChica/                # Fondos fijos, sesiones, gastos, reposiciones, arqueo y auditoría de Caja Chica
         ├── clientes/                 # Directorio comercial de clientes y líneas de crédito
         ├── combos/                   # Paquetes promocionales y composición dinámica
         ├── compras/                  # Estructura base para Compras Enterprise (pendiente ruteo final)
@@ -144,6 +145,7 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 | `/movalmacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute>` (`movalmacen.ver`) | Gestión de ingresos y salidas de almacén, lotes, condiciones de crédito, auditoría e impresión. |
 | `/clientes` | `<Clientes />` (`modules/clientes`) | `<ProtectedRoute>` (`clientes.ver`) | Directorio de clientes con consulta RUC/DNI, control de línea de crédito y exportación Excel. |
 | `/caja` | `<Caja />` (`modules/caja`) | `<ProtectedRoute>` (`caja.ver`) | Operación de turnos de caja: apertura, ingresos/egresos manuales con arqueo y cierre conciliado. |
+| `/caja-chica` | `<CajaChica />` (`modules/cajaChica`) | `<ProtectedRoute requirePermission="caja_chica.ver">` | Gestión de fondos fijos, sesiones, gastos, reposiciones, cierre/arqueo y auditoría de Caja Chica. |
 | `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Lista general de movimientos de `ventas` (`Boleta`, `Factura` y `Vale`) sin validaciones en vista (`R180`), detalle, reimpresión, duplicado y anulación. |
 | `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` (`facturacion.ver` / `listfacturacion.ver`) | Bandeja especializada de comprobantes electrónicos (Facturas y Boletas) con filtros y exportación. |
 | `/vales`, `/listvales` | `<Vales />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y gestión de vales / notas de venta internas con filtros de rango de fechas. |
@@ -214,9 +216,10 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 * **Organización y Sedes:** `<EmpresaModal />` (con autocompletado RUC), `<EmpresaModulosModal />`, `<EmpresaConfiguracionesModal />`, `<SucursalModal />`, `<AlmacenModal />` y `<CajaModal />`.
 * **Seguridad y Accesos:** `<UsuarioModal />`, `<UsuarioAccesosModal />`, `<RolModal />`, `<RolPermisosModal />`, `<ModuloModal />` y `<ModuloPermisosModal />`.
 
-### H. Modales de Cuentas por Cobrar y Cuentas por Pagar
-* **Cuentas por Cobrar (`src/modules/cuentasPorCobrar/components/`):** `<DetalleCuentaCobrarModal />` (cronograma, auditoría y extorno), `<CobrarCuotaModal />` (cobro total o abono parcial con destino de fondos) y `<ReprogramarCuotasModal />`.
+### H. Modales de Cuentas por Cobrar, Cuentas por Pagar y Caja Chica
+* **Cuentas por Cobrar (`src/modules/cuentasPorCobrar/components/`):** `<DetalleCuentaCobrarModal />` (cronograma, auditoría y extorno), `<CobrarCuotaModal />` (cobro total o abono parcial con destino de fondos), `<CobroMasivoModal />` (liquidación en lote por cliente) y `<ReprogramarCuotasModal />`.
 * **Cuentas por Pagar (`src/modules/cuentasPorPagar/components/`):** `<DetalleCuentaPagarModal />` (cronograma, auditoría y extorno), `<PagarCuotaModal />` (pago total o abono parcial con origen de fondos), `<PagoMasivoModal />` (liquidación en lote por proveedor) y `<ReprogramarCuotasModal />`.
+* **Caja Chica (`src/modules/cajaChica/components/`):** `<CrearCajaChicaModal />` (alta y ajuste de fondo fijo), `<DetalleSesionModal />` (movimientos, anulación y acciones de sesión), `<EgresoIngresoModal />` (gastos y reposiciones) y `<CierreSesionModal />` (arqueo y cierre).
 
 ---
 
@@ -271,6 +274,7 @@ Instancia centralizada de Axios en [`src/utils/api.js`](src/utils/api.js):
 | **`ventaController`** | [`src/modules/gestionVentas/controllers/ventaController.js`](src/modules/gestionVentas/controllers/ventaController.js) | `GET /listventas` *(fallback `/ventas`)*, `GET /listventas/:id` *(fallback `/ventas/:id`)*<br>`GET /gespreventas`, `GET /gespreventas/:id`, `DELETE /gespreventas/:id`<br>`POST /ventas/:id/anular` |
 | **`cuentasPorCobrarController`** | [`src/modules/cuentasPorCobrar/controllers/cuentasPorCobrarController.js`](src/modules/cuentasPorCobrar/controllers/cuentasPorCobrarController.js) | `GET /cuecobrar`, `GET /cuecobrar/antiguedad`, `GET /cuecobrar/reporte-detallado`, `GET /cuecobrar/bancos`, `GET /cuecobrar/:id`, `GET /cuecobrar/:id/auditoria`<br>`POST /cuecobrar/:id/cuotas/:detalleId/cobrar`, `POST /cuecobrar/cobro-masivo`, `PUT /cuecobrar/:id/reprogramar`, `POST /cuecobrar/:id/cuotas/:detalleId/extornar` |
 | **`cuentasPorPagarController`** | [`src/modules/cuentasPorPagar/controllers/cuentasPorPagarController.js`](src/modules/cuentasPorPagar/controllers/cuentasPorPagarController.js) | `GET /cuepagar`, `GET /cuepagar/antiguedad`, `GET /cuepagar/reporte-detallado`, `GET /cuepagar/bancos`, `GET /cuepagar/:id`, `GET /cuepagar/:id/auditoria`<br>`POST /cuepagar/:id/cuotas/:detalleId/pagar`, `POST /cuepagar/pago-masivo`, `PUT /cuepagar/:id/reprogramar`, `POST /cuepagar/:id/cuotas/:detalleId/extornar` |
+| **`cajaChicaController`** | [`src/modules/cajaChica/controllers/cajaChicaController.js`](src/modules/cajaChica/controllers/cajaChicaController.js) | `GET /caja-chica`, `POST /caja-chica`, `PUT /caja-chica/:id`<br>`POST /caja-chica/:id/sesiones/aperturar`, `GET /caja-chica/sesiones`, `GET /caja-chica/sesiones/:sesionId`, `POST /caja-chica/sesiones/:sesionId/cerrar`<br>`GET /caja-chica/movimientos`, `POST /caja-chica/sesiones/:sesionId/egresos`, `POST /caja-chica/sesiones/:sesionId/ingresos`, `POST /caja-chica/movimientos/:movimientoId/anular`<br>`GET /caja-chica/reportes/resumen`, `GET /caja-chica/reportes/detallado`, `GET /caja-chica/auditoria` |
 | **Consulta RUC / DNI** | `EmpresaModal.jsx`, `ProveedorModal.jsx`, `ClienteModal.jsx` | `GET /utils/consulta-documento/:tipo/:numero` |
 | **`tablasFijasService`** | [`src/utils/tablasFijas.js`](src/utils/tablasFijas.js) | 18 catálogos maestros: `/tipos-comprobante`, `/tipos-documento`, `/tipos-afectacion-igv`, `/tipos-unidades-medida`, `/tipos-moneda`, `/tipos-metodo-pago`, `/tipos-pago`, `/tipos-operacion`, `/tipos-tributos`, `/tipos-existencia`, `/tipos-impuesto`, `/tipos-factores`, `/tipos-stock`, `/tipos-motivo-traslado`, `/tipos-detraccion`, `/tipos-cambio`, `/categorias`, `/subcategorias` |
 | **Microservicio Email** | [`server/emailServer.js`](server/emailServer.js) | `POST /api/email/send`, `GET /api/health` *(Express independiente en puerto `3001`)* |
@@ -297,9 +301,8 @@ Contraste actual entre las capacidades ya desplegadas en el backend (`BACK`) y s
 
 | Dominio / Capacidad en `BACK` | Estado en `FRONT` | Detalle Técnico |
 | :--- | :---: | :--- |
-| **Auth, Manager, Productos, Precios Masivos, Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales, Caja Turnos, Cuentas por Cobrar (`/api/cuecobrar`) y Cuentas por Pagar (`/api/cuepagar`)** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC, idempotencia y aislamiento multi-sede. |
+| **Auth, Manager, Productos, Precios Masivos, Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales, Caja Turnos, Caja Chica (`/api/caja-chica`), Cuentas por Cobrar (`/api/cuecobrar`) y Cuentas por Pagar (`/api/cuepagar`)** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC, idempotencia y aislamiento multi-sede. |
 | **Compras Enterprise y SIRE (`/api/compras`)** | 🚧 **Pendiente Ruteo/UI Final** | Existen archivos base en `src/modules/compras/`; falta completar integración y registro en `src/router/index.jsx`. |
-| **Caja Chica Enterprise (`/api/caja-chica`)** | 🚧 **Pendiente UI** | Backend completo (fondos fijos, sesiones, gastos/reembolsos, reportes y auditoría); falta módulo en `FRONT`. |
 | **Kárdex Tributario Valorizado 13.1 (`/api/stock/tributario/*`)** | 🚧 **Pendiente UI** | `FRONT/src/modules/stock` cubre saldos y kárdex físico; falta pestaña/vista para valorización PEPS/Promedio, periodos y exportación PLE 13.1. |
 | **Transferencias en Tránsito (`/api/movalmacen/:id/despachar`, `recepcionar`, `revertir-transito`)** | 🚧 **Parcial** | `MovimientosAlmacen` gestiona ingresos, salidas, procesamiento, lotes y auditoría; falta conectar las 3 acciones de tránsito en `movalmacenController`. |
 | **Monitor y Configuración WhatsApp Evolution API (`/api/notificaciones/envios/*`, `/configuracion-whatsapp`)** | 🚧 **Parcial** | `<NotificacionesBell />` consume la bandeja in-app; falta vista administrativa para cola de envíos WhatsApp, evaluación bajo demanda y credenciales Evolution API. |

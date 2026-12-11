@@ -17,6 +17,7 @@ import { MovimientosAlmacen } from '../modules/movimientosAlmacen'
 import { Combos } from '../modules/combos'
 import { CuentasPorCobrar } from '../modules/cuentasPorCobrar'
 import { CuentasPorPagar } from '../modules/cuentasPorPagar'
+import { CajaChica } from '../modules/cajaChica'
 import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas } from '../modules/manager'
 
 export const router = createBrowserRouter([
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
       // { path: 'kardexprod', element: <ProtectedRoute requirePermission="kardexprod.ver"><Stock /></ProtectedRoute> },
       { path: 'clientes', element: <ProtectedRoute><Clientes /></ProtectedRoute> },
       { path: 'caja', element: <ProtectedRoute><Caja /></ProtectedRoute> },
+      { path: 'caja-chica', element: <ProtectedRoute requirePermission="caja_chica.ver"><CajaChica /></ProtectedRoute> },
       { path: 'listventas', element: <Ventas /> },
       { path: 'facturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
       { path: 'listfacturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
