@@ -18,7 +18,7 @@ import { Combos } from '../modules/combos'
 import { CuentasPorCobrar } from '../modules/cuentasPorCobrar'
 import { CuentasPorPagar } from '../modules/cuentasPorPagar'
 import { CajaChica } from '../modules/cajaChica'
-import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas } from '../modules/manager'
+import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, Comunicaciones } from '../modules/manager'
 
 export const router = createBrowserRouter([
   {
@@ -70,6 +70,7 @@ export const router = createBrowserRouter([
       { path: 'modulos', element: <ProtectedRoute><Modulos /></ProtectedRoute> },
       { path: 'roles', element: <ProtectedRoute><Roles /></ProtectedRoute> },
       { path: 'permisos', element: <ProtectedRoute requirePermission="roles.ver"><PermisosEspeciales /></ProtectedRoute> },
+      { path: 'comunicaciones', element: <ProtectedRoute requirePermission="comunicaciones.ver"><Comunicaciones /></ProtectedRoute> },
     ],
   },
 ])

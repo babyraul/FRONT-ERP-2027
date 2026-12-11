@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { EyeIcon, EyeSlashIcon } from '@heroicons/react/20/solid'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { useAuthStore } from '../../../store/useAuthStore'
 import { empresaController } from '../controllers/empresa.js'
 import { sucursalController } from '../controllers/sucursal.js'
@@ -69,6 +71,16 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
     }
   }, [usuario, isOpen, user])
 
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+
+  useEffect(() => {
+    setConfirmPassword('')
+    setShowPassword(false)
+  }, [usuario, isOpen])
+
+  const passwordMismatch = !!(formData.password || confirmPassword) && formData.password !== confirmPassword
+
   const availableBranches = sucursales.filter(s => s.empresa_id === formData.empresa_id)
 
   if (!isOpen) return null
@@ -82,8 +94,24 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
     }))
   }
 
+  const handleSelectChange = (name, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'empresa_id' ? { branch_id: '' } : {})
+    }))
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (!usuario && (!formData.empresa_id || !formData.branch_id || !formData.rol_id)) {
+      alert('Seleccione Empresa, Sucursal y Rol')
+      return
+    }
+    if (passwordMismatch) {
+      alert('Las contraseñas no coinciden')
+      return
+    }
     // Si estamos editando y no se puso password, lo quitamos del payload
     const payload = { ...formData }
     if (usuario && !payload.password) {
@@ -114,29 +142,34 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
           <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/50 space-y-4">
             <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-2">Acceso Inicial</h4>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Empresa *</label>
-              <select required name="empresa_id" value={formData.empresa_id} onChange={handleChange} disabled={!user?.es_super_admin} className="input-field py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-500">
-                <option value="">-- Seleccionar --</option>
-                {empresas.map(e => <option key={e.id} value={e.id}>{e.razon_social}</option>)}
-              </select>
-            </div>
+            <SearchableSelect
+              label="Empresa *"
+              value={formData.empresa_id}
+              onChange={(v) => handleSelectChange('empresa_id', v)}
+              options={empresas.map(e => ({ value: e.id, label: e.razon_social }))}
+              disabled={!user?.es_super_admin}
+              allowEmpty={false}
+              placeholder="-- Seleccionar --"
+            />
 
             <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Sucursal *</label>
-                <select required name="branch_id" value={formData.branch_id} onChange={handleChange} disabled={!formData.empresa_id} className="input-field py-1.5 text-sm">
-                  <option value="">-- Seleccionar --</option>
-                  {availableBranches.map(s => <option key={s.id} value={s.id}>{s.sucursal_nombre}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Rol *</label>
-                <select required name="rol_id" value={formData.rol_id} onChange={handleChange} className="input-field py-1.5 text-sm">
-                  <option value="">-- Seleccionar --</option>
-                  {roles.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-                </select>
-              </div>
+              <SearchableSelect
+                label="Sucursal *"
+                value={formData.branch_id}
+                onChange={(v) => handleSelectChange('branch_id', v)}
+                options={availableBranches.map(s => ({ value: s.id, label: s.sucursal_nombre }))}
+                disabled={!formData.empresa_id}
+                allowEmpty={false}
+                placeholder="-- Seleccionar --"
+              />
+              <SearchableSelect
+                label="Rol *"
+                value={formData.rol_id}
+                onChange={(v) => handleSelectChange('rol_id', v)}
+                options={roles.map(r => ({ value: r.id, label: r.nombre }))}
+                allowEmpty={false}
+                placeholder="-- Seleccionar --"
+              />
             </div>
           </div>
         )}
@@ -153,16 +186,33 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
           </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Contraseña {usuario ? '(Opcional)' : '*'}</label>
-          <input type="password" name="password" required={!usuario} value={formData.password} onChange={handleChange} className="input-field" placeholder="******" />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{usuario ? 'Nueva Contraseña (Opcional)' : 'Contraseña *'}</label>
+            <div className="relative">
+              <input type={showPassword ? 'text' : 'password'} name="password" required={!usuario} value={formData.password} onChange={handleChange} className="input-field pr-10" placeholder="******" autoComplete="new-password" />
+              <button type="button" tabIndex={-1} onClick={() => setShowPassword(v => !v)} className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-[#01a59c]" title={showPassword ? 'Ocultar' : 'Mostrar'}>
+                {showPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Confirmar Contraseña {usuario ? '' : '*'}</label>
+            <div className="relative">
+              <input type={showPassword ? 'text' : 'password'} required={!usuario || !!formData.password} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={`input-field pr-10 ${passwordMismatch ? 'border-rose-400 dark:border-rose-500/80' : ''}`} placeholder="******" autoComplete="new-password" />
+              <button type="button" tabIndex={-1} onClick={() => setShowPassword(v => !v)} className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-[#01a59c]" title={showPassword ? 'Ocultar' : 'Mostrar'}>
+                {showPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          {(formData.password || confirmPassword) && (
+            <p className={`col-span-2 text-xs font-semibold -mt-2 ${passwordMismatch ? 'text-rose-500' : 'text-[#01a59c]'}`}>
+              {passwordMismatch ? '✗ Las contraseñas no coinciden' : '✓ Las contraseñas coinciden'}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-col gap-3 mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center">
-            <input type="checkbox" id="activo_usr" name="activo" checked={formData.activo} onChange={handleChange} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-            <label htmlFor="activo_usr" className="ml-2 block text-sm font-medium text-slate-700 dark:text-slate-300">Usuario Activo en el Sistema</label>
-          </div>
+        <div className="flex flex-col gap-3">
           {user?.es_super_admin && (
             <div className="flex items-center">
               <input type="checkbox" id="super_admin_usr" name="es_super_admin" checked={formData.es_super_admin} onChange={handleChange} className="h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500" />

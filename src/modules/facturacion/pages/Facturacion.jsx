@@ -310,6 +310,65 @@ export default function Facturacion() {
         enableColumnFilter: false,
         enableSorting: false
       },
+      ,
+      {
+        id: 'estado_sunat',
+        header: 'Estado SUNAT',
+        cell: ({ row }) => {
+          const obs = row.original.observacion_sunat || ''
+          const facturado = row.original.facturado
+          const esAnulado = String(row.original.estado || '').toUpperCase().includes('ANULAD')
+
+          if (esAnulado) {
+            return (
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
+                  <XCircleIcon className="h-3 w-3" /> Anulado
+                </span>
+              </div>
+            )
+          }
+
+          if (obs.toLowerCase().includes('rechazad')) {
+            return (
+              <div className="flex justify-center" title={obs}>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
+                  <ExclamationTriangleIcon className="h-3 w-3" /> Rechazado
+                </span>
+              </div>
+            )
+          }
+
+          if (obs.toLowerCase().includes('observad')) {
+            return (
+              <div className="flex justify-center" title={obs}>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
+                  <ExclamationTriangleIcon className="h-3 w-3" /> Observado
+                </span>
+              </div>
+            )
+          }
+
+          if (facturado) {
+            return (
+              <div className="flex justify-center" title={obs || 'Comprobante aceptado por SUNAT'}>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
+                  <CheckCircleIcon className="h-3 w-3" /> Aceptado
+                </span>
+              </div>
+            )
+          }
+
+          return (
+            <div className="flex justify-center" title="Pendiente de sincronización SUNAT">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <ClockIcon className="h-3 w-3" /> Pendiente
+              </span>
+            </div>
+          )
+        },
+        size: 120
+      },
       {
         id: 'serieCorrelativo',
         accessorFn: (row) => {
@@ -381,117 +440,6 @@ export default function Facturacion() {
           )
         },
         size: 140
-      },
-      {
-        id: 'estado_sunat',
-        header: 'Estado SUNAT',
-        cell: ({ row }) => {
-          const obs = row.original.observacion_sunat || ''
-          const facturado = row.original.facturado
-          const esAnulado = String(row.original.estado || '').toUpperCase().includes('ANULAD')
-
-          if (esAnulado) {
-            return (
-              <div className="flex justify-center">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                  <XCircleIcon className="h-3 w-3" /> Anulado
-                </span>
-              </div>
-            )
-          }
-
-          if (obs.toLowerCase().includes('rechazad')) {
-            return (
-              <div className="flex justify-center" title={obs}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                  <ExclamationTriangleIcon className="h-3 w-3" /> Rechazado
-                </span>
-              </div>
-            )
-          }
-
-          if (obs.toLowerCase().includes('observad')) {
-            return (
-              <div className="flex justify-center" title={obs}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-                  <ExclamationTriangleIcon className="h-3 w-3" /> Observado
-                </span>
-              </div>
-            )
-          }
-
-          if (facturado) {
-            return (
-              <div className="flex justify-center" title={obs || 'Comprobante aceptado por SUNAT'}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
-                  <CheckCircleIcon className="h-3 w-3" /> Aceptado
-                </span>
-              </div>
-            )
-          }
-
-          return (
-            <div className="flex justify-center" title="Pendiente de sincronización SUNAT">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                <ClockIcon className="h-3 w-3" /> Pendiente
-              </span>
-            </div>
-          )
-        },
-        size: 120
-      },
-      {
-        id: 'archivos_sunat',
-        header: 'Archivos',
-        cell: ({ row }) => {
-          const { xml_url, cdr_url, pdf_url } = row.original
-          return (
-            <div className="flex items-center justify-center gap-1">
-              {xml_url ? (
-                <a
-                  href={xml_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-teal-50 hover:bg-teal-100 text-[#01a59c] border border-teal-200 transition-colors"
-                  title="Descargar XML"
-                >
-                  XML
-                </a>
-              ) : (
-                <span className="text-[10px] font-bold text-slate-300 dark:text-slate-600">XML</span>
-              )}
-
-              {cdr_url ? (
-                <a
-                  href={cdr_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 transition-colors"
-                  title="Descargar CDR (Constancia de Recepción)"
-                >
-                  CDR
-                </a>
-              ) : (
-                <span className="text-[10px] font-bold text-slate-300 dark:text-slate-600">CDR</span>
-              )}
-
-              {pdf_url ? (
-                <a
-                  href={pdf_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition-colors"
-                  title="Descargar PDF"
-                >
-                  PDF
-                </a>
-              ) : null}
-            </div>
-          )
-        },
-        size: 110,
-        enableColumnFilter: false,
-        enableSorting: false
       }
     ]
 
@@ -603,7 +551,7 @@ export default function Facturacion() {
               <ExportExcelButton
                 onClick={handleExportExcel}
                 disabled={isLoading || documentos.length === 0}
-                label="Descargar Excel"
+                label="Excel"
                 title="Descargar reporte de Facturación Electrónica en EXCEL"
               />
             )}

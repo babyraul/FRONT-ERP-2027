@@ -13,6 +13,7 @@ import { DataTable } from '../../../components/ui/DataTable.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import {
   NewButton,
@@ -224,17 +225,22 @@ export default function PermisosEspeciales() {
     }
   }
 
-  const handleDelete = async (permiso) => {
+  const [confirmPermiso, setConfirmPermiso] = useState(null)
+  const [confirmLoading, setConfirmLoading] = useState(false)
+
+  const handleDelete = (permiso) => {
     if (!permiso.es_especial) {
       return toast.warning('Protegido', 'Los permisos CRUD estándar no pueden eliminarse.')
     }
-    const msg =
-      permiso.roles_asignados > 0
-        ? `El permiso "${permiso.codigo}" está asignado a ${permiso.roles_asignados} rol(es). ¿Deseas eliminarlo y retirarlo de esos roles?`
-        : `¿Eliminar el permiso especial "${permiso.nombre}" (${permiso.codigo})?`
-    if (!confirm(msg)) return
+    setConfirmPermiso(permiso)
+  }
 
+  const confirmDelete = async () => {
+    const permiso = confirmPermiso
+    setConfirmLoading(true)
     const res = await permisoController.delete(permiso.id)
+    setConfirmLoading(false)
+    setConfirmPermiso(null)
     if (res.success) {
       toast.success('Eliminado', `Se eliminó ${permiso.codigo}`)
       loadData()
@@ -277,11 +283,10 @@ export default function PermisosEspeciales() {
           const isEsp = info.row.original.es_especial
           return (
             <span
-              className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-md ${
-                isEsp
-                  ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300'
-                  : 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
-              }`}
+              className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-md ${isEsp
+                ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300'
+                : 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
+                }`}
             >
               {info.getValue()}
             </span>
@@ -444,7 +449,7 @@ export default function PermisosEspeciales() {
       />
 
       {!isModalOpen && (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs items-end">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-4 flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700">
             {[
               { id: 'especiales', label: `Especiales (${totalEspeciales})` },
@@ -455,27 +460,16 @@ export default function PermisosEspeciales() {
                 key={tab.id}
                 type="button"
                 onClick={() => setTipoFiltro(tab.id)}
-                className={`flex-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  tipoFiltro === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                }`}
+                className={`flex-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${tipoFiltro === tab.id
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                  }`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
 
-          <div className="md:col-span-4">
-            <SearchableSelect
-              options={moduloOptions}
-              value={moduloFiltro}
-              onChange={setModuloFiltro}
-              placeholder="Filtrar por módulo..."
-              emptyOptionLabel="-- Todos los módulos --"
-              allowEmpty={true}
-            />
-          </div>
 
           <div className="md:col-span-4 flex items-center gap-2">
             <input
@@ -485,7 +479,6 @@ export default function PermisosEspeciales() {
               onChange={(e) => setBusq(e.target.value)}
               className="w-full px-3.5 py-2 bg-slate-50/60 dark:bg-slate-800/60 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-xs dark:text-white transition-all"
             />
-            <SearchButton onClick={loadData} loading={loading} title="Buscar permisos" />
           </div>
         </div>
       )}
@@ -578,6 +571,19 @@ export default function PermisosEspeciales() {
           />
         )}
       </div>
+
+      <ModalConfirmacion
+        isOpen={!!confirmPermiso}
+        onClose={() => !confirmLoading && setConfirmPermiso(null)}
+        onConfirm={confirmDelete}
+        title="¿Eliminar permiso especial?"
+        message={confirmPermiso && (confirmPermiso.roles_asignados > 0
+          ? `El permiso "${confirmPermiso.codigo}" está asignado a ${confirmPermiso.roles_asignados} rol(es). Se eliminará y retirará de esos roles.`
+          : `Se eliminará permanentemente "${confirmPermiso.nombre}" (${confirmPermiso.codigo}).`)}
+        confirmText="Eliminar"
+        variant="danger"
+        isLoading={confirmLoading}
+      />
     </div>
   )
 }

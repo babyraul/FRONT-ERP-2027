@@ -313,13 +313,13 @@ export default function Combos() {
       />
 
       {/* BARRA DE BÚSQUEDA Y FILTROS RÁPIDOS (Siempre visible) */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Selector de Estado: Activos, Inactivos, Todos */}
         <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
           {[
             { id: 'todos', label: 'Todos' },
-            { id: 'activos', label: '● Activos' },
-            { id: 'inactivos', label: '● Inactivos' }
+            { id: 'activos', label: 'Activos' },
+            { id: 'inactivos', label: 'Inactivos' }
           ].map((f) => (
             <button
               key={f.id}

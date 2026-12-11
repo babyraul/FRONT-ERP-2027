@@ -443,7 +443,31 @@ export default function Vales() {
         enableColumnFilter: false,
         enableSorting: false
       },
-      // 3. Cliente
+      {
+        accessorKey: 'estado',
+        header: 'Estado',
+        cell: ({ row }) => {
+          const est = getEstadoVale(row.original)
+          const isAnulada = est === 'ANULADA' || est === 'ANULADO'
+          const isProcesado = est === 'PROCESADO' || est === 'PROCESADA'
+
+          return (
+            <div className="text-center">
+              <span
+                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isAnulada
+                  ? 'bg-red-200 text-red-800 border border-red-300'
+                  : isProcesado
+                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
+                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
+                  }`}
+              >
+                {est}
+              </span>
+            </div>
+          )
+        },
+        size: 110
+      },
       {
         accessorKey: 'cliente_nombre',
         header: 'Cliente',
@@ -461,7 +485,6 @@ export default function Vales() {
         ),
         size: 210
       },
-      // 5. Fecha de emisión
       {
         accessorKey: 'fecha_emision',
         header: 'Fecha de emisión',
@@ -477,7 +500,6 @@ export default function Vales() {
         },
         size: 140
       },
-      // 6. Serie + NumeroComprobante (unificadas)
       {
         id: 'serieCorrelativo',
         accessorFn: (row) => {
@@ -517,7 +539,6 @@ export default function Vales() {
         },
         size: 180,
       },
-      // 8. Alias/Placa
       {
         accessorKey: 'placa',
         header: 'Alias/Placa',
@@ -557,32 +578,6 @@ export default function Vales() {
             {row.original.modalidad_pago || (row.original.tipo_pago_id === '2' ? 'Crédito' : 'Contado')}
           </span>
         ),
-        size: 110
-      },
-      // 11. Estado
-      {
-        accessorKey: 'estado',
-        header: 'Estado',
-        cell: ({ row }) => {
-          const est = getEstadoVale(row.original)
-          const isAnulada = est === 'ANULADA' || est === 'ANULADO'
-          const isProcesado = est === 'PROCESADO' || est === 'PROCESADA'
-
-          return (
-            <div className="text-center">
-              <span
-                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isAnulada
-                  ? 'bg-red-200 text-red-800 border border-red-300'
-                  : isProcesado
-                    ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400'
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400'
-                  }`}
-              >
-                {est}
-              </span>
-            </div>
-          )
-        },
         size: 110
       },
       // 12. Moneda
@@ -677,7 +672,7 @@ export default function Vales() {
               <ExportExcelButton
                 onClick={handleExportExcel}
                 disabled={isLoading || vales.length === 0}
-                label="Descargar Excel"
+                label="Excel"
                 title="Descarga reporte de Vales en EXCEL"
               />
             )}

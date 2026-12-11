@@ -37,9 +37,8 @@ export function KpiSummary({ items = [], className = '' }) {
         const isInteractive = typeof item.onClick === 'function'
         const Tag = isInteractive ? 'button' : 'div'
         const interactiveClass = isInteractive
-          ? `cursor-pointer transition-opacity focus:outline-none ${
-              item.active === false ? 'opacity-65 hover:opacity-100' : 'opacity-100'
-            }`
+          ? `cursor-pointer transition-opacity focus:outline-none ${item.active === false ? 'opacity-65 hover:opacity-100' : 'opacity-100'
+          }`
           : ''
         const labelActiveClass =
           isInteractive && item.active
@@ -52,7 +51,7 @@ export function KpiSummary({ items = [], className = '' }) {
             {...(isInteractive ? { type: 'button', onClick: item.onClick } : {})}
             className={`text-center px-4 ${interactiveClass}`}
           >
-            <span className={`text-sm font-medium text-slate-500 dark:text-slate-400 ${labelActiveClass}`}>
+            <span className={`text-sm font-medium text-slate-900 dark:text-slate-400 ${labelActiveClass}`}>
               {item.label}
             </span>
             <p className={`mt-1 text-2xl font-semibold tabular-nums ${colorClass}`}>

@@ -51,6 +51,25 @@ export const cajaController = {
     }
   },
 
+  cambiarEstadoGrupo: async ({ identificador_caja, branch_id, series_ids, activo }) => {
+    try {
+      const response = await api.patch('/cajas/grupo/estado', {
+        identificador_caja,
+        branch_id,
+        series_ids,
+        activo
+      })
+      return {
+        success: true,
+        data: response.data?.data || response.data,
+        message: response.data?.message
+      }
+    } catch (error) {
+      console.error('Error al cambiar estado de caja:', error)
+      return { success: false, error: error.response?.data?.message || 'Error de conexión' }
+    }
+  },
+
   getTiposComprobante: async () => {
     try {
       const response = await api.get('/tipos-comprobante')

@@ -16,7 +16,7 @@ import Button from './Button.jsx'
 
 /* ───────────── Botones de cabecera / toolbar ───────────── */
 
-export function ExportExcelButton({ label = 'Exportar Excel', title = 'Exportar a Excel', ...props }) {
+export function ExportExcelButton({ label = 'Excel', title = 'Exportar a Excel', ...props }) {
   return (
     <Button variant="secondary" icon={ArrowDownTrayIcon} iconClassName="text-white" title={title} {...props}>
       {label}

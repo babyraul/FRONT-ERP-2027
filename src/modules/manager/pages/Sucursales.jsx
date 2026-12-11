@@ -20,6 +20,7 @@ import {
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import Can from '../../../components/ui/Can.jsx'
+import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Sucursales() {
@@ -98,14 +99,22 @@ export function Sucursales() {
     setModalOpen(true)
   }
 
-  const handleDelete = async (id) => {
-    if (!confirm('¿Eliminar sucursal?')) return
+  const [confirmId, setConfirmId] = useState(null)
+  const [confirmLoading, setConfirmLoading] = useState(false)
+
+  const handleDelete = (id) => setConfirmId(id)
+
+  const confirmDelete = async () => {
+    const id = confirmId
+    setConfirmLoading(true)
     const res = await sucursalController.delete(id)
+    setConfirmLoading(false)
+    setConfirmId(null)
     if (res.success) {
-      toast.success('Sucursal eliminada correctamente')
+      toast.success('Sucursal inactivada correctamente')
       loadSucursales()
     } else {
-      toast.error(res.message || 'Error al eliminar la sucursal')
+      toast.error(res.message || 'Error al inactivar la sucursal')
     }
   }
 
@@ -226,7 +235,7 @@ export function Sucursales() {
               <button
                 onClick={() => handleDelete(s.id)}
                 className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer"
-                title="Eliminar Sucursal"
+                title="Inactivar Sucursal"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>
@@ -281,7 +290,7 @@ export function Sucursales() {
       />
 
       {/* ── BARRA DE BÚSQUEDA Y FILTROS RÁPIDOS ── */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Selector de Estado */}
         <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 w-full sm:w-auto">
           {[
@@ -293,13 +302,12 @@ export function Sucursales() {
               key={f.id}
               type="button"
               onClick={() => setEstadoFiltro(f.id)}
-              className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                estadoFiltro === f.id
-                  ? f.id === 'inactivos'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-              }`}
+              className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
+                ? f.id === 'inactivos'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                }`}
             >
               {f.label}
             </button>
@@ -344,6 +352,17 @@ export function Sucursales() {
           }
         />
       )}
+
+      <ModalConfirmacion
+        isOpen={!!confirmId}
+        onClose={() => !confirmLoading && setConfirmId(null)}
+        onConfirm={confirmDelete}
+        title="¿Inactivar sucursal?"
+        message="La sucursal quedará inactiva y podrá reactivarse editándola."
+        confirmText="Inactivar"
+        variant="warning"
+        isLoading={confirmLoading}
+      />
     </div>
   )
 }

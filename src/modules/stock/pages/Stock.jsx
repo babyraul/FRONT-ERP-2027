@@ -710,7 +710,7 @@ export default function Stock() {
               <ExportExcelButton
                 onClick={handleExportExcel}
                 disabled={isLoading || productosAgrupados.length === 0}
-                label="Descargar Excel"
+                label="Excel"
                 title="Exportar reporte de Stock y Kárdex a Excel"
               />
             </Can>
@@ -779,32 +779,32 @@ export default function Stock() {
 
       {/* ── FILTROS RÁPIDOS DE ESTADO, DESGLOSE Y ALMACÉN ── */}
       {!isCargaMasivaOpen && (
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'todos', label: 'Todos' },
-            { id: 'negativo', label: `Stock Negativo (${resumen.conStockNegativo})` },
-            { id: 'bajo_minimo', label: `Bajo Mínimo (${resumen.bajoStockMinimo})` },
-            { id: 'sin_stock', label: `Sin Stock (${resumen.sinStock})` },
-            { id: 'positivo', label: `Disponible (${resumen.conStockPositivo})` }
-          ].map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setEstadoStock(f.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${estadoStock === f.id
-                ? f.id === 'negativo'
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-[#01a59c] text-white'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'todos', label: 'Todos' },
+              { id: 'negativo', label: `Stock Negativo (${resumen.conStockNegativo})` },
+              { id: 'bajo_minimo', label: `Bajo Mínimo (${resumen.bajoStockMinimo})` },
+              { id: 'sin_stock', label: `Sin Stock (${resumen.sinStock})` },
+              { id: 'positivo', label: `Disponible (${resumen.conStockPositivo})` }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setEstadoStock(f.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${estadoStock === f.id
+                  ? f.id === 'negativo'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-[#01a59c] text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
 
-        {/* Acciones de Desglose, Filtro de Activo/Inactivo y Selector de Almacén */}
+          {/* Acciones de Desglose, Filtro de Activo/Inactivo y Selector de Almacén */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Selector de Activos / Inactivos */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -867,7 +867,7 @@ export default function Stock() {
               </select>
             </div>
           </div>
-      </div>
+        </div>
       )}
 
       {/* ── PANEL IN-PLACE O TABLA PRINCIPAL DIRECTA ── */}
