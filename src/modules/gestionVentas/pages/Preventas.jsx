@@ -152,7 +152,7 @@ export default function Preventas() {
         tipoDocumento: preventaCompleta.tipo_documento || 'boleta',
         cliente: {
           id: preventaCompleta.cliente_id || '00000000-0000-0000-0000-000000000000',
-          tipo_documento_id: preventaCompleta.cliente_numero_documento?.length === 11 ? '6' : '1',
+          tipo_documento_id: preventaCompleta.cliente_tipo_documento_id || (preventaCompleta.cliente_numero_documento?.length === 11 ? '6' : '1'),
           numero_documento: preventaCompleta.cliente_numero_documento || preventaCompleta.numero_documento || '99999999',
           nombre_razon_social: preventaCompleta.cliente_nombre || preventaCompleta.nombre_razon_social || 'VARIOS',
           direccion_1: preventaCompleta.cliente_direccion || ''
@@ -192,7 +192,7 @@ export default function Preventas() {
         tipoDocumento: preventaCompleta.tipo_documento || 'boleta',
         cliente: {
           id: preventaCompleta.cliente_id || '00000000-0000-0000-0000-000000000000',
-          tipo_documento_id: preventaCompleta.cliente_numero_documento?.length === 11 ? '6' : '1',
+          tipo_documento_id: preventaCompleta.cliente_tipo_documento_id || (preventaCompleta.cliente_numero_documento?.length === 11 ? '6' : '1'),
           numero_documento: preventaCompleta.cliente_numero_documento || preventaCompleta.numero_documento || '99999999',
           nombre_razon_social: preventaCompleta.cliente_nombre || preventaCompleta.nombre_razon_social || 'VARIOS',
           direccion_1: preventaCompleta.cliente_direccion || ''

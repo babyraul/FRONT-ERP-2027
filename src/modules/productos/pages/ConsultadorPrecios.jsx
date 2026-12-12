@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import {
-  ArrowLeftIcon,
   ArrowsPointingOutIcon,
   ArrowsPointingInIcon,
   MagnifyingGlassIcon,
@@ -127,15 +125,6 @@ export default function ConsultadorPrecios() {
       {/* Barra superior */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          {!isFullscreen && (
-            <Link
-              to="/productos"
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              <ArrowLeftIcon className="h-4 w-4" />
-              Productos
-            </Link>
-          )}
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-[#01a59c]/15 text-[#01a59c] flex items-center justify-center">
               <QrCodeIcon className="h-5 w-5" />
@@ -302,7 +291,7 @@ export default function ConsultadorPrecios() {
       )}
 
       {/* Tabla completa de productos / coincidencias adicionales */}
-      {(isLoading || tablaItems.length > 0) && (
+      {(isLoading || tablaItems.length > 0) ? (
         <div className="table-container">
           <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
             <table className="w-full text-xs text-left border-collapse">
@@ -355,6 +344,16 @@ export default function ConsultadorPrecios() {
               </tbody>
             </table>
           </div>
+        </div>
+      ) : !hasSearched && (
+        <div className="glass-card rounded-3xl p-8 text-center border border-white/70 dark:border-slate-800/80">
+          <TagIcon className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
+            No hay productos disponibles en la lista de precios
+          </p>
+          <p className="text-xs text-slate-400 mt-1">
+            Registra productos activos para consultar sus precios aquí.
+          </p>
         </div>
       )}
     </div>

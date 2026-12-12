@@ -1,5 +1,4 @@
 import { useEffect, useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
 import {
   MagnifyingGlassIcon,
   ArrowDownTrayIcon,
@@ -39,10 +38,12 @@ import { toast } from '../../../utils/toast.js'
 
 export default function Productos() {
   const { hasPermission } = usePermission()
-  const { productos, loading, fetchProductos, deleteProducto, activarProducto } = useProductosStore()
+  const { productos, total, loading, fetchProductos, deleteProducto, activarProducto } = useProductosStore()
 
   const [busq, setBusq] = useState('')
+  const [busqDebounced, setBusqDebounced] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('activos') // 'activos' | 'inactivos' | 'todos'
+  const [paginationState, setPaginationState] = useState({ pageIndex: 0, pageSize: 20 })
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [cargaMasivaOpen, setCargaMasivaOpen] = useState(false)
   const [productoEdit, setProductoEdit] = useState(null)
@@ -57,12 +58,44 @@ export default function Productos() {
 
   const isLoadingCatalogo = loading || isRefreshing
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = busq.trim()
+      setBusqDebounced((prev) => {
+        if (prev !== trimmed) {
+          setPaginationState((p) => (p.pageIndex === 0 ? p : { ...p, pageIndex: 0 }))
+        }
+        return trimmed
+      })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [busq])
+
+  const queryParams = useMemo(() => {
+    const params = {
+      page: paginationState.pageIndex + 1,
+      limit: paginationState.pageSize
+    }
+    if (estadoFiltro === 'activos') params.activo = true
+    else if (estadoFiltro === 'inactivos') params.activo = false
+    if (busqDebounced) params.q = busqDebounced
+    return params
+  }, [paginationState.pageIndex, paginationState.pageSize, estadoFiltro, busqDebounced])
+
+  const reloadFirstPage = () => {
+    if (paginationState.pageIndex !== 0) {
+      setPaginationState((prev) => ({ ...prev, pageIndex: 0 }))
+    } else {
+      fetchProductos(queryParams)
+    }
+  }
+
   const handleRefresh = async () => {
     if (isLoadingCatalogo) return
     setIsRefreshing(true)
     try {
       const [res] = await Promise.all([
-        fetchProductos(),
+        fetchProductos(queryParams),
         new Promise((resolve) => setTimeout(resolve, 350))
       ])
       if (res && !res.success) {
@@ -86,36 +119,28 @@ export default function Productos() {
   }
 
   useEffect(() => {
-    fetchProductos()
-  }, [fetchProductos])
+    fetchProductos(queryParams)
+  }, [fetchProductos, queryParams])
 
-  const filtered = useMemo(() => {
-    return productos.filter(p => {
-      // Filtro por Estado (Activo / Inactivo / Todos)
-      const isActivo = p.activo !== false
-      if (estadoFiltro === 'activos' && !isActivo) return false
-      if (estadoFiltro === 'inactivos' && isActivo) return false
-
-      // Filtro de Búsqueda
-      const query = busq.toLowerCase().trim()
-      if (!query) return true
-
-      return (
-        p.nombre?.toLowerCase().includes(query) ||
-        p.codigo?.toLowerCase().includes(query) ||
-        p.codigo_barra?.toLowerCase().includes(query) ||
-        p.palabra_clave?.toLowerCase().includes(query) ||
-        p.descripcion?.toLowerCase().includes(query) ||
-        p.presentaciones?.some((pr) => pr.cod_barra?.toLowerCase().includes(query))
-      )
-    })
-  }, [productos, busq, estadoFiltro])
-
-  const handleExport = () => {
-    if (filtered.length === 0) {
+  const handleExport = async () => {
+    if (total === 0 && productos.length === 0) {
       return toast.info('Exportación vacía', 'No hay productos para exportar.')
     }
-    const data = filtered.map((p) => {
+    const exportFilters = {}
+    if (estadoFiltro === 'activos') exportFilters.activo = true
+    else if (estadoFiltro === 'inactivos') exportFilters.activo = false
+    if (busqDebounced) exportFilters.q = busqDebounced
+
+    const res = await productoController.getAll({
+      ...exportFilters,
+      page: 1,
+      limit: Math.min(Math.max(total || 1000, 1000), 5000)
+    })
+    const exportRows = res.success ? res.data : productos
+    if (!exportRows || exportRows.length === 0) {
+      return toast.info('Exportación vacía', 'No hay productos para exportar.')
+    }
+    const data = exportRows.map((p) => {
       const tributoId = String(p.tipo_tributo_id || '10')
       const afectacionLabel = tributoId === '10' ? 'Gravado (10)' : tributoId === '20' ? 'Exonerado (20)' : tributoId === '30' ? 'Inafecto (30)' : tributoId
       return {
@@ -135,7 +160,7 @@ export default function Productos() {
       }
     })
     exportToExcel(data, 'catalogo_productos', 'Productos')
-    toast.success('Archivo descargado', 'El catálogo de productos se ha exportado correctamente a Excel.')
+    toast.success('Archivo descargado', `Se exportaron ${data.length} productos correctamente a Excel.`)
   }
 
   const handleOpenNew = () => {
@@ -162,6 +187,7 @@ export default function Productos() {
       toast.success('Producto inactivado', `"${productoABajar.nombre}" ha sido dado de baja del catálogo.`)
       setBajaModalOpen(false)
       setProductoABajar(null)
+      await fetchProductos(queryParams)
     } else {
       toast.error('Error al inactivar', res.error || 'No se pudo dar de baja el producto.')
     }
@@ -171,6 +197,7 @@ export default function Productos() {
     const res = await activarProducto(prod.id)
     if (res.success) {
       toast.success('Producto reactivado', `"${prod.nombre}" vuelve a estar activo en el catálogo.`)
+      await fetchProductos(queryParams)
     } else {
       toast.error('Error al reactivar', res.error || 'No se pudo reactivar el producto.')
     }
@@ -233,6 +260,7 @@ export default function Productos() {
     {
       header: 'Código',
       accessorKey: 'codigo',
+      enableColumnFilter: false,
       cell: (info) => {
         const codigo = info.getValue()
         return codigo ? (
@@ -248,6 +276,7 @@ export default function Productos() {
     {
       header: 'Cód. Barras',
       accessorKey: 'codigo_barra',
+      enableColumnFilter: false,
       cell: (info) => {
         const cod = info.getValue()
         const codigos = String(cod || '')
@@ -274,6 +303,7 @@ export default function Productos() {
     {
       header: 'Producto / Descripción',
       accessorKey: 'nombre',
+      enableColumnFilter: false,
       cell: (info) => {
         const p = info.row.original
         return (
@@ -305,6 +335,7 @@ export default function Productos() {
     {
       header: 'Presentaciones & Precios',
       id: 'presentaciones_tarifas',
+      enableColumnFilter: false,
       cell: (info) => {
         const p = info.row.original
         const presList = Array.isArray(p.presentaciones) && p.presentaciones.length > 0
@@ -393,6 +424,7 @@ export default function Productos() {
     {
       header: 'Stock Actual',
       accessorKey: 'stock_actual',
+      enableColumnFilter: false,
       cell: (info) => {
         const p = info.row.original
         const stock = Number(p.stock_actual ?? p.stock ?? 0)
@@ -426,6 +458,7 @@ export default function Productos() {
     {
       header: 'Información & Clasificación',
       id: 'info_producto',
+      enableColumnFilter: false,
       cell: (info) => {
         const p = info.row.original
 
@@ -521,21 +554,10 @@ export default function Productos() {
             <Can I="ver" a="productos">
               <ExportExcelButton
                 onClick={handleExport}
-                disabled={isLoadingCatalogo || filtered.length === 0}
+                disabled={isLoadingCatalogo || (total === 0 && productos.length === 0)}
                 label="Excel"
                 title="Exportar catálogo de productos a Excel"
               />
-            </Can>
-
-            <Can I="ver" a="productos">
-              <Link
-                to="/consulta-precios"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/60 text-[#01a59c] hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors"
-                title="Consultador rápido de precios (tótem / lector de barras)"
-              >
-                <MagnifyingGlassIcon className="h-4 w-4" />
-                Consultador
-              </Link>
             </Can>
 
             <Can I="carga_masiva" a="productos">
@@ -573,7 +595,10 @@ export default function Productos() {
             <button
               key={f.id}
               type="button"
-              onClick={() => setEstadoFiltro(f.id)}
+              onClick={() => {
+                setEstadoFiltro(f.id)
+                setPaginationState((prev) => (prev.pageIndex === 0 ? prev : { ...prev, pageIndex: 0 }))
+              }}
               className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                 ? f.id === 'inactivos'
                   ? 'bg-rose-600 text-white shadow-xs'
@@ -605,14 +630,14 @@ export default function Productos() {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           producto={productoEdit}
-          onSave={() => fetchProductos()}
+          onSave={reloadFirstPage}
           variant="inline"
         />
       ) : cargaMasivaOpen ? (
         <ProductoCargaMasivaModal
           isOpen={cargaMasivaOpen}
           onClose={() => setCargaMasivaOpen(false)}
-          onImportCompleted={() => fetchProductos()}
+          onImportCompleted={reloadFirstPage}
           variant="inline"
         />
       ) : kardexModalOpen ? (
@@ -620,14 +645,19 @@ export default function Productos() {
           isOpen={kardexModalOpen}
           onClose={() => setKardexModalOpen(false)}
           itemSeleccionado={kardexProducto}
-          onStockUpdated={() => fetchProductos()}
+          onStockUpdated={() => fetchProductos(queryParams)}
           variant="inline"
         />
       ) : (
         <DataTable
-          data={filtered}
+          data={productos}
           columns={columns}
           pagination={true}
+          manualPagination={true}
+          totalRows={total}
+          paginationState={paginationState}
+          onPaginationChange={setPaginationState}
+          pageSizeOptions={[20, 50, 100]}
           loading={isLoadingCatalogo}
           emptyMessage={
             estadoFiltro === 'inactivos'

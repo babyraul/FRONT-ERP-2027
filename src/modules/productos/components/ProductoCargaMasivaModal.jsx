@@ -23,6 +23,51 @@ import {
 import { formatCurrency } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 
+const PAGE_SIZE = 100
+
+function generarIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `cmp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function PaginationBar({ total, page, onPageChange }) {
+  if (total <= PAGE_SIZE) return null
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const startIdx = (page - 1) * PAGE_SIZE + 1
+  const endIdx = Math.min(page * PAGE_SIZE, total)
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs bg-slate-50/70 dark:bg-slate-800/40 rounded-xl border border-slate-200/80 dark:border-slate-800">
+      <span className="text-slate-600 dark:text-slate-300">
+        Mostrando <strong>{startIdx}</strong>–<strong>{endIdx}</strong> de <strong>{total}</strong>
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          disabled={page <= 1}
+          className="px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+        >
+          Anterior
+        </button>
+        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+          Página {page} de {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          disabled={page >= totalPages}
+          className="px-2.5 py-1 rounded-lg font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+        >
+          Siguiente
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export default function ProductoCargaMasivaModal({
   isOpen,
   onClose,
@@ -50,11 +95,14 @@ export default function ProductoCargaMasivaModal({
   const [isImporting, setIsImporting] = useState(false)
 
   const [validacionResult, setValidacionResult] = useState(null)
+  const [batchIdempotencyKey, setBatchIdempotencyKey] = useState('')
   const [filtroValidacion, setFiltroValidacion] = useState('todos') // 'todos' | 'VALIDO' | 'RECHAZADO' | 'STOCK'
+  const [validacionPage, setValidacionPage] = useState(1)
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
 
   const [importResult, setImportResult] = useState(null)
   const [resultadoTab, setResultadoTab] = useState('creados') // 'creados' | 'rechazados'
+  const [resultadoPage, setResultadoPage] = useState(1)
   const [copiedKey, setCopiedKey] = useState('')
 
   const resetState = () => {
@@ -62,10 +110,13 @@ export default function ProductoCargaMasivaModal({
     setFileName('')
     setParsedRows([])
     setValidacionResult(null)
+    setBatchIdempotencyKey('')
     setFiltroValidacion('todos')
+    setValidacionPage(1)
     setConfirmModalOpen(false)
     setImportResult(null)
     setResultadoTab('creados')
+    setResultadoPage(1)
     setCopiedKey('')
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
@@ -121,10 +172,13 @@ export default function ProductoCargaMasivaModal({
       setFileName(file.name)
       setParsedRows(rows)
       setValidacionResult(null)
+      setBatchIdempotencyKey('')
+      setValidacionPage(1)
       toast.success('Archivo leído', `${rows.length} fila(s) detectada(s). Pulse "Validar Archivo" para continuar.`)
     } catch (error) {
       setFileName('')
       setParsedRows([])
+      setBatchIdempotencyKey('')
       if (fileInputRef.current) fileInputRef.current.value = ''
       toast.error('Archivo inválido', error.message || 'No se pudo procesar el archivo Excel.')
     } finally {
@@ -151,7 +205,9 @@ export default function ProductoCargaMasivaModal({
     }
 
     setValidacionResult(res.data)
+    setBatchIdempotencyKey(generarIdempotencyKey())
     setFiltroValidacion(res.data?.resumen?.rechazados > 0 && res.data?.resumen?.validos === 0 ? 'RECHAZADO' : 'todos')
+    setValidacionPage(1)
     setStep('validacion')
   }
 
@@ -168,10 +224,11 @@ export default function ProductoCargaMasivaModal({
     if (isImporting) return
     setIsImporting(true)
 
-    const idempotencyKey =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `cmp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+    let idempotencyKey = batchIdempotencyKey
+    if (!idempotencyKey) {
+      idempotencyKey = generarIdempotencyKey()
+      setBatchIdempotencyKey(idempotencyKey)
+    }
 
     const res = await productoController.ejecutarCargaMasiva(
       {
@@ -191,6 +248,7 @@ export default function ProductoCargaMasivaModal({
 
     setImportResult(res.data)
     setResultadoTab(res.data?.rechazados?.length > 0 && res.data?.creados?.length === 0 ? 'rechazados' : 'creados')
+    setResultadoPage(1)
     setStep('resultado')
     toast.success('Carga masiva finalizada', res.message || 'Productos importados correctamente.')
     onImportCompleted?.()
@@ -217,6 +275,24 @@ export default function ProductoCargaMasivaModal({
     if (filtroValidacion === 'STOCK') return items.filter((i) => Number(i.stock_inicial || 0) > 0)
     return items
   }, [validacionResult, filtroValidacion])
+
+  const detallePaginado = useMemo(() => {
+    const start = (validacionPage - 1) * PAGE_SIZE
+    return detalleFiltrado.slice(start, start + PAGE_SIZE)
+  }, [detalleFiltrado, validacionPage])
+
+  const creadosList = importResult?.creados || []
+  const rechazadosResultList = importResult?.rechazados || []
+
+  const creadosPaginados = useMemo(() => {
+    const start = (resultadoPage - 1) * PAGE_SIZE
+    return creadosList.slice(start, start + PAGE_SIZE)
+  }, [creadosList, resultadoPage])
+
+  const rechazadosResultPaginados = useMemo(() => {
+    const start = (resultadoPage - 1) * PAGE_SIZE
+    return rechazadosResultList.slice(start, start + PAGE_SIZE)
+  }, [rechazadosResultList, resultadoPage])
 
   const validacionResumen = validacionResult?.resumen || {
     total_productos: 0,
@@ -296,7 +372,10 @@ export default function ProductoCargaMasivaModal({
                       label="Almacén para Stock Inicial (opcional)"
                       options={almacenOptions}
                       value={almacenId}
-                      onChange={(val) => setAlmacenId(String(val || ''))}
+                      onChange={(val) => {
+                        setAlmacenId(String(val || ''))
+                        setBatchIdempotencyKey('')
+                      }}
                       placeholder="Seleccione almacén destino..."
                       emptyOptionLabel="-- Almacén Principal por defecto --"
                     />
@@ -310,7 +389,7 @@ export default function ProductoCargaMasivaModal({
                       2. Cargar Archivo Excel / CSV
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      Formatos soportados: <code>.xlsx</code>, <code>.xls</code> y <code>.csv</code> (máximo 1000 filas por lote).
+                      Formatos soportados: <code>.xlsx</code>, <code>.xls</code> y <code>.csv</code> (máximo 15,000 filas por lote).
                     </p>
                   </div>
 
@@ -332,6 +411,9 @@ export default function ProductoCargaMasivaModal({
                       ref={fileInputRef}
                       type="file"
                       accept=".xlsx,.xls,.csv"
+                      onClick={(e) => {
+                        e.target.value = ''
+                      }}
                       onChange={handleFileSelected}
                       className="sr-only"
                     />
@@ -370,31 +452,52 @@ export default function ProductoCargaMasivaModal({
                     value: validacionResumen.total_productos,
                     tone: 'default',
                     active: filtroValidacion === 'todos',
-                    onClick: () => setFiltroValidacion('todos')
+                    onClick: () => {
+                      setFiltroValidacion('todos')
+                      setValidacionPage(1)
+                    }
                   },
                   {
                     label: 'Válidos a Importar',
                     value: validacionResumen.validos,
                     tone: 'teal',
                     active: filtroValidacion === 'VALIDO',
-                    onClick: () => setFiltroValidacion('VALIDO')
+                    onClick: () => {
+                      setFiltroValidacion('VALIDO')
+                      setValidacionPage(1)
+                    }
                   },
                   {
                     label: 'Rechazados',
                     value: validacionResumen.rechazados,
                     tone: 'danger',
                     active: filtroValidacion === 'RECHAZADO',
-                    onClick: () => setFiltroValidacion('RECHAZADO')
+                    onClick: () => {
+                      setFiltroValidacion('RECHAZADO')
+                      setValidacionPage(1)
+                    }
                   },
                   {
                     label: 'Con Stock Inicial',
                     value: validacionResumen.con_stock_inicial,
                     tone: 'muted',
                     active: filtroValidacion === 'STOCK',
-                    onClick: () => setFiltroValidacion('STOCK')
+                    onClick: () => {
+                      setFiltroValidacion('STOCK')
+                      setValidacionPage(1)
+                    }
                   }
                 ]}
               />
+
+              {validacionResumen.con_stock_inicial > 0 && validacionResult.almacen_resuelto?.nombre && (
+                <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/50 text-xs text-teal-800 dark:text-teal-200 flex items-center justify-between gap-2">
+                  <span>
+                    El stock inicial de <strong>{validacionResumen.con_stock_inicial}</strong> producto(s) se registrará en el almacén:{' '}
+                    <strong>{validacionResult.almacen_resuelto.nombre}</strong>
+                  </span>
+                </div>
+              )}
 
               {validacionResumen.rechazados > 0 && (
                 <div className="p-3.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -450,7 +553,7 @@ export default function ProductoCargaMasivaModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
-                    {detalleFiltrado.map((item, idx) => {
+                    {detallePaginado.map((item, idx) => {
                       const isOk = item.estado === 'VALIDO'
                       return (
                         <tr
@@ -523,6 +626,12 @@ export default function ProductoCargaMasivaModal({
                 </table>
               </div>
 
+              <PaginationBar
+                total={detalleFiltrado.length}
+                page={validacionPage}
+                onPageChange={setValidacionPage}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                 <button
                   type="button"
@@ -568,14 +677,20 @@ export default function ProductoCargaMasivaModal({
                     value: resultadoResumen.creados,
                     tone: 'teal',
                     active: resultadoTab === 'creados',
-                    onClick: () => setResultadoTab('creados')
+                    onClick: () => {
+                      setResultadoTab('creados')
+                      setResultadoPage(1)
+                    }
                   },
                   {
                     label: 'Rechazados (Omitidos)',
                     value: resultadoResumen.rechazados,
                     tone: 'danger',
                     active: resultadoTab === 'rechazados',
-                    onClick: () => setResultadoTab('rechazados')
+                    onClick: () => {
+                      setResultadoTab('rechazados')
+                      setResultadoPage(1)
+                    }
                   },
                   {
                     label: 'Con Stock Inicial',
@@ -589,23 +704,29 @@ export default function ProductoCargaMasivaModal({
                 <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setResultadoTab('creados')}
+                    onClick={() => {
+                      setResultadoTab('creados')
+                      setResultadoPage(1)
+                    }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'creados'
                         ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
-                    Creados ({importResult.creados?.length || 0})
+                    Creados ({creadosList.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setResultadoTab('rechazados')}
+                    onClick={() => {
+                      setResultadoTab('rechazados')
+                      setResultadoPage(1)
+                    }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'rechazados'
                         ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
-                    Rechazados ({importResult.rechazados?.length || 0})
+                    Rechazados ({rechazadosResultList.length})
                   </button>
                 </div>
 
@@ -637,73 +758,87 @@ export default function ProductoCargaMasivaModal({
               </div>
 
               {resultadoTab === 'creados' ? (
-                <div className="table-container max-h-80 overflow-y-auto">
-                  <table className="w-full text-xs">
-                    <thead className="table-thead">
-                      <tr>
-                        <th className="px-3 py-2.5 text-left">Fila</th>
-                        <th className="px-3 py-2.5 text-left">Código Generado</th>
-                        <th className="px-3 py-2.5 text-left">Producto</th>
-                        <th className="px-3 py-2.5 text-right">P. Venta</th>
-                        <th className="px-3 py-2.5 text-right">Stock Inicial</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
-                      {(importResult.creados || []).map((c) => (
-                        <tr key={c.id || `${c.fila}-${c.codigo}`}>
-                          <td className="px-3 py-2 font-mono">{c.fila}</td>
-                          <td className="px-3 py-2 font-mono font-bold text-[#01a59c]">{c.codigo}</td>
-                          <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{c.nombre}</td>
-                          <td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(c.precio_venta || 0))}</td>
-                          <td className="px-3 py-2 text-right font-mono">
-                            {c.stock_inicial > 0 ? `+${c.stock_inicial} ${c.unidad_medida_id}` : '—'}
-                          </td>
-                        </tr>
-                      ))}
-                      {(importResult.creados || []).length === 0 && (
+                <>
+                  <div className="table-container max-h-80 overflow-y-auto">
+                    <table className="w-full text-xs">
+                      <thead className="table-thead">
                         <tr>
-                          <td colSpan={5} className="px-3 py-6 text-center text-slate-400">
-                            No se crearon productos.
-                          </td>
+                          <th className="px-3 py-2.5 text-left">Fila</th>
+                          <th className="px-3 py-2.5 text-left">Código Generado</th>
+                          <th className="px-3 py-2.5 text-left">Producto</th>
+                          <th className="px-3 py-2.5 text-right">P. Venta</th>
+                          <th className="px-3 py-2.5 text-right">Stock Inicial</th>
                         </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                        {creadosPaginados.map((c) => (
+                          <tr key={c.id || `${c.fila}-${c.codigo}`}>
+                            <td className="px-3 py-2 font-mono">{c.fila}</td>
+                            <td className="px-3 py-2 font-mono font-bold text-[#01a59c]">{c.codigo}</td>
+                            <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{c.nombre}</td>
+                            <td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(c.precio_venta || 0))}</td>
+                            <td className="px-3 py-2 text-right font-mono">
+                              {c.stock_inicial > 0 ? `+${c.stock_inicial} ${c.unidad_medida_id}` : '—'}
+                            </td>
+                          </tr>
+                        ))}
+                        {creadosList.length === 0 && (
+                          <tr>
+                            <td colSpan={5} className="px-3 py-6 text-center text-slate-400">
+                              No se crearon productos.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <PaginationBar
+                    total={creadosList.length}
+                    page={resultadoPage}
+                    onPageChange={setResultadoPage}
+                  />
+                </>
               ) : (
-                <div className="table-container max-h-80 overflow-y-auto">
-                  <table className="w-full text-xs">
-                    <thead className="table-thead">
-                      <tr>
-                        <th className="px-3 py-2.5 text-left">Fila</th>
-                        <th className="px-3 py-2.5 text-left">Producto</th>
-                        <th className="px-3 py-2.5 text-left">Motivo de Rechazo</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
-                      {(importResult.rechazados || []).map((r, idx) => (
-                        <tr key={`${r.fila}-${idx}`} className="bg-rose-50/40 dark:bg-rose-950/15">
-                          <td className="px-3 py-2 font-mono font-bold">{r.fila}</td>
-                          <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{r.nombre}</td>
-                          <td className="px-3 py-2">
-                            <ul className="space-y-0.5 text-[11px] text-rose-700 dark:text-rose-300 list-disc list-inside">
-                              {(r.errores || []).map((err, eIdx) => (
-                                <li key={eIdx}>{err}</li>
-                              ))}
-                            </ul>
-                          </td>
-                        </tr>
-                      ))}
-                      {(importResult.rechazados || []).length === 0 && (
+                <>
+                  <div className="table-container max-h-80 overflow-y-auto">
+                    <table className="w-full text-xs">
+                      <thead className="table-thead">
                         <tr>
-                          <td colSpan={3} className="px-3 py-6 text-center text-emerald-600">
-                            Todos los productos del archivo se importaron sin rechazos.
-                          </td>
+                          <th className="px-3 py-2.5 text-left">Fila</th>
+                          <th className="px-3 py-2.5 text-left">Producto</th>
+                          <th className="px-3 py-2.5 text-left">Motivo de Rechazo</th>
                         </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                        {rechazadosResultPaginados.map((r, idx) => (
+                          <tr key={`${r.fila}-${idx}`} className="bg-rose-50/40 dark:bg-rose-950/15">
+                            <td className="px-3 py-2 font-mono font-bold">{r.fila}</td>
+                            <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{r.nombre}</td>
+                            <td className="px-3 py-2">
+                              <ul className="space-y-0.5 text-[11px] text-rose-700 dark:text-rose-300 list-disc list-inside">
+                                {(r.errores || []).map((err, eIdx) => (
+                                  <li key={eIdx}>{err}</li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        ))}
+                        {rechazadosResultList.length === 0 && (
+                          <tr>
+                            <td colSpan={3} className="px-3 py-6 text-center text-emerald-600">
+                              Todos los productos del archivo se importaron sin rechazos.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  <PaginationBar
+                    total={rechazadosResultList.length}
+                    page={resultadoPage}
+                    onPageChange={setResultadoPage}
+                  />
+                </>
               )}
 
               <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
@@ -747,6 +882,11 @@ export default function ProductoCargaMasivaModal({
             {validacionResumen.con_stock_inicial > 0
               ? ` y se registrará stock inicial en Kárdex para ${validacionResumen.con_stock_inicial} de ellos`
               : ''}
+            {validacionResumen.con_stock_inicial > 0 && validacionResult?.almacen_resuelto?.nombre ? (
+              <>
+                {' '}en el almacén <strong>{validacionResult.almacen_resuelto.nombre}</strong>
+              </>
+            ) : null}
             .
           </p>
           {validacionResumen.rechazados > 0 && (

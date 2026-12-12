@@ -9,10 +9,10 @@ import BuscarClienteModal from '../components/BuscarClienteModal.jsx'
 import AgregarProductoModal from '../components/AgregarProductoModal.jsx'
 import ConfigurarCreditoModal from '../components/ConfigurarCreditoModal.jsx'
 import { venderController } from '../controllers/venderController.js'
-import { clienteController } from '../../clientes/controllers/cliente.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { calcularTotalesVenta, calcularCronogramaCredito, getFechaLimaIso } from '../../../utils/Operaciones.js'
 import { toast } from '../../../utils/toast.js'
+import { isValidUUID, buildClienteNuevoPayload, mergeClientePersistido } from '../utils/clienteHelper.js'
 
 export default function Pagar() {
   const navigate = useNavigate()
@@ -371,23 +371,13 @@ export default function Pagar() {
     setPagos((prev) => prev.filter((_, idx) => idx !== index))
   }
 
-  // Helper para validar si un string es UUID
-  const isValidUUID = (str) => {
-    if (!str || typeof str !== 'string') return false
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)
-  }
-
   // ── SINCRONIZAR PREVENTA ACTUALIZADA EN BD (Helper) ──
-  const sincronizarPreventaActualizada = async () => {
-    if (!preventaId) return null
+  const buildPreventaPayload = (clienteObj) => {
+    const sanitizedClienteId = clienteObj?.id && isValidUUID(clienteObj.id) ? clienteObj.id : null
 
-    let sanitizedClienteId = null
-    if (cliente?.id && isValidUUID(cliente.id)) {
-      sanitizedClienteId = cliente.id
-    }
-
-    const payload = {
+    return {
       cliente_id: sanitizedClienteId,
+      cliente_nuevo: buildClienteNuevoPayload(clienteObj),
       tipo_documento: tipoDocumento,
       placa: placa || null,
       alias: placa || null,
@@ -408,8 +398,21 @@ export default function Pagar() {
         gratuito: Boolean(item.gratuito || item.es_gratuito)
       }))
     }
+  }
 
-    return await venderController.actualizarPreventa(preventaId, payload)
+  const sincronizarPreventaActualizada = async () => {
+    if (!preventaId) return null
+
+    const res = await venderController.actualizarPreventa(preventaId, buildPreventaPayload(cliente))
+    let clientePersistido = cliente
+    if (res.success) {
+      clientePersistido = mergeClientePersistido(cliente, res.data)
+      if (clientePersistido !== cliente) {
+        setCliente(clientePersistido)
+        store.setCliente(clientePersistido)
+      }
+    }
+    return { ...res, clientePersistido }
   }
 
   // ── BOTÓN RESERVAR: Dejar la preventa pendiente y volver a Vender vacío ──
@@ -423,7 +426,17 @@ export default function Pagar() {
     try {
       if (preventaId) {
         // Asegurar que la preventa quede actualizada con los últimos cambios hechos en este panel
-        await sincronizarPreventaActualizada()
+        const syncRes = await sincronizarPreventaActualizada()
+        if (syncRes && !syncRes.success) {
+          toast.error('Error al reservar', syncRes.message || 'No se pudo actualizar la preventa como reserva.')
+          return
+        }
+      } else {
+        const createRes = await venderController.crearPreventa(buildPreventaPayload(cliente))
+        if (!createRes.success) {
+          toast.error('Error al reservar', createRes.message || 'No se pudo guardar la preventa como reserva.')
+          return
+        }
       }
       toast.success(
         'Preventa reservada',
@@ -508,55 +521,25 @@ export default function Pagar() {
 
     setIsProcessing(true)
 
+    let clienteActual = cliente
+
     // Si hubo modificaciones en items/cliente/tipoDoc, sincronizar la preventa en BD antes de facturar
     if (preventaId) {
       try {
-        await sincronizarPreventaActualizada()
+        const syncRes = await sincronizarPreventaActualizada()
+        if (syncRes?.clientePersistido) {
+          clienteActual = syncRes.clientePersistido
+        }
       } catch (err) {
         console.warn('Error sincronizando cambios de preventa antes de pagar:', err)
-      }
-    }
-
-    // Lazy Registration de cliente nuevo si aplica
-    let finalClienteId = cliente?.id || null
-    const esClienteNuevo =
-      cliente?.isNuevo ||
-      cliente?.source === 'externo' ||
-      (cliente?.id && String(cliente.id).startsWith('temp_'))
-
-    if (esClienteNuevo && cliente?.numero_documento && cliente?.numero_documento !== '99999999') {
-      try {
-        const payloadCliente = {
-          tipo_documento_id: cliente.tipo_documento_id || (cliente.numero_documento.length === 11 ? '6' : '1'),
-          numero_documento: cliente.numero_documento,
-          nombre_razon_social: cliente.nombre_razon_social || cliente.razonSocial,
-          direccion_1: cliente.direccion_1 || cliente.direccion || '',
-          direccion: cliente.direccion_1 || cliente.direccion || '',
-          estado_sunat: cliente.estado_sunat || null,
-          condicion_sunat: cliente.condicion_sunat || null
-        }
-
-        const resCliente = await clienteController.create(payloadCliente)
-        if (resCliente.success && resCliente.data?.id) {
-          finalClienteId = resCliente.data.id
-        } else {
-          const resLocal = await venderController.buscarClientes(cliente.numero_documento)
-          const existente = resLocal.data?.find(
-            (c) => String(c.numero_documento).trim() === String(cliente.numero_documento).trim()
-          )
-          if (existente?.id) {
-            finalClienteId = existente.id
-          }
-        }
-      } catch (err) {
-        console.warn('Error en lazy registration del cliente:', err)
       }
     }
 
     const payload = {
       preventa_id: preventaId || null,
       tipo_documento: tipoDocumento,
-      cliente_id: isValidUUID(finalClienteId) ? finalClienteId : null,
+      cliente_id: isValidUUID(clienteActual?.id) ? clienteActual.id : null,
+      cliente_nuevo: buildClienteNuevoPayload(clienteActual),
       placa: placa || null,
       alias: placa || null,
       observaciones,

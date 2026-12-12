@@ -137,8 +137,8 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 | `/vender` | `<Vender />` (`modules/vender`) | Dentro de `<Layout />` | Punto de Venta (POS) para armado de carrito, combos y generación de pre-ventas. |
 | `/vender/pagar`, `/pagar` | `<Pagar />` (`modules/vender`) | Dentro de `<Layout />` | Liquidación y cobro multipago, selección de comprobante fiscal y emisión atómica. |
 | `/productos` | `<Productos />` (`modules/productos`) | Dentro de `<Layout />` | Catálogo de productos, presentaciones, carga masiva Excel, filtros y kárdex por ítem. |
-| `/consulta-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="productos.ver">` | Consultador rápido de precios y stock por código de barras o descripción. |
-| `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute>` (`consultar-precios.ver`) | Alias con inferencia dinámica de permiso para el consultador de precios. |
+| `/consultar-precios` | `<ConsultadorPrecios />` (`modules/productos`) | `<ProtectedRoute requirePermission="precios.ver">` | Lista y consultador rápido de precios por código de barras o descripción (módulo `PRECIOS`). |
+| `/consulta-precios`, `/precios` | `<Navigate to="/consultar-precios" />` | Redirección en `<Layout />` | Alias heredados redirigidos a la ruta canónica `/consultar-precios`. |
 | `/combos` | `<Combos />` (`modules/combos`) | Dentro de `<Layout />` | Gestión de combos promocionales, stock virtual dinámico y edición de componentes. |
 | `/stock` | `<Stock />` (`modules/stock`) | `<ProtectedRoute requirePermission="stock.ver">` | Saldos de stock actual por almacén, ajustes manuales, carga masiva, reinicio a cero y kárdex físico. |
 | `/movalmacen` | `<MovimientosAlmacen />` (`modules/movimientosAlmacen`) | `<ProtectedRoute>` (`movalmacen.ver`) | Gestión de ingresos y salidas de almacén, lotes, condiciones de crédito, auditoría e impresión. |

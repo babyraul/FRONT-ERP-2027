@@ -2,6 +2,31 @@ import * as XLSX from 'xlsx'
 
 const NULL_LIKE_VALUES = new Set(['null', 'nil', 'none', 'undefined', 'n/a', 'na', '#n/a', '-'])
 
+const TEXT_CODE_COLUMNS = new Set([
+  'codigo',
+  'codigo_barra',
+  'presentacion_cod_barra',
+  'codigo_sunat',
+  'tipo_tributo',
+  'tipo_existencia',
+  'unidad_medida',
+  'presentacion_unidad',
+  'clave_grupo'
+])
+
+const NUMERIC_COLUMNS = new Set([
+  'precio_costo',
+  'precio_venta',
+  'precio_mayor',
+  'precio_especial',
+  'precio_otros',
+  'stock_inicial',
+  'stock_minimo',
+  'multiplica_por'
+])
+
+const SCIENTIFIC_NOTATION_RE = /^[+-]?\d+(?:\.\d+)?e[+-]?\d+$/i
+
 function isNullLike(value) {
   if (value === null || value === undefined) return true
   if (typeof value === 'string') {
@@ -15,6 +40,43 @@ function isNullLike(value) {
 function sanitizeCellValue(value) {
   if (isNullLike(value)) return ''
   return typeof value === 'string' ? value.trim() : value
+}
+
+function normalizarNumeroRegional(value) {
+  if (isNullLike(value)) return ''
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : ''
+  }
+  const raw = String(value)
+    .trim()
+    .replace(/^(?:S\/\.?|PEN|USD|\$)\s*/i, '')
+    .replace(/\s+/g, '')
+
+  if (!raw || NULL_LIKE_VALUES.has(raw.toLowerCase())) return ''
+
+  let normalized = raw
+  const lastComma = normalized.lastIndexOf(',')
+  const lastDot = normalized.lastIndexOf('.')
+
+  if (lastComma !== -1 && lastDot !== -1) {
+    if (lastComma > lastDot) {
+      // Formato 1.250,50 -> 1250.50
+      normalized = normalized.replace(/\./g, '').replace(',', '.')
+    } else {
+      // Formato 1,250.50 -> 1250.50
+      normalized = normalized.replace(/,/g, '')
+    }
+  } else if (lastComma !== -1) {
+    const commaCount = (normalized.match(/,/g) || []).length
+    if (commaCount === 1) {
+      normalized = normalized.replace(',', '.')
+    } else {
+      normalized = normalized.replace(/,/g, '')
+    }
+  }
+
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) ? parsed : raw
 }
 
 const COLUMN_ALIASES = {
@@ -123,6 +185,47 @@ function buildColWidths(rows) {
   }))
 }
 
+function aplicarFormatoTextoColumnas(ws, headers, textColSet, rowCount, preformatRows = rowCount) {
+  if (!ws || !ws['!ref']) return
+  const range = XLSX.utils.decode_range(ws['!ref'])
+  const maxRow = Math.max(rowCount, preformatRows)
+  range.e.r = Math.max(range.e.r, maxRow)
+  ws['!ref'] = XLSX.utils.encode_range(range)
+
+  headers.forEach((header, colIdx) => {
+    if (!textColSet.has(header)) return
+    for (let r = 1; r <= maxRow; r++) {
+      const addr = XLSX.utils.encode_cell({ r, c: colIdx })
+      const existing = ws[addr]
+      if (existing) {
+        ws[addr] = {
+          t: 's',
+          v: existing.v === undefined || existing.v === null ? '' : String(existing.v),
+          z: '@'
+        }
+      } else if (r <= preformatRows) {
+        ws[addr] = { t: 's', v: '', z: '@' }
+      }
+    }
+  })
+}
+
+function extraerValorCeldaTexto(rawVal, formattedVal) {
+  if (
+    typeof formattedVal === 'string' &&
+    SCIENTIFIC_NOTATION_RE.test(formattedVal.trim()) &&
+    typeof rawVal === 'number' &&
+    Number.isFinite(rawVal)
+  ) {
+    const plain = Number.isSafeInteger(rawVal)
+      ? String(rawVal)
+      : rawVal.toLocaleString('fullwide', { useGrouping: false })
+    return sanitizeCellValue(plain)
+  }
+  const chosen = formattedVal !== '' && formattedVal !== undefined ? formattedVal : rawVal
+  return sanitizeCellValue(chosen)
+}
+
 /**
  * Genera y descarga la plantilla oficial de Carga Masiva de Productos (.xlsx)
  * con 2 hojas: Productos (sin columna codigo) y Catalogos_Referencia.
@@ -228,6 +331,7 @@ export function descargarPlantillaProductos(catalogos = {}) {
 
   const wsProductos = XLSX.utils.json_to_sheet(filasEjemplo, { header: PLANTILLA_COLUMNAS })
   wsProductos['!cols'] = buildColWidths(filasEjemplo)
+  aplicarFormatoTextoColumnas(wsProductos, PLANTILLA_COLUMNAS, TEXT_CODE_COLUMNS, filasEjemplo.length, 100)
 
   // Hoja de catálogos de referencia reales de la empresa
   const catNameById = new Map(categorias.map((c) => [String(c.id), c.nombre]))
@@ -283,14 +387,31 @@ export function descargarPlantillaProductos(catalogos = {}) {
  */
 export async function parsearArchivoProductos(file) {
   const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array' })
+  const isCsv = String(file?.name || '').trim().toLowerCase().endsWith('.csv')
+  let workbook
+
+  if (isCsv) {
+    let text
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+    } catch {
+      text = new TextDecoder('windows-1252').decode(buffer)
+    }
+    const firstLine = (text.split(/\r?\n/)[0] || '')
+    const usesSemicolon = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length
+    workbook = XLSX.read(text, { type: 'string', FS: usesSemicolon ? ';' : ',' })
+  } else {
+    workbook = XLSX.read(buffer, { type: 'array' })
+  }
+
   const firstSheetName = workbook.SheetNames[0]
   if (!firstSheetName) {
     throw new Error('El archivo no contiene hojas de cálculo.')
   }
 
   const sheet = workbook.Sheets[firstSheetName]
-  const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })
+  const rawMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true })
+  const formattedMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false })
   if (!rawMatrix || rawMatrix.length < 2) {
     throw new Error('El archivo debe contener la fila de encabezados y al menos una fila de datos.')
   }
@@ -303,14 +424,28 @@ export async function parsearArchivoProductos(file) {
   const rows = []
   for (let i = 1; i < rawMatrix.length; i++) {
     const rowArr = rawMatrix[i] || []
-    const hasAnyContent = rowArr.some((cell) => sanitizeCellValue(cell) !== '')
-    if (!hasAnyContent) continue
-
+    const formattedArr = formattedMatrix[i] || []
     const obj = { fila: i + 1 }
+    let hasAnyContent = false
+
     headers.forEach((key, colIdx) => {
-      if (!key) return
-      obj[key] = sanitizeCellValue(rowArr[colIdx])
+      let val
+      if (key && TEXT_CODE_COLUMNS.has(key)) {
+        val = extraerValorCeldaTexto(rowArr[colIdx], formattedArr[colIdx])
+      } else if (key && NUMERIC_COLUMNS.has(key)) {
+        val = normalizarNumeroRegional(rowArr[colIdx])
+      } else {
+        val = sanitizeCellValue(rowArr[colIdx])
+      }
+      if (val !== '') {
+        hasAnyContent = true
+      }
+      if (key) {
+        obj[key] = val
+      }
     })
+
+    if (!hasAnyContent) continue
     rows.push(obj)
   }
 
@@ -344,6 +479,7 @@ export function exportarRechazadosExcel(rechazados = []) {
 
   const ws = XLSX.utils.json_to_sheet(data)
   ws['!cols'] = buildColWidths(data)
+  aplicarFormatoTextoColumnas(ws, Object.keys(data[0]), new Set(['Codigo_Barra']), data.length)
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, 'Rechazados')
   XLSX.writeFile(wb, 'productos_rechazados_carga_masiva.xlsx')

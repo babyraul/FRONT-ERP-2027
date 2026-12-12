@@ -328,12 +328,6 @@ export default function Ventas() {
                 onClick={() => handleDuplicar(v)}
                 title="Duplicar Venta a Pre-Venta"
               />
-              {!esAnulado && (
-                <DeleteRowButton
-                  onClick={() => handleAbrirAnular(v)}
-                  title="Anular comprobante"
-                />
-              )}
             </ActionCell>
           )
         },
@@ -524,33 +518,33 @@ export default function Ventas() {
         },
         size: 120
       },
-      {
-        accessorKey: 'estado',
-        header: 'Estado / SUNAT',
-        cell: ({ row }) => {
-          const est = String(row.original.estado || 'EMITIDO').toUpperCase()
-          const esAnulado = est.includes('ANULAD')
-          const esVale = String(row.original.tipo_documento || '').toLowerCase() === 'vale'
-          const facturado = Boolean(row.original.facturado)
-          return (
-            <div className="flex flex-col items-center gap-0.5 whitespace-nowrap">
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${esAnulado
-                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                }`}>
-                {est}
-              </span>
-              {!esVale && (
-                <span className={`text-[9px] font-semibold uppercase ${facturado ? 'text-teal-600 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'
-                  }`}>
-                  {facturado ? 'SUNAT OK' : 'SUNAT Pend.'}
-                </span>
-              )}
-            </div>
-          )
-        },
-        size: 120
-      },
+      // {
+      //   accessorKey: 'estado',
+      //   header: 'Estado / SUNAT',
+      //   cell: ({ row }) => {
+      //     const est = String(row.original.estado || 'EMITIDO').toUpperCase()
+      //     const esAnulado = est.includes('ANULAD')
+      //     const esVale = String(row.original.tipo_documento || '').toLowerCase() === 'vale'
+      //     const facturado = Boolean(row.original.facturado)
+      //     return (
+      //       <div className="flex flex-col items-center gap-0.5 whitespace-nowrap">
+      //         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${esAnulado
+      //           ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+      //           : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+      //           }`}>
+      //           {est}
+      //         </span>
+      //         {!esVale && (
+      //           <span className={`text-[9px] font-semibold uppercase ${facturado ? 'text-teal-600 dark:text-teal-400' : 'text-amber-600 dark:text-amber-400'
+      //             }`}>
+      //             {facturado ? 'SUNAT OK' : 'SUNAT Pend.'}
+      //           </span>
+      //         )}
+      //       </div>
+      //     )
+      //   },
+      //   size: 120
+      // },
       {
         accessorKey: 'igv',
         header: 'IGV',

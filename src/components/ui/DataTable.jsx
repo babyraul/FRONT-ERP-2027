@@ -73,6 +73,11 @@ export function DataTable({
   data,
   columns,
   pagination = true,
+  manualPagination = false,
+  totalRows = undefined,
+  paginationState = undefined,
+  onPaginationChange = undefined,
+  pageSizeOptions = [10, 20, 30, 40, 50],
   getRowClassName,
   onFilteredData,
   renderExpandedRow,
@@ -100,14 +105,27 @@ export function DataTable({
   const expanded = isControlledExpanded ? controlledExpanded : internalExpanded
   const onExpandedChange = isControlledExpanded ? controlledSetExpanded : setInternalExpanded
 
+  const manualPageSize = paginationState?.pageSize || 20
+  const computedPageCount = manualPagination
+    ? Math.max(1, Math.ceil((totalRows ?? data.length) / manualPageSize))
+    : undefined
+
   const table = useReactTable({
     data,
     columns,
     getRowId: getRowIdProp || ((row, idx) => (row?.id !== undefined ? String(row.id) : String(idx))),
     state: {
       columnFilters,
+      ...(manualPagination && paginationState ? { pagination: paginationState } : {}),
       ...(renderExpandedRow ? { expanded } : {})
     },
+    ...(manualPagination
+      ? {
+        manualPagination: true,
+        pageCount: computedPageCount,
+        ...(onPaginationChange ? { onPaginationChange } : {})
+      }
+      : {}),
     onColumnFiltersChange: setColumnFilters,
     ...(renderExpandedRow
       ? {
@@ -118,9 +136,18 @@ export function DataTable({
       : {}),
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: pagination ? getPaginationRowModel() : undefined,
+    getPaginationRowModel: pagination && !manualPagination ? getPaginationRowModel() : undefined,
     columnResizeMode: 'onChange',
   })
+
+  const currentPageIndex = table.getState().pagination.pageIndex
+  const currentPageSize = table.getState().pagination.pageSize
+  const totalPages = Math.max(1, table.getPageCount() || 1)
+  const [pageInput, setPageInput] = useState(String(currentPageIndex + 1))
+
+  React.useEffect(() => {
+    setPageInput(String(currentPageIndex + 1))
+  }, [currentPageIndex])
 
   // Notificar al componente padre cuando cambien los datos filtrados en la tabla
   React.useEffect(() => {
@@ -275,32 +302,55 @@ export function DataTable({
       {/* Pagination */}
       {pagination && (
         <div className="flex flex-col sm:flex-row items-center justify-between px-5 py-4 bg-white/50 dark:bg-slate-900/55 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 gap-4">
-          <div className="flex items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
             <span className="font-medium bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full">
-              Pág {table.getState().pagination.pageIndex + 1} de {table.getPageCount() || 1}
+              Pág {currentPageIndex + 1} de {totalPages}
             </span>
+            {manualPagination && totalRows !== undefined && (
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {totalRows === 0
+                  ? '0 registros'
+                  : `Mostrando ${currentPageIndex * currentPageSize + 1}–${Math.min((currentPageIndex + 1) * currentPageSize, totalRows)} de ${totalRows.toLocaleString('es-PE')} registros`}
+              </span>
+            )}
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline">Ir a:</span>
               <input
                 type="number"
                 min="1"
-                max={table.getPageCount() || 1}
-                defaultValue={table.getState().pagination.pageIndex + 1}
+                max={totalPages}
+                value={pageInput}
                 onChange={e => {
-                  const page = e.target.value ? Number(e.target.value) - 1 : 0
-                  table.setPageIndex(page)
+                  const val = e.target.value
+                  setPageInput(val)
+                  const parsed = Number(val)
+                  if (val !== '' && Number.isInteger(parsed) && parsed >= 1 && parsed <= totalPages) {
+                    table.setPageIndex(parsed - 1)
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number(pageInput)
+                  if (Number.isFinite(parsed) && parsed >= 1) {
+                    const clamped = Math.min(Math.max(1, Math.trunc(parsed)), totalPages)
+                    setPageInput(String(clamped))
+                    if (clamped - 1 !== currentPageIndex) {
+                      table.setPageIndex(clamped - 1)
+                    }
+                  } else {
+                    setPageInput(String(currentPageIndex + 1))
+                  }
                 }}
                 className="w-16 border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 text-center bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-blue-500/50 outline-none transition-all"
               />
             </div>
             <select
-              value={table.getState().pagination.pageSize}
+              value={currentPageSize}
               onChange={e => {
                 table.setPageSize(Number(e.target.value))
               }}
               className="border border-slate-200 dark:border-slate-700 rounded-lg p-1.5 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-blue-500/50 outline-none cursor-pointer transition-all"
             >
-              {[10, 20, 30, 40, 50].map(pageSize => (
+              {pageSizeOptions.map(pageSize => (
                 <option key={pageSize} value={pageSize}>
                   {pageSize} filas
                 </option>

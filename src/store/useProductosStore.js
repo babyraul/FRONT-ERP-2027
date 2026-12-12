@@ -3,6 +3,11 @@ import { productoController } from '../modules/productos/controllers/producto'
 
 export const useProductosStore = create((set, get) => ({
   productos: [],
+  total: 0,
+  page: 1,
+  limit: 20,
+  totalPages: 1,
+  lastParams: {},
   loading: false,
   error: null,
   busqueda: '',
@@ -11,16 +16,23 @@ export const useProductosStore = create((set, get) => ({
   setBusqueda: (busqueda) => set({ busqueda }),
   setCategoriaFiltro: (categoriaFiltro) => set({ categoriaFiltro }),
 
-  fetchProductos: async (params = {}) => {
-    const safeParams =
-      !params || typeof params !== 'object' || params.nativeEvent || params.target
-        ? {}
-        : params
-    set({ loading: true, error: null })
+  fetchProductos: async (params = null) => {
+    const isPlainParams =
+      params && typeof params === 'object' && !params.nativeEvent && !params.target
+    const safeParams = isPlainParams ? params : (get().lastParams || {})
+
+    set({ loading: true, error: null, ...(isPlainParams ? { lastParams: safeParams } : {}) })
     const res = await productoController.getAll(safeParams)
     if (res.success) {
-      set({ productos: res.data, loading: false })
-      return { success: true, data: res.data }
+      set({
+        productos: res.data,
+        total: Number(res.total ?? res.data.length),
+        page: Number(res.page ?? 1),
+        limit: Number(res.limit ?? (res.data.length || 20)),
+        totalPages: Number(res.totalPages ?? 1),
+        loading: false
+      })
+      return { success: true, data: res.data, total: Number(res.total ?? res.data.length) }
     } else {
       set({ error: res.error, loading: false })
       return { success: false, error: res.error }

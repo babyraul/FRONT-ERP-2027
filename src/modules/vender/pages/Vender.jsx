@@ -14,6 +14,7 @@ import { cajaController } from '../../caja/controllers/caja.js'
 import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
 import { permiteDecimales } from '../../../utils/unidades.js'
 import { toast } from '../../../utils/toast.js'
+import { isValidUUID, buildClienteNuevoPayload, mergeClientePersistido } from '../utils/clienteHelper.js'
 import { ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 
 export default function Vender() {
@@ -355,12 +356,6 @@ export default function Vender() {
     return res
   }, [cartItems])
 
-  // Helper para validar si un string es un UUID válido
-  const isValidUUID = (str) => {
-    if (!str || typeof str !== 'string') return false
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str)
-  }
-
   // Navegar a la pantalla de Pago / Procesar Preventa en BD
   const handleIrAPagar = async () => {
     if (isSubmitting) return
@@ -508,6 +503,7 @@ export default function Vender() {
     // Formatear payload de preventa con segregación de bases fiscales
     const preventaPayload = {
       cliente_id: sanitizedClienteId,
+      cliente_nuevo: buildClienteNuevoPayload(cliente),
       tipo_documento: tipoDocumento,
       placa: placa || null,
       alias: placa || null,
@@ -530,6 +526,7 @@ export default function Vender() {
     }
 
     let activePreventaId = preventaId
+    let clientePersistido = cliente
     let success = false
 
     try {
@@ -537,6 +534,8 @@ export default function Vender() {
         // Actualizar preventa existente
         const res = await venderController.actualizarPreventa(activePreventaId, preventaPayload)
         if (res.success) {
+          clientePersistido = mergeClientePersistido(cliente, res.data)
+          if (clientePersistido !== cliente) setCliente(clientePersistido)
           success = true
           toast.success(
             'Pre-venta actualizada',
@@ -551,6 +550,8 @@ export default function Vender() {
         if (res.success && res.data?.id) {
           activePreventaId = res.data.id
           setPreventaId(activePreventaId)
+          clientePersistido = mergeClientePersistido(cliente, res.data)
+          if (clientePersistido !== cliente) setCliente(clientePersistido)
           success = true
           toast.success(
             'Pre-venta generada',
@@ -575,7 +576,7 @@ export default function Vender() {
     // Guardar estado en el store global
     store.setPreventaId(activePreventaId)
     store.setTipoDocumento(tipoDocumento)
-    store.setCliente(cliente)
+    store.setCliente(clientePersistido)
     store.setPlaca(placa)
     store.setCartItems(cartItems)
 
@@ -583,7 +584,7 @@ export default function Vender() {
       state: {
         preventaId: activePreventaId,
         tipoDocumento,
-        cliente,
+        cliente: clientePersistido,
         placa,
         alias: placa,
         cartItems

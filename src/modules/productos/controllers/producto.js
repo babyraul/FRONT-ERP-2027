@@ -4,10 +4,23 @@ export const productoController = {
   getAll: async (params = {}) => {
     try {
       const response = await api.get('/productos', { params })
-      return { success: true, data: response.data?.data || response.data || [] }
+      const list = response.data?.data || response.data || []
+      return {
+        success: true,
+        data: list,
+        total: Number(response.data?.total ?? list.length),
+        page: Number(response.data?.page ?? 1),
+        limit: Number(response.data?.limit ?? list.length),
+        totalPages: Number(response.data?.totalPages ?? 1)
+      }
     } catch (error) {
       console.error('Error al obtener productos:', error)
-      return { success: false, error: error.response?.data?.message || 'Error al obtener productos' }
+      return {
+        success: false,
+        data: [],
+        total: 0,
+        error: error.response?.data?.message || 'Error al obtener productos'
+      }
     }
   },
 
