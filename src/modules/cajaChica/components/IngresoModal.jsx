@@ -28,7 +28,7 @@ const AREAS_DESTINO = [
 ]
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 text-xs'
+  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 text-sm'
 const LABEL_CLASS = 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1'
 
 export default function IngresoModal({

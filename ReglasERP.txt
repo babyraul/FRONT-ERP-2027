@@ -71,7 +71,8 @@
 //       `empresas.modulos`, `productos.vender_bajo_costo`, `listventas.anular`,
 //       `listventas.ver_totales`, `listventas.ver_columna_total`,
 //       `listventas.ver_info_pagos`, `vales.ver_totales`,
-//       `vales.ver_columna_total`, `vales.ver_info_pagos`, `vales.cambiar_fechas`).
+//       `vales.ver_columna_total`, `vales.ver_info_pagos`, `vales.cambiar_fechas`,
+//       `ventas.aplicar_tarifa_sin_minimo`).
 //       - **Registro obligatorio en BD:** Ninguna ruta Backend ni guardián Frontend
 //         puede exigir un permiso especial que no exista en `public.permisos`
 //         vinculado a un `modulo_id` real de `public.modulos`.
@@ -2879,6 +2880,84 @@
 //         resulta exitosa (`success && activePreventaId`), se persiste en
 //         `useVentaActivaStore.setTipoDocumento(tipoDocumento)` y se propaga a
 //         `/vender/pagar` dentro de `location.state`.
+// ============================================================================
+
+// BANCOS Y CUENTAS BANCARIAS (GESTIÓN EN MANAGER)
+//
+// R203. Gestión Administrativa de Bancos y Aislamiento Multi-Tenant (`bancos`):
+//       El módulo `BANCOS` se registra bajo `CONFIGURACION` (`/bancos`) con
+//       permisos CRUD base (`bancos.ver`, `bancos.crear`, `bancos.editar`,
+//       `bancos.eliminar`). Todas las operaciones aplican aislamiento estricto
+//       por `branch_id` extraído del JWT (`R02`); únicamente `es_super_admin`
+//       puede consultar o gestionar cuentas bancarias de otras sucursales.
+//
+// R204. Validaciones de Integridad y Unicidad en Cuentas Bancarias:
+//       - `banco` y `numero_cuenta` son obligatorios (trim, máximo 100
+//         caracteres) y `titular` es obligatorio (trim, máximo 150 caracteres).
+//       - `tipo_moneda` solo admite `'PEN'` o `'USD'` (por defecto `'PEN'`).
+//       - `cci` es opcional, pero si se ingresa debe contener exactamente 20
+//         dígitos numéricos (normalizando guiones o espacios).
+//       - Unicidad por sucursal: la combinación `(branch_id, UPPER(TRIM(banco)),
+//         UPPER(TRIM(numero_cuenta)))` es única (`HTTP 409 Conflict`).
+//       - `es_detraccion = true` solo está permitido cuando `tipo_moneda = 'PEN'`
+//         (`HTTP 400` si se intenta en `'USD'`).
+//
+// R205. Suspensión Lógica y Conservación Histórica (`activo`, `R46`):
+//       Está prohibida la eliminación física de cuentas bancarias.
+//       `DELETE /api/bancos/:id` ejecuta baja lógica (`activo = false`) y
+//       `PUT /api/bancos/:id` permite reactivar (`activo = true`). Los
+//       selectores operativos (CxP, CxC, Compras, Caja Chica) solo listan
+//       cuentas con `activo = true`, preservando intactos los documentos y
+//       pagos históricos referenciados por `banco_id`.
+//
+// ============================================================================
+
+// MATRIZ DE COMPORTAMIENTO DE PRODUCTOS, PRODUCCIÓN Y TARIFAS ESCALONADAS
+//
+// R206. Matriz de Flags de Producto (`es_facturable`, `es_vendible`, `es_insumo`, `es_producido`, `es_combo`):
+//       - `es_vendible = false`: excluido del buscador rápido y catálogo del POS,
+//         y rechazado obligatoriamente (`HTTP 422`) en `registrarVenta.service.js`
+//         y `preventas.service.js`.
+//       - `es_facturable = false`: solo permitido en comprobante `VL` (Vale). El
+//         backend rechaza con `HTTP 422` cualquier intento de emisión en Factura
+//         (`01`) o Boleta (`03`) (`R11`).
+//       - `es_combo = true`: incompatible con `es_insumo = true` y con
+//         `es_producido = true` (`HTTP 400`).
+//       - `es_insumo = true`: habilita el producto para compras, almacén y
+//         `recetas_detalles`. En UI (`ProductoModal.jsx`) al activar `es_insumo` se
+//         sugiere `es_vendible = false`, permitiendo reactivarlo manualmente para
+//         insumos duales que también se venden al público.
+//
+// R207. Productos Producidos vía Orden de Producción (`es_producido = true`):
+//       Un producto marcado con `es_producido = true` NO descuenta insumos de
+//       `recetas_detalles` de forma silenciosa al vender en POS. Su stock físico y
+//       tributario (Formato 13.1 SUNAT) ingresa formalmente mediante **Orden de
+//       Producción** (salida de insumos por `SALIDA A PRODUCCIÓN` + ingreso del
+//       producto terminado con costo consolidado), y en POS descuenta su propio
+//       `stock_actual` como producto terminado.
+//
+// R208. Tarifas Escalonadas por Cantidad (`cantidad_minima_mayor`, `cantidad_minima_especial`) y Control RBAC:
+//       - `presentaciones` almacena `cantidad_minima_mayor` y
+//         `cantidad_minima_especial` (`integer NOT NULL DEFAULT 0 CHECK >= 0`).
+//       - Cuando un umbral es `> 0` y su precio correspondiente es `> 0`, el POS
+//         aplica automáticamente la tarifa al alcanzar dicha cantidad en el
+//         carrito (priorizando `ESPECIAL` sobre `MAYOR` si supera ambos umbrales).
+//         Si el umbral es `0`, la tarifa queda disponible por selección manual.
+//       - **Bloqueo por debajo del umbral (`HTTP 403`):** Aplicar manualmente la
+//         tarifa `MAYOR` o `ESPECIAL` cuando su umbral configurado sea `> 0` y la
+//         cantidad sea menor al mínimo exigido está bloqueado salvo que el usuario
+//         cuente con el permiso especial `ventas.aplicar_tarifa_sin_minimo` (o
+//         `es_super_admin`). Toda tarifa aplicada debe respetar `R115` (margen
+//         mínimo) y persistirse en `detalle_ventas.tarifa_aplicada` y
+//         `detalle_pre_ventas.tarifa_aplicada` (`MENOR | MAYOR | ESPECIAL | MANUAL`).
+//
+// R209. Blindaje de Presentación `PRINCIPAL` y Validador Centralizado de Dominio (`productos.domain.js`):
+//       Ningún flujo de venta (`registrarVenta.service.js`) puede crear
+//       presentaciones "al vuelo" con nombres arbitrarios; si un producto carece
+//       de presentación activa, el backend rechaza con `HTTP 409`. Toda regla de
+//       compatibilidad de flags, validación de venta y resolución de tarifas se
+//       centraliza en `BACK/src/modules/productos/services/productos.domain.js`.
+//
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

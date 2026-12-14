@@ -10,7 +10,7 @@ function flattenProductosPos(productos = []) {
   const list = []
 
   productos.forEach((prod) => {
-    if (prod.activo === false) return
+    if (prod.activo === false || prod.es_vendible === false) return
 
     if (prod.presentaciones && prod.presentaciones.length > 0) {
       prod.presentaciones.forEach((pres) => {
@@ -27,7 +27,9 @@ function flattenProductosPos(productos = []) {
           precio: Number(pres.precio_venta || prod.precio_venta || 0),
           precio_costo: Number(pres.precio_costo || prod.precio_costo || 0),
           precio_mayor: Number(pres.precio_mayor || 0),
+          cantidad_minima_mayor: Number(pres.cantidad_minima_mayor || 0),
           precio_especial: Number(pres.precio_especial || 0),
+          cantidad_minima_especial: Number(pres.cantidad_minima_especial || 0),
           stock: Number(pres.stock_actual ?? prod.stock_actual ?? prod.stock ?? 0),
           codigo: prod.codigo || '',
           codigo_barra: pres.cod_barra || prod.codigo_barra || '',
@@ -57,7 +59,9 @@ function flattenProductosPos(productos = []) {
         precio: Number(prod.precio_venta || 0),
         precio_costo: Number(prod.precio_costo || 0),
         precio_mayor: Number(prod.precio_mayor || 0),
+        cantidad_minima_mayor: Number(prod.cantidad_minima_mayor || 0),
         precio_especial: Number(prod.precio_especial || 0),
+        cantidad_minima_especial: Number(prod.cantidad_minima_especial || 0),
         stock: Number(prod.stock_actual ?? prod.stock ?? 0),
         codigo: prod.codigo || '',
         codigo_barra: prod.codigo_barra || '',

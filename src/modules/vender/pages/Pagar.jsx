@@ -393,6 +393,7 @@ export default function Pagar() {
         presentacion_id: item.presentacion_id || null,
         cantidad: Number(item.cantidad),
         precio_unitario: Number(item.precio_unitario),
+        tarifa_aplicada: String(item.tarifa || 'menor').toUpperCase(),
         descuento: Number(item.descuento || 0),
         tipo_afectacion_igv: String(item.tipo_afectacion_igv || item.tipo_tributo_id || '10'),
         gratuito: Boolean(item.gratuito || item.es_gratuito)
@@ -571,6 +572,7 @@ export default function Pagar() {
         nombre: item.nombre_completo,
         cantidad: Number(item.cantidad),
         precio_unitario: Number(item.precio_unitario),
+        tarifa_aplicada: String(item.tarifa || 'menor').toUpperCase(),
         descuento: Number(item.descuento || 0),
         tipo_afectacion_igv: String(item.tipo_afectacion_igv || item.tipo_tributo_id || '10'),
         gratuito: Boolean(item.gratuito || item.es_gratuito)

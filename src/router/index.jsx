@@ -20,7 +20,7 @@ import { CuentasPorPagar } from '../modules/cuentasPorPagar'
 import { CajaChica } from '../modules/cajaChica'
 import { Compras } from '../modules/compras'
 import { GuiasRemision } from '../modules/guias'
-import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, CajasChicas, Comunicaciones } from '../modules/manager'
+import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, CajasChicas, Comunicaciones, Bancos } from '../modules/manager'
 
 export const router = createBrowserRouter([
   {
@@ -78,6 +78,7 @@ export const router = createBrowserRouter([
       { path: 'roles', element: <ProtectedRoute><Roles /></ProtectedRoute> },
       { path: 'permisos', element: <ProtectedRoute requirePermission="roles.ver"><PermisosEspeciales /></ProtectedRoute> },
       { path: 'comunicaciones', element: <ProtectedRoute requirePermission="comunicaciones.ver"><Comunicaciones /></ProtectedRoute> },
+      { path: 'bancos', element: <ProtectedRoute requirePermission="bancos.ver"><Bancos /></ProtectedRoute> },
     ],
   },
 ])

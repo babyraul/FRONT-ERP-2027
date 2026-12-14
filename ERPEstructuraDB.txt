@@ -402,6 +402,7 @@ Table tipo_motivo_traslado {
 Table tipo_bancos {
   id uuid [pk, not null]
   banco varchar(100) [not null]
+  titular varchar(150)
   numero_cuenta varchar(100) [not null]
   cci varchar(100)
   tipo_moneda varchar(10) [not null, default: `'PEN'`]
@@ -416,10 +417,12 @@ Table bancos {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid
   banco varchar(100) [not null]
+  titular varchar(150)
   numero_cuenta varchar(100) [not null]
   cci varchar(100)
   tipo_moneda varchar(10) [not null, default: `'PEN'`]
   es_detraccion boolean [default: false]
+  activo boolean [not null, default: true]
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
@@ -550,7 +553,9 @@ Table presentaciones {
   precio_costo bigint [default: 0, note: 'En céntimos (x100)']
   precio_venta bigint [default: 0, note: 'En céntimos (x100)']
   precio_mayor bigint [default: 0, note: 'En céntimos (x100)']
+  cantidad_minima_mayor integer [not null, default: 0, note: 'Cantidad mínima para aplicar precio_mayor (0 = manual, R208)']
   precio_especial bigint [default: 0, note: 'En céntimos (x100)']
+  cantidad_minima_especial integer [not null, default: 0, note: 'Cantidad mínima para aplicar precio_especial (0 = manual, R208)']
   precio_otros bigint [default: 0, note: 'En céntimos (x100)']
   descuento_predefinido bigint [default: 0]
   fecha_inicio_descuento timestamptz [note: 'Vigencia opcional de descuento/promoción validada por reloj del servidor (R117)']
@@ -561,7 +566,7 @@ Table presentaciones {
   created_at timestamptz [default: `now()`]
   updated_at timestamptz [default: `now()`]
 
-  Note: 'Única fuente de verdad de precios, márgenes y descuentos vigentes por presentación. Restricciones: multiplica_por >= 1, UNIQUE (producto_uuid, UPPER(TRIM(nombre))) WHERE activo = true y cod_barra único por empresa (R115-R117, R122, R127).'
+  Note: 'Única fuente de verdad de precios, márgenes, umbrales por volumen y descuentos vigentes por presentación. Restricciones: multiplica_por >= 1, cantidad_minima_mayor >= 0, cantidad_minima_especial >= 0, UNIQUE (producto_uuid, UPPER(TRIM(nombre))) WHERE activo = true y cod_barra único por empresa (R115-R117, R122, R127, R208).'
 }
 
 Table productos_proveedores {
@@ -994,6 +999,7 @@ Table detalle_cotizaciones {
   presentacion_id uuid
   cantidad bigint [not null, default: 0]
   precio_unitario bigint [not null, default: 0]
+  tarifa_aplicada varchar(20) [not null, default: `'MENOR'`, note: 'MENOR | MAYOR | ESPECIAL | MANUAL (R208)']
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
@@ -1036,6 +1042,7 @@ Table detalle_pre_ventas {
   lote_id uuid
   cantidad bigint [not null, default: 0]
   precio_unitario bigint [not null, default: 0]
+  tarifa_aplicada varchar(20) [not null, default: `'MENOR'`, note: 'MENOR | MAYOR | ESPECIAL | MANUAL (R208)']
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
@@ -1113,6 +1120,7 @@ Table detalle_ventas {
   lote_id uuid
   cantidad bigint [not null, default: 0]
   precio_unitario bigint [not null, default: 0]
+  tarifa_aplicada varchar(20) [not null, default: `'MENOR'`, note: 'MENOR | MAYOR | ESPECIAL | MANUAL (R208)']
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
@@ -1206,6 +1214,7 @@ Table detalle_notas_credito {
   lote_id uuid
   cantidad bigint [not null, default: 0]
   precio_unitario bigint [not null, default: 0]
+  tarifa_aplicada varchar(20) [not null, default: `'MENOR'`, note: 'MENOR | MAYOR | ESPECIAL | MANUAL (R208)']
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
@@ -1751,6 +1760,7 @@ Table compra_cotizacion_detalle {
   presentacion_id uuid
   cantidad bigint [not null, default: 0]
   precio_unitario bigint [not null, default: 0]
+  tarifa_aplicada varchar(20) [not null, default: `'MENOR'`, note: 'MENOR | MAYOR | ESPECIAL | MANUAL (R208)']
   subtotal bigint [not null, default: 0]
   codigo_sku_proveedor varchar(100)
   sincronizado boolean [default: false]

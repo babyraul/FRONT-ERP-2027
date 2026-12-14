@@ -32,7 +32,7 @@ import ValesModal from '../components/ValesModal.jsx'
 import RendirValeModal from '../components/RendirValeModal.jsx'
 import { cajaChicaController } from '../controllers/cajaChicaController.js'
 import { imprimirHojaRendicion } from '../utils/rendicionPrint.js'
-import { exportToExcel } from '../../../utils/exportExcel.js'
+import { exportSheetsToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
@@ -57,7 +57,6 @@ export default function CajaChica() {
 
   const [tab, setTab] = useState('movimientos')
   const [cajasOperativas, setCajasOperativas] = useState([])
-  const [sesiones, setSesiones] = useState([])
   const [auditoria, setAuditoria] = useState([])
   const [detalle, setDetalle] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -83,23 +82,21 @@ export default function CajaChica() {
   const [sustentoTarget, setSustentoTarget] = useState(null)
   const [enviarComprasTarget, setEnviarComprasTarget] = useState(null)
   const [enviandoCompras, setEnviandoCompras] = useState(false)
+  const [exportando, setExportando] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
-    const [resCajas, resSesiones, resAud] = await Promise.all([
+    const [resCajas, resAud] = await Promise.all([
       cajaChicaController.listarCajas({ solo_operativas: true }),
-      cajaChicaController.listarSesiones({ fecha_desde: fechaInicio || undefined, fecha_hasta: fechaFin || undefined }),
       cajaChicaController.listarAuditoria({ fecha_desde: fechaInicio || undefined, fecha_hasta: fechaFin || undefined })
     ])
 
     const cajasList = resCajas.success ? resCajas.data || [] : []
-    const sesList = resSesiones.success ? resSesiones.data || [] : []
     if (resCajas.success) setCajasOperativas(cajasList)
-    if (resSesiones.success) setSesiones(sesList)
     if (resAud.success) setAuditoria(resAud.data || [])
 
     const cajaAbierta = cajasList.find((c) => Boolean(c.sesion_abierta))
-    const sesionIdActiva = cajaAbierta?.sesion_abierta?.id || sesList.find((s) => s.estado === 'ABIERTA')?.id || null
+    const sesionIdActiva = cajaAbierta?.sesion_abierta?.id || null
     if (sesionIdActiva) {
       const resDet = await cajaChicaController.obtenerDetalleSesion(sesionIdActiva)
       if (resDet.success) setDetalle(resDet.data)
@@ -127,8 +124,8 @@ export default function CajaChica() {
     [cajasOperativas]
   )
   const sesionActivaId = useMemo(
-    () => cajaActiva?.sesion_abierta?.id || sesiones.find((s) => s.estado === 'ABIERTA')?.id || null,
-    [cajaActiva, sesiones]
+    () => cajaActiva?.sesion_abierta?.id || null,
+    [cajaActiva]
   )
   const sesion = detalle?.sesion || cajaActiva?.sesion_abierta || null
   const tieneSesionAbierta = Boolean(sesionActivaId)
@@ -295,23 +292,112 @@ export default function CajaChica() {
     imprimirHojaRendicion(res.data, formato)
   }, [sesionActivaId])
 
-  const handleExportExcel = () => {
-    const rows = movimientos.map((m) => ({
-      Fecha: formatearFechaHora(m.fecha_comprobante || m.created_at),
-      Tipo: m.tipo_movimiento,
-      Categoría: m.categoria_nombre || '-',
-      Área: m.area_destino || '-',
-      Concepto: m.concepto,
-      Proveedor: m.proveedor_nombre || '-',
-      RUC: m.proveedor_ruc || '-',
-      Comprobante: m.serie && m.correlativo ? `${m.tipo_comprobante_id || ''} ${m.serie}-${m.correlativo}` : '-',
-      Subtotal: Number(m.subtotal || 0).toFixed(2),
-      IGV: Number(m.igv || 0).toFixed(2),
-      Total: Number(m.total || 0).toFixed(2),
-      Revisión: m.estado_revision || '-',
-      Estado: m.estado
-    }))
-    exportToExcel(rows, `CajaChica_${getTodayStr()}`, 'Movimientos')
+  const handleExportExcel = async () => {
+    setExportando(true)
+    try {
+      const resAud = await cajaChicaController.listarAuditoria({
+        caja_chica_id: cajaActiva?.id || undefined,
+        fecha_desde: fechaInicio || undefined,
+        fecha_hasta: fechaFin || undefined,
+        limit: 1000
+      })
+      const audLista = resAud.success && Array.isArray(resAud.data) ? resAud.data : auditoria
+
+      const audRows = audLista.map((a) => {
+        const oculto = !puedeVerTotalesEfectivo && a.sesion_estado === 'ABIERTA'
+        const saldoAntNull = a.saldo_anterior === null || a.saldo_anterior === undefined || oculto
+        const saldoNuevoNull = a.saldo_nuevo === null || a.saldo_nuevo === undefined || oculto
+        const variacion =
+          !saldoAntNull && !saldoNuevoNull && a.accion !== 'APERTURA_SESION'
+            ? Number((Number(a.saldo_nuevo) - Number(a.saldo_anterior)).toFixed(2))
+            : Number(Number(a.monto_afectado || 0).toFixed(2))
+        const docTxt =
+          a.mov_serie && a.mov_correlativo
+            ? `${a.mov_tipo_comprobante_id || ''} ${a.mov_serie}-${a.mov_correlativo}`.trim()
+            : a.metadata?.correlativo || '-'
+        const metFallback = a.metadata?.metodo_pago_id
+          ? ['1', '01'].includes(String(a.metadata.metodo_pago_id))
+            ? 'EFECTIVO'
+            : a.metadata.metodo_pago_id
+          : '-'
+
+        return {
+          'Fecha y Hora': formatearFechaHora(a.created_at),
+          'Caja Chica': [a.identificador_caja || cajaActiva?.identificador_caja, a.caja_nombre || cajaActiva?.nombre]
+            .filter(Boolean)
+            .join(' · ') || '-',
+          Moneda: String(a.moneda_id || monedaCaja).toUpperCase(),
+          Acción: a.accion,
+          Usuario: a.usuario_nombre || '-',
+          'Método Pago': a.mov_metodo_pago_nombre || metFallback,
+          'Origen / Banco': [a.mov_origen_reposicion || a.metadata?.origen_reposicion, a.mov_banco_nombre]
+            .filter(Boolean)
+            .join(' · ') || '-',
+          'N° Operación': a.mov_numero_operacion || a.metadata?.numero_operacion || '-',
+          Categoría: a.mov_categoria_nombre || '-',
+          'Área / Destino': a.mov_area_destino || '-',
+          'Fecha Doc.': a.mov_fecha_comprobante || '-',
+          'Documento / Vale': docTxt,
+          RUC: a.mov_proveedor_ruc || a.metadata?.proveedor_ruc || '-',
+          'Proveedor / Beneficiario': a.mov_proveedor_nombre || a.metadata?.beneficiario_nombre || '-',
+          'Concepto / Motivo': a.motivo || '-',
+          Subtotal: a.mov_subtotal !== null && a.mov_subtotal !== undefined ? Number(Number(a.mov_subtotal).toFixed(2)) : 0,
+          IGV: a.mov_igv !== null && a.mov_igv !== undefined ? Number(Number(a.mov_igv).toFixed(2)) : 0,
+          'Saldo Anterior': saldoAntNull ? 'RESERVADO' : Number(Number(a.saldo_anterior || 0).toFixed(2)),
+          'Variación / Operado': variacion,
+          'Saldo Nuevo': saldoNuevoNull ? 'RESERVADO' : Number(Number(a.saldo_nuevo || 0).toFixed(2)),
+          'Estado Ant.': a.estado_anterior || '-',
+          'Estado Nuevo': a.estado_nuevo || a.mov_estado || '-',
+          Revisión: a.mov_estado_revision || '-',
+          'Nota Revisión': a.mov_nota_revision || '-',
+          'Sustento Adjunto': a.mov_tiene_sustento ? 'Sí' : 'No',
+          Observación: a.mov_observacion || '-',
+          'IP Origen': a.ip_origen || '-'
+        }
+      })
+
+      const resumenRows = [
+        { Concepto: 'Caja Chica', Detalle: `${cajaActiva?.identificador_caja || ''} · ${cajaActiva?.nombre || '-'}`.trim() },
+        { Concepto: 'Moneda', Detalle: monedaCaja },
+        { Concepto: 'Fondo Fijo', Detalle: Number(cajaActiva?.monto_fondo_fijo || 0).toFixed(2) },
+        {
+          Concepto: 'Saldo Inicial Sesión',
+          Detalle: puedeVerTotalesEfectivo && sesion?.monto_inicial !== null ? Number(sesion?.monto_inicial || 0).toFixed(2) : 'RESERVADO'
+        },
+        {
+          Concepto: 'Reposiciones (REEMBOLSO)',
+          Detalle: puedeVerTotalesEfectivo ? Number(sesion?.monto_reembolsado || 0).toFixed(2) : 'RESERVADO'
+        },
+        {
+          Concepto: 'Otros Ingresos / Devoluciones',
+          Detalle: puedeVerTotalesEfectivo ? otrosIngresos.toFixed(2) : 'RESERVADO'
+        },
+        { Concepto: 'Total Egresos', Detalle: Number(sesion?.monto_gastado || 0).toFixed(2) },
+        { Concepto: 'Vales Por Rendir', Detalle: valesPendientes.toFixed(2) },
+        {
+          Concepto: 'Saldo Nuevo / Disponible Actual',
+          Detalle: puedeVerTotalesEfectivo ? saldoDisponibleReal.toFixed(2) : 'RESERVADO'
+        },
+        ...saldosPorMetodo.map((s) => ({
+          Concepto: `Sub-saldo · ${s.metodo_nombre}`,
+          Detalle:
+            puedeVerTotalesEfectivo && s.saldo_actual !== null
+              ? Number(s.saldo_actual || 0).toFixed(2)
+              : 'RESERVADO'
+        }))
+      ]
+
+      exportSheetsToExcel(
+        [
+          { sheetName: 'Auditoria_Saldos', data: audRows },
+          { sheetName: 'Resumen_y_SubSaldos', data: resumenRows }
+        ],
+        `Auditoria_CajaChica_${cajaActiva?.identificador_caja || 'General'}_${getTodayStr()}`
+      )
+      toast.success('Exportación completada', `Se exportaron ${audRows.length} registros de auditoría con saldo nuevo.`)
+    } finally {
+      setExportando(false)
+    }
   }
 
   const movimientosColumns = useMemo(
@@ -569,103 +655,6 @@ export default function CajaChica() {
     [simboloMoneda, canGastar, canAnular, abrirFormulario]
   )
 
-  const sesionesColumns = useMemo(
-    () => [
-      {
-        id: 'acciones',
-        header: 'Acciones',
-        enableColumnFilter: false,
-        enableSorting: false,
-        cell: ({ row }) => (
-          <ActionCell>
-            <ViewRowButton
-              onClick={() => handleImprimirRendicion('A4', row.original.id)}
-              title="Imprimir Hoja de Rendición (A4)"
-            />
-          </ActionCell>
-        )
-      },
-      { accessorKey: 'caja_nombre', header: 'Caja Chica' },
-      { accessorKey: 'usuario_nombre', header: 'Responsable' },
-      {
-        accessorKey: 'fecha_apertura',
-        header: 'Apertura',
-        cell: ({ getValue }) => formatearFechaHora(getValue())
-      },
-      {
-        accessorKey: 'monto_inicial',
-        header: 'Inicial',
-        enableColumnFilter: false,
-        cell: ({ row }) => {
-          const s = row.original
-          const sym = String(s.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
-          if (s.monto_inicial === null || (s.estado === 'ABIERTA' && !canVerTotales)) {
-            return <span className="font-mono">••••••</span>
-          }
-          return <span className="font-mono">{sym} {Number(s.monto_inicial || 0).toFixed(2)}</span>
-        }
-      },
-      {
-        id: 'ingresos_totales',
-        header: 'Ingresos',
-        enableColumnFilter: false,
-        accessorFn: (s) => Number(s.monto_reembolsado || 0) + Number(s.monto_otros_ingresos || 0),
-        cell: ({ row, getValue }) => {
-          const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
-          return <span className="font-mono text-[#01a59c] font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
-        }
-      },
-      {
-        accessorKey: 'monto_gastado',
-        header: 'Egresos',
-        enableColumnFilter: false,
-        cell: ({ row, getValue }) => {
-          const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
-          return <span className="font-mono text-rose-600 font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
-        }
-      },
-      {
-        id: 'saldo_neto',
-        header: 'Saldo Neto',
-        enableColumnFilter: false,
-        accessorFn: (s) =>
-          s.monto_sistema !== null && s.monto_sistema !== undefined
-            ? Number(s.monto_sistema)
-            : s.monto_inicial === null
-              ? null
-              : Number(s.monto_inicial || 0) +
-                Number(s.monto_reembolsado || 0) +
-                Number(s.monto_otros_ingresos || 0) -
-                Number(s.monto_gastado || 0),
-        cell: ({ row, getValue }) => {
-          const s = row.original
-          const sym = String(s.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
-          const val = getValue()
-          if (val === null || (s.estado === 'ABIERTA' && !canVerTotales)) {
-            return <span className="font-mono font-bold">••••••</span>
-          }
-          return <span className="font-mono font-bold">{sym} {Number(val || 0).toFixed(2)}</span>
-        }
-      },
-      {
-        accessorKey: 'estado',
-        header: 'Estado',
-        enableColumnFilter: false,
-        cell: ({ getValue }) => (
-          <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${getValue() === 'ABIERTA'
-              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-              : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-          >
-            {getValue()}
-          </span>
-        )
-      }
-    ],
-    [canVerTotales, handleImprimirRendicion]
-  )
-
   const audColumns = useMemo(
     () => [
       {
@@ -769,7 +758,7 @@ export default function CajaChica() {
                     + Ingreso
                   </button>
                 )}
-                <ExportExcelButton onClick={handleExportExcel} disabled={isLoading} label="Excel" />
+                <ExportExcelButton onClick={handleExportExcel} disabled={isLoading || exportando} label="Excel" />
                 <ExportPdfButton
                   onClick={() => handleImprimirRendicion('A4', sesionActivaId)}
                   disabled={isLoading}
@@ -797,7 +786,6 @@ export default function CajaChica() {
             <p className="mt-4 text-slate-500 font-medium text-sm">Verificando estado de tu sesión de caja chica...</p>
           </div>
         ) : (
-          <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-5">
               <div className="w-16 h-16 rounded-3xl bg-[#01a59c]/10 text-[#01a59c] flex items-center justify-center mx-auto shadow-sm border border-[#01a59c]/20">
@@ -874,35 +862,6 @@ export default function CajaChica() {
               )}
             </div>
           </div>
-          <div className="space-y-4 pt-2">
-            <div className="flex flex-wrap gap-2 text-sm">
-              {[
-                { id: 'sesiones', label: `Historial Sesiones (${sesiones.length})` },
-                { id: 'auditoria', label: `Auditoría (${auditoria.length})` }
-              ].map((t) => {
-                const activeTab = tab === 'auditoria' ? 'auditoria' : 'sesiones'
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${activeTab === t.id
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}
-                  >
-                    {t.label}
-                  </button>
-                )
-              })}
-            </div>
-            {tab === 'auditoria' ? (
-              <DataTable data={auditoria} columns={audColumns} pagination={true} loading={isLoading} />
-            ) : (
-              <DataTable data={sesiones} columns={sesionesColumns} pagination={true} loading={isLoading} />
-            )}
-          </div>
-          </>
         )
       ) : hayFormularioAbierto ? (
         <>
@@ -1035,8 +994,7 @@ export default function CajaChica() {
               {[
                 { id: 'movimientos', label: `Movimientos (${movimientos.length})` },
                 { id: 'vales', label: `Vales (${vales.length})` },
-                { id: 'auditoria', label: `Auditoría (${auditoria.length})` },
-                { id: 'sesiones', label: `Historial Sesiones (${sesiones.length})` }
+                { id: 'auditoria', label: `Auditoría (${auditoria.length})` }
               ].map((t) => (
                 <button
                   key={t.id}
@@ -1083,8 +1041,6 @@ export default function CajaChica() {
           )}
 
           {tab === 'auditoria' && <DataTable data={auditoria} columns={audColumns} pagination={true} loading={isLoading} />}
-
-          {tab === 'sesiones' && <DataTable data={sesiones} columns={sesionesColumns} pagination={true} loading={isLoading} />}
 
           {totales.length > 0 && (
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">

@@ -24,6 +24,31 @@ export function exportToExcel(data, filename = 'exportacion', sheetName = 'Datos
 }
 
 /**
+ * Exporta múltiples hojas a un archivo .xlsx
+ * @param {Array<{ sheetName: string, data: Object[] }>} sheets
+ * @param {string} filename
+ */
+export function exportSheetsToExcel(sheets = [], filename = 'exportacion') {
+  const workbook = XLSX.utils.book_new()
+  for (const { sheetName = 'Datos', data = [] } of sheets) {
+    const rows = Array.isArray(data) && data.length > 0 ? data : [{ Mensaje: 'Sin registros en el rango seleccionado' }]
+    const worksheet = XLSX.utils.json_to_sheet(rows)
+    const colWidths = Object.keys(rows[0] ?? {}).map((key) => ({
+      wch: Math.min(
+        50,
+        Math.max(
+          key.length,
+          ...rows.map((row) => String(row[key] ?? '').length)
+        ) + 2
+      ),
+    }))
+    worksheet['!cols'] = colWidths
+    XLSX.utils.book_append_sheet(workbook, worksheet, String(sheetName).slice(0, 31))
+  }
+  XLSX.writeFile(workbook, `${filename}.xlsx`)
+}
+
+/**
  * Formatea número como moneda peruana
  */
 export const formatCurrency = (value) =>

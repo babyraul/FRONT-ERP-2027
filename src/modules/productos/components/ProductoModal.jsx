@@ -94,7 +94,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       precio_costo: 0,
       precio_venta: 0,
       precio_mayor: 0,
+      cantidad_minima_mayor: 0,
       precio_especial: 0,
+      cantidad_minima_especial: 0,
       precio_otros: 0,
       activo: true
     }
@@ -144,7 +146,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
           precio_costo: Number(p.precio_costo || 0),
           precio_venta: Number(p.precio_venta || 0),
           precio_mayor: Number(p.precio_mayor || 0),
+          cantidad_minima_mayor: Number(p.cantidad_minima_mayor || 0),
           precio_especial: Number(p.precio_especial || 0),
+          cantidad_minima_especial: Number(p.cantidad_minima_especial || 0),
           precio_otros: Number(p.precio_otros || 0),
           multiplica_por: Number(p.multiplica_por || 1)
         })))
@@ -158,7 +162,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
             precio_costo: Number(producto.precio_costo || 0),
             precio_venta: Number(producto.precio_venta || 0),
             precio_mayor: Number(producto.precio_mayor || 0),
+            cantidad_minima_mayor: Number(producto.cantidad_minima_mayor || 0),
             precio_especial: Number(producto.precio_especial || 0),
+            cantidad_minima_especial: Number(producto.cantidad_minima_especial || 0),
             precio_otros: 0,
             activo: true
           }
@@ -305,7 +311,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
         precio_costo: '',
         precio_venta: '',
         precio_mayor: '',
+        cantidad_minima_mayor: '',
         precio_especial: '',
+        cantidad_minima_especial: '',
         relacion_precios: ''
       }
 
@@ -322,6 +330,8 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       const venta = Number(p.precio_venta || 0)
       const mayor = Number(p.precio_mayor || 0)
       const especial = Number(p.precio_especial || 0)
+      const minMayor = Number(p.cantidad_minima_mayor || 0)
+      const minEspecial = Number(p.cantidad_minima_especial || 0)
 
       if (costo < 0) {
         pErr.precio_costo = 'El costo no puede ser negativo.'
@@ -338,7 +348,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       }
 
       if (mayor < 0) pErr.precio_mayor = 'No puede ser negativo.'
+      if (mayor > 0 && minMayor < 1) pErr.cantidad_minima_mayor = 'Requerido (>= 1)'
       if (especial < 0) pErr.precio_especial = 'No puede ser negativo.'
+      if (especial > 0 && minEspecial < 1) pErr.cantidad_minima_especial = 'Requerido (>= 1)'
 
       errs.presentaciones[idx] = pErr
     })
@@ -353,7 +365,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
   const hasPresentacionErrors = useMemo(() => {
     return errors.presentaciones.some(p =>
-      p.nombre || p.unidad || p.precio_costo || p.precio_venta || p.relacion_precios || p.precio_mayor || p.precio_especial
+      p.nombre || p.unidad || p.precio_costo || p.precio_venta || p.relacion_precios || p.precio_mayor || p.cantidad_minima_mayor || p.precio_especial || p.cantidad_minima_especial
     )
   }, [errors])
 
@@ -974,15 +986,16 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             Producto Elaborado / Producido
                           </span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Indica que el producto se fabrica mediante órdenes de producción o recetas.
+                            Su stock ingresa formalmente vía Orden de Producción (no descuenta receta al vender en POS).
                           </p>
                         </div>
                         <button
                           type="button"
                           role="switch"
+                          disabled={Boolean(formData.es_combo)}
                           aria-checked={formData.es_producido}
                           onClick={() => setFormData(prev => ({ ...prev, es_producido: !prev.es_producido }))}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#01a59c] focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${formData.es_producido ? 'bg-[#01a59c]' : 'bg-slate-200 dark:bg-slate-700'
+                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#01a59c] focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${formData.es_combo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${formData.es_producido ? 'bg-[#01a59c]' : 'bg-slate-200 dark:bg-slate-700'
                             }`}
                         >
                           <span
@@ -1000,15 +1013,23 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             Es Insumo o Materia Prima
                           </span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Utilizado como insumo de descargo en procesos de transformación.
+                            Utilizado en compras y recetas. Al activarlo sugiere ocultar del POS (puedes reactivar Vendible si es dual).
                           </p>
                         </div>
                         <button
                           type="button"
                           role="switch"
+                          disabled={Boolean(formData.es_combo)}
                           aria-checked={formData.es_insumo}
-                          onClick={() => setFormData(prev => ({ ...prev, es_insumo: !prev.es_insumo }))}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#01a59c] focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${formData.es_insumo ? 'bg-[#01a59c]' : 'bg-slate-200 dark:bg-slate-700'
+                          onClick={() => setFormData(prev => {
+                            const nextInsumo = !prev.es_insumo
+                            return {
+                              ...prev,
+                              es_insumo: nextInsumo,
+                              es_vendible: nextInsumo ? false : prev.es_vendible
+                            }
+                          })}
+                          className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#01a59c] focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${formData.es_combo ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'} ${formData.es_insumo ? 'bg-[#01a59c]' : 'bg-slate-200 dark:bg-slate-700'
                             }`}
                         >
                           <span
@@ -1299,6 +1320,26 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           onChange={(e) => handlePresentacionChange(idx, 'precio_mayor', Number(e.target.value))}
                           className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_mayor) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Cant. mín{Number(pres.precio_mayor || 0) > 0 ? ' *' : ''}:
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            required={Number(pres.precio_mayor || 0) > 0}
+                            value={pres.cantidad_minima_mayor ?? 0}
+                            onChange={(e) => handlePresentacionChange(idx, 'cantidad_minima_mayor', Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                            title="Cantidad mínima requerida cuando Precio x Mayor > 0"
+                            className={`w-full px-2 py-1 border rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none ${pErr.cantidad_minima_mayor ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:border-[#01a59c]'}`}
+                          />
+                        </div>
+                        {pErr.cantidad_minima_mayor && (
+                          <span className="text-[10px] text-rose-500 font-semibold block mt-0.5">
+                            {pErr.cantidad_minima_mayor}
+                          </span>
+                        )}
                       </div>
 
                       <div>
@@ -1313,6 +1354,26 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           onChange={(e) => handlePresentacionChange(idx, 'precio_especial', Number(e.target.value))}
                           className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_especial) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            Cant. mín{Number(pres.precio_especial || 0) > 0 ? ' *' : ''}:
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            required={Number(pres.precio_especial || 0) > 0}
+                            value={pres.cantidad_minima_especial ?? 0}
+                            onChange={(e) => handlePresentacionChange(idx, 'cantidad_minima_especial', Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                            title="Cantidad mínima requerida cuando Precio Especial > 0"
+                            className={`w-full px-2 py-1 border rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 focus:outline-none ${pErr.cantidad_minima_especial ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:border-[#01a59c]'}`}
+                          />
+                        </div>
+                        {pErr.cantidad_minima_especial && (
+                          <span className="text-[10px] text-rose-500 font-semibold block mt-0.5">
+                            {pErr.cantidad_minima_especial}
+                          </span>
+                        )}
                       </div>
                       {/* 
                       <div className="flex items-center pt-3 pl-2">

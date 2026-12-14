@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/useAuthStore.js'
 import { productoController } from '../../productos/controllers/producto.js'
-import { useVentaActivaStore } from '../store/useVentaActivaStore.js'
+import { useVentaActivaStore, calcularTarifaAutomatica } from '../store/useVentaActivaStore.js'
 import TipoDocumentoSelector from '../components/TipoDocumentoSelector.jsx'
 import ClienteSection from '../components/ClienteSection.jsx'
 import ProductosList from '../components/ProductosList.jsx'
@@ -236,26 +236,32 @@ export default function Vender() {
         const currentCant = Number(updated[existingIndex].cantidad || 0)
         const nuevaCant = Number((currentCant + cantidadInicial).toFixed(3))
         console.log(`[Vender.jsx] Actualizando cantidad existente de ${currentCant} a ${nuevaCant}`)
+        const auto = updated[existingIndex].tarifa_manual
+          ? null
+          : calcularTarifaAutomatica(updated[existingIndex], nuevaCant)
         updated[existingIndex] = {
           ...updated[existingIndex],
-          cantidad: nuevaCant
+          cantidad: nuevaCant,
+          ...(auto || {})
         }
         return updated
       } else {
+        const auto = calcularTarifaAutomatica(item, cantidadInicial)
         console.log(`[Vender.jsx] Insertando nuevo ítem con cantidad ${cantidadInicial}`)
         return [
           ...prevItems,
           {
             ...item,
             cantidad: cantidadInicial,
-            precio_unitario: item.precio,
+            precio_unitario: auto.precio_unitario,
             descuento: 0,
             tipo_afectacion_igv: String(item.tipo_afectacion_igv || item.tipo_tributo_id || '10'),
             es_facturable: item.es_facturable !== false && item.es_facturable !== 0 && item.es_facturable !== '0',
             es_combo: Boolean(item.es_combo),
             tipo_stock_id: item.tipo_stock_id || 'GENERAL',
             gratuito: Boolean(item.gratuito || item.es_gratuito),
-            tarifa: 'menor'
+            tarifa: auto.tarifa,
+            tarifa_manual: false
           }
         ]
       }
@@ -280,7 +286,8 @@ export default function Vender() {
           if (finalCantidad < 0.001) finalCantidad = 0.001
         }
         console.log(`[Vender.jsx] handleUpdateCantidad -> ${item.nombre_completo} nueva cant: ${finalCantidad}`)
-        return { ...item, cantidad: finalCantidad }
+        const auto = item.tarifa_manual ? null : calcularTarifaAutomatica(item, finalCantidad)
+        return { ...item, cantidad: finalCantidad, ...(auto || {}) }
       })
     )
   }
@@ -301,7 +308,33 @@ export default function Vender() {
     )
   }
 
+  const puedeSaltarMinimoTarifa = Boolean(
+    user?.es_super_admin ||
+    (Array.isArray(user?.permisos) && user.permisos.includes('ventas.aplicar_tarifa_sin_minimo'))
+  )
+
   const handleUpdateTarifa = (uniqueId, nuevaTarifa) => {
+    const itemActual = cartItems.find((i) => i.uniqueId === uniqueId)
+    if (itemActual && !puedeSaltarMinimoTarifa) {
+      const cant = Number(itemActual.cantidad || 0)
+      const minMayor = Number(itemActual.cantidad_minima_mayor || 0)
+      const minEspecial = Number(itemActual.cantidad_minima_especial || 0)
+      if (nuevaTarifa === 'mayor' && minMayor > 0 && cant < minMayor) {
+        toast.error(
+          'Cantidad mínima requerida',
+          `La tarifa Mayor requiere al menos ${minMayor} unidades (permiso ventas.aplicar_tarifa_sin_minimo).`
+        )
+        return
+      }
+      if (nuevaTarifa === 'especial' && minEspecial > 0 && cant < minEspecial) {
+        toast.error(
+          'Cantidad mínima requerida',
+          `La tarifa Especial requiere al menos ${minEspecial} unidades (permiso ventas.aplicar_tarifa_sin_minimo).`
+        )
+        return
+      }
+    }
+
     setCartItems((prev) =>
       prev.map((item) => {
         if (item.uniqueId !== uniqueId) return item
@@ -312,7 +345,7 @@ export default function Vender() {
           nuevoPrecio = item.precio_especial
         }
         console.log(`[Vender.jsx] handleUpdateTarifa -> ${item.nombre_completo} tarifa: ${nuevaTarifa}, precio: S/ ${nuevoPrecio}`)
-        return { ...item, tarifa: nuevaTarifa, precio_unitario: nuevoPrecio }
+        return { ...item, tarifa: nuevaTarifa, tarifa_manual: true, precio_unitario: nuevoPrecio }
       })
     )
   }
@@ -521,6 +554,7 @@ export default function Vender() {
         presentacion_id: item.presentacion_id || null,
         cantidad: Number(item.cantidad),
         precio_unitario: Number(item.precio_unitario),
+        tarifa_aplicada: String(item.tarifa || 'menor').toUpperCase(),
         descuento: Number(item.descuento || 0),
         tipo_afectacion_igv: String(item.tipo_afectacion_igv || item.tipo_tributo_id || '10'),
         gratuito: Boolean(item.gratuito || item.es_gratuito)
