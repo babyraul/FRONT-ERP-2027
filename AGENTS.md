@@ -1,0 +1,43 @@
+### 1. ANTES DE PROGRAMAR (Obligatorio, no escribas código aún)
+- **Objetivo verificable:** Define en 1 línea qué debe pasar para dar esto por terminado y cómo se probará.
+- **Simulación de fallo:** Imagina que esto salió mal. Lista exactamente las **3 causas más probables y cómo las evitarás**:
+  1. [Causa 1] -> [Prevención en el código]
+  2. [Causa 2] -> [Prevención en el código]
+  3. [Causa 3] -> [Prevención en el código]
+Ejemplo:
+- Variables o identificadores huérfanos / ReferenceError
+- Incompatibilidad de contratos o nombres de campos en desestructuración
+- Falta de verificación en caliente / linter del archivo modificado
+
+### 2. AL PROGRAMAR
+- **Simplicidad primero:** Usa el mínimo de código posible para resolver el problema. Sin sobre-ingeniería ni abstracciones innecesarias.
+- **Cambios quirúrgicos:** Toca SOLO las líneas y archivos estrictamente necesarios. Prohibido refactorizar, formatear o renombrar código vecino que no se pidió.
+- **Aplica las 3 prevenciones** definidas en el paso 1.
+
+### 3. AL TERMINAR
+- Indica el comando o prueba exacta para verificar que el objetivo se cumplió.
+
+*(Excepción: Si escribo `[FAST]` al inicio, salta el paso 1 y dame solo el cambio quirúrgico).*
+
+### 4. ESTÁNDAR DE TABLAS
+- Para listados principales usa siempre `<DataTable />` (`src/components/ui/DataTable.jsx`).
+- Para tablas personalizadas (edición en lote, modales o resúmenes), usa siempre las clases globales `.table-container` y `.table-thead` definidas en `src/index.css` (estilo `glass-card` + cabecera `sticky` con `backdrop-blur-md`). Prohibido usar contenedores `bg-white` planos en tablas.
+- **Tabla directa sin contenedor extra:** Renderizar `<DataTable />` y `.table-container` directamente en la vista sin envolverlos en contenedores `<div className="bg-white dark:bg-slate-900 ...">` adicionales (estándar `Preventas.jsx` y `CuentasPorCobrar.jsx`).
+- **Ordenamiento DESC en listados de productos:** Toda vista y endpoint que liste productos debe ordenarlos de forma descendente determinista (`created_at DESC`, correlativo numérico `codigo DESC`, `id DESC`).
+
+### 5. ESTÁNDAR DE MODALES Y BOTONES
+- **Modales de formulario:** Siguen el diseño de `src/modules/productos/components/ProductoModal.jsx` (inputs `px-3.5 py-2.5 bg-slate-50/60 border-2 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20`, labels `text-xs font-bold`, sub-header sticky con píldoras cuando existan pestañas).
+- **Variantes permitidas en `Modal.jsx`:** Solo `inline` (por defecto, cubriendo la lista vía `ActionSection`) y `modal` (centrado sobre `document.body` vía `createPortal` para diálogos o modales anidados). Prohibido usar `variant="drawer"`.
+- **Botón de búsqueda estándar:** Usar `<SearchButton />` de `src/components/ui/ActionButtons.jsx` con los colores del sistema (`#01a59c`).
+- **Selectores estándar:** Todo selector debe usar `<SearchableSelect />` (`src/components/ui/SearchableSelect.jsx`). Prohibido usar `<select>` nativos.
+- **Confirmaciones estándar:** Toda confirmación de acción (inactivar, eliminar, anular, cancelar, etc.) debe usar `<ModalConfirmacion />` (`src/components/ui/ModalConfirmacion.jsx`) con `isLoading` durante la petición. Prohibido usar `window.confirm()` / `confirm()` / `alert()` nativos para confirmar. Cuando se utilice `<Modal />` para un diálogo de confirmación, siempre debe pasar explícitamente `variant="modal"` (nunca `inline`).
+- **Suspensión vs Eliminación:** La eliminación física no está permitida en el proyecto; cuando el backend realiza borrado lógico (`activo = false`), los modales de confirmación, botones, títulos y toasts deben decir **Suspensión / Suspender** (nunca **Eliminación / Eliminar**) para indicar que el registro pasará a estado inactivo/suspendido y podrá reactivarse.
+
+### 6. ESTÁNDAR DE RECARGA Y ANIMACIÓN EN PAGES
+- Toda página que cargue datos desde API debe incluir `<RefreshButton />` (`src/components/ui/ActionButtons.jsx`) en `<PageHeader actions={...} />` (o barra superior de acciones si no usa `PageHeader`), siguiendo el estándar de `src/modules/productos/pages/Productos.jsx`.
+- Usar siempre el hook `useRefresh(fetchFn, loading)` (`src/hooks/useRefresh.js`), que bloquea doble clic, asegura una duración mínima visible de `350ms` (`Promise.all` con `setTimeout`) y retorna `{ isRefreshing, isLoading, handleRefresh }`.
+- Conectar `onClick={handleRefresh}` y `loading={isLoading}` en `<RefreshButton />`, pasar `loading={isLoading}` directamente a `<DataTable />` (prohibido ocultar `<DataTable />` detrás de `{loading ? <Spinner /> : <DataTable />}`), y deshabilitar exportaciones mientras `isLoading` sea `true`. En tablas personalizadas (`.table-container`), renderizar `<ListSkeleton rows={5} />` en `<tbody>` durante `isLoading`.
+
+### 7. ESTÁNDAR DE TARJETAS DE RESUMEN (KPIs)
+- Todo bloque de tarjetas KPI o resumen de métricas en vistas y modales debe usar `<KpiSummary />` (`src/components/ui/KpiSummary.jsx`), basado en el diseño minimalista de `src/modules/cuentasPorCobrar/pages/CuentasPorCobrar.jsx`.
+- Prohibido usar cajas con fondo (`bg-white`, `bg-slate-50`, `bg-zinc-100`, `.card`), sombras, bordes perimetrales o íconos decorativos en resúmenes de métricas: usar texto centrado con divisores verticales (`divide-slate-200 dark:divide-slate-700`), valores `text-2xl font-semibold tabular-nums` y los tonos sobrios (`default`, `teal`, `muted`, `danger`).

@@ -812,31 +812,44 @@
 //
 // CAJA CHICA (FONDO FIJO, GASTOS MENORES, REPOSICIONES Y RENDICIÓN)
 //
-// R89. Fondo Fijo, Responsable Único y Apertura de Sesión (`caja_chica`, `caja_chica_sesiones`):
+// R89. Fondo Fijo, Identificador Único, Responsable, Moneda y Apertura de Sesión (`caja_chica`, `caja_chica_sesiones`):
 //      Cada `caja_chica` pertenece a una sucursal (`branch_id`), tiene un
-//      responsable (`usuario_id`), un tope de fondo fijo (`monto_fondo_fijo`)
-//      y su saldo vigente (`monto_actual`).
+//      identificador único por sucursal (`identificador_caja`, ej. `CC-001`),
+//      un responsable (`usuario_id`), una moneda del fondo (`moneda_id`:
+//      `'PEN'` por defecto o `'USD'`), un tope de fondo fijo
+//      (`monto_fondo_fijo > 0`), su saldo operativo vigente (`monto_actual`,
+//      cuyo fondeo inicial en creación cumple `0 <= monto_inicial <=
+//      monto_fondo_fijo`, por defecto igual a `monto_fondo_fijo`) y políticas
+//      operativas (`monto_maximo_gasto`, `monto_minimo_sustento`,
+//      `porcentaje_alerta_reposicion`; ver `R201` y `R204`).
 //      - PERMITIDO: Aperturar sesión (`estado = 'ABIERTA'`) heredando
 //        `monto_inicial = caja_chica.monto_actual` cuando está `activo = true` y
 //        no tiene otra sesión abierta.
 //      - BLOQUEADO (`HTTP 403`/`409`): Mantener dos sesiones `'ABIERTA'`
-//        simultáneas para la misma `caja_chica`, o que un usuario distinto al
-//        responsable (salvo `es_super_admin` o permiso `caja_chica.administrar`)
-//        la aperture u opere.
+//        simultáneas para la misma `caja_chica`, desactivarla teniendo una
+//        sesión abierta, o que un usuario distinto al responsable (salvo
+//        `es_super_admin` o permiso `caja_chica.administrar`) la aperture u
+//        opere.
 //
-// R90. Control Estricto de Egresos y Sustento de Gastos (`caja_chica_movimientos`):
+// R90. Control Estricto de Egresos, Topes y Sustento de Gastos (`caja_chica_movimientos`):
 //      Todo egreso (`EGRESO`) requiere sesión `'ABIERTA'`, `concepto` claro,
-//      categoría/motivo (gasto operativo menor, movilidad, compra informal o
-//      pago de `cuentas_por_pagar` vía `R85`) y sustento documentario
-//      (`tipo_comprobante_id` + `serie`/`correlativo`, o `foto_comprobante`/
-//      `archivo_pdf` obligatorio cuando supere el monto mínimo sin comprobante).
+//      categoría operativa (`categoria_id` en `caja_chica_categorias`, `R197`),
+//      etiqueta opcional `area_destino`, `fecha_comprobante` real del gasto
+//      (`R198`), validación de `monto_maximo_gasto` (`R201`) y sustento
+//      documentario (`tipo_comprobante_id` + `serie` + `correlativo`, o
+//      `foto_comprobante`/`archivo_pdf` obligatorio cuando `total >=
+//      monto_minimo_sustento` o cuando la categoría tenga
+//      `requiere_sustento = true`, `R201`).
 //      - PERMITIDO: Registrar egresos dentro de `db.transaction` con bloqueo
 //        `FOR UPDATE` sobre `caja_chica`, descontando `monto_actual` y sumando
 //        `caja_chica_sesiones.monto_gastado` (con soporte opcional de desglose
 //        `subtotal` + `igv` = `total` para contabilidad).
 //      - BLOQUEADO (`HTTP 400`): Registrar un egreso con `total <= 0`, sin
-//        `concepto`, sin sesión `'ABIERTA'`, o mayor al saldo disponible
-//        (`total > monto_actual`, prohibido saldo negativo).
+//        `concepto`, sin sesión `'ABIERTA'`, mayor al saldo disponible
+//        (`total > monto_actual`, prohibido saldo negativo), que exceda
+//        `monto_maximo_gasto` sin autorización (`CAJA_CHICA_EXCEDE_TOPE_GASTO`),
+//        o sin comprobante/adjunto cuando sea obligatorio
+//        (`CAJA_CHICA_SUSTENTO_REQUERIDO`).
 //
 // R91. Control de Ingresos: Reposiciones, Devoluciones de Vuelto y Extornos:
 //      Todo ingreso a Caja Chica debe clasificarse por tipo de movimiento:
@@ -2465,10 +2478,15 @@
 // ============================================================================
 //
 // R189. Aislamiento Estricto JWT, Idempotencia Obligatoria y Estandarización RBAC en Caja Chica (`R02`, `R94`, `R113`):
-//       - **Aislamiento Multi-Tenant (`R02`):** `branch_id` y `usuario_id` deben
-//         extraerse exclusivamente desde `request.user` (JWT firmado),
-//         prohibiendo hacer fallback a `headers['x-branch-id']`, `query.branch_id`
-//         o `body.branch_id` en `cajaChica.controller.js`.
+//       - **Aislamiento Multi-Tenant (`R02`):** Para usuarios estándar,
+//         `branch_id` y `usuario_id` deben extraerse exclusivamente desde
+//         `request.user` (JWT firmado), devolviendo `HTTP 403
+//         CAJA_CHICA_BRANCH_REQUIRED` si falta sucursal activa y prohibiendo
+//         hacer fallback a `headers['x-branch-id']`, `query.branch_id` o
+//         `body.branch_id`. Únicamente cuando `request.user.es_super_admin ===
+//         true` y su token no fija sucursal, la administración en Manager
+//         (`R204`) permite filtrar/seleccionar explícitamente `branch_id` (o
+//         `empresa_id` para categorías) auditando siempre la sucursal destino real.
 //       - **Idempotencia Obligatoria (`R113`):** Los endpoints transaccionales
 //         (`aperturar`, `egresos`, `ingresos`, `anular`, `cerrar`) deben exigir
 //         cabecera `Idempotency-Key` (`required: true`) respaldada por índice
@@ -2625,21 +2643,45 @@
 //            esperado, y los vales vencidos sin rendir emiten notificación
 //            automática en `notificaciones`.
 //
-// R201. Topes Operativos, Alertas de Saldo Mínimo, Bancarización y Revisión Ligera:
-//       - **Políticas por Caja (`caja_chica`):** Soportar `monto_maximo_gasto`
-//         (bloqueo `HTTP 400` si un gasto individual lo supera sin permiso
-//         `caja_chica.administrar`), `monto_minimo_sustento` (exige comprobante o
-//         adjunto) y `porcentaje_alerta_reposicion` (ej. `20%`: dispara alerta
-//         automática in-app/WhatsApp cuando `monto_actual <= monto_fondo_fijo *
-//         porcentaje`).
+// R201. Moneda, Topes Operativos, Sustento Mínimo, Alertas de Reposición, Bancarización y Revisión Ligera (`caja_chica`):
+//       - **Moneda del Fondo (`moneda_id`):** Admite `'PEN'` (Soles, valor por
+//         defecto) o `'USD'` (Dólares), normalizada a mayúsculas. Determina el
+//         símbolo monetario mostrado en UI/reportes, la moneda enviada al crear
+//         compras desde Caja Chica (`R203`) y el umbral legal aplicable de
+//         bancarización (`S/ 2,000` para `PEN`; `US$ 500` para `USD`).
+//       - **Tope Máximo por Gasto (`monto_maximo_gasto`):** Monto escalado por
+//         `tipo_factores.PRECIO` (`>= 0`, `0` = libre sin tope). Si
+//         `monto_maximo_gasto > 0` y un egreso individual supera ese límite
+//         (`total > monto_maximo_gasto`), bloquea la operación con `HTTP 400
+//         (CAJA_CHICA_EXCEDE_TOPE_GASTO)`, exceptuando únicamente usuarios con
+//         permiso `caja_chica.administrar` o `es_super_admin`.
+//       - **Mínimo de Sustento Obligatorio (`monto_minimo_sustento`):** Monto
+//         escalado por `tipo_factores.PRECIO` (`>= 0`, `0` = opcional). Si
+//         `(monto_minimo_sustento > 0 AND total >= monto_minimo_sustento)` o la
+//         categoría operativa tiene `requiere_sustento = true`, exige
+//         comprobante formal (`tipo_comprobante_id` + `serie` + `correlativo`) o
+//         sustento digital adjunto (`foto_comprobante` / `archivo_pdf`); si
+//         faltan ambos, bloquea con `HTTP 400 (CAJA_CHICA_SUSTENTO_REQUERIDO)`.
+//       - **Porcentaje de Alerta de Reposición (`porcentaje_alerta_reposicion`):**
+//         Entero estricto `0..100` (por defecto `20`; `0` = alerta desactivada).
+//         Tras cada egreso, evalúa `umbral = ROUND(monto_fondo_fijo *
+//         porcentaje_alerta_reposicion / 100)`: si
+//         `porcentaje_alerta_reposicion > 0` y `monto_actual <= umbral`, emite
+//         notificación no bloqueante `CAJA_CHICA_SALDO_MINIMO` en `notificaciones`
+//         (deduplicada con clave `CC_SALDO_MIN:<caja_chica_id>`, severidad
+//         `CRITICAL` cuando `monto_actual = 0` y `WARNING` cuando `> 0`) además
+//         del indicador visual de reposición urgente en UI. Al reponer fondos por
+//         encima del umbral (`monto_actual > umbral`), la notificación activa se
+//         auto-resuelve (`R144`).
 //       - **Aviso / Control de Bancarización:** Si un egreso en efectivo alcanza
-//         o supera `S/ 2,000` (o `US$ 500`), mostrar advertencia operativa clara y
-//         bloquear o permitir con confirmación según flag de
-//         `empresa_configuraciones` (`R04`).
+//         o supera `S/ 2,000` (`PEN`) o `US$ 500` (`USD`), muestra advertencia
+//         operativa clara o bloquea (`HTTP 400 CAJA_CHICA_BANCARIZACION_BLOQUEADA`)
+//         según flag configurado en `empresa_configuraciones` (`R04`).
 //       - **Revisión Ligera (`estado_revision`):** El responsable registra egresos
 //         al instante sin trabas; el administrador (`caja_chica.administrar`)
 //         puede marcar cada gasto como `'PENDIENTE_REVISION'`, `'REVISADO'` u
-//         `'OBSERVADO'` (con nota de corrección) antes de aprobar la reposición.
+//         `'OBSERVADO'` (persistiendo `nota_revision`, `revisado_por` y
+//         `revisado_at`) antes de aprobar la reposición.
 //
 // R202. Reposición en 1 Clic Conectada a Caja POS (`caja_turnos`) o Bancos (`R34`, `R91`):
 //       - **Monto Sugerido y Origen Trazable:** Al registrar una reposición, la UI
@@ -2679,12 +2721,25 @@
 //         catálogo de categorías (`R197`) e inactivación/reactivación visual,
 //         restringida a perfiles con permiso `caja_chica.administrar` y nivel
 //         jerárquico autorizado (`R09`).
-//       - **Identificación Inicial Única:** Cada caja chica creada desde
-//         Manager exige un identificador único por sucursal
-//         (`identificador_caja` / `codigo`, ej. `CC-001`), nombre, sucursal
-//         (`branch_id`), responsable (`usuario_id`), `monto_fondo_fijo`,
-//         saldo/fondeo inicial auditado y políticas operativas; impide inactivar
-//         (`HTTP 409`) mientras tenga una sesión `'ABIERTA'`.
+//       - **Identificación Inicial Única y Ficha de Alta/Edición (`CajaChicaManagerModal.jsx`):**
+//         Cada caja chica administrada desde Manager exige:
+//         1) `branch_id` (tomado del JWT en usuarios regulares, o seleccionado
+//            explícitamente por `es_super_admin` en creación, `R189`);
+//         2) `identificador_caja` (`varchar(30)`, normalizado con
+//            `UPPER(TRIM(...))`, único por sucursal bajo
+//            `uq_caja_chica_branch_identificador` -> `HTTP 409
+//            CAJA_CHICA_IDENTIFICADOR_DUPLICADO`; en API, si se omite al crear,
+//            autogenera `CC-XXXXXX`), `nombre` y responsable (`usuario_id`, por
+//            defecto el usuario creador);
+//         3) `moneda_id` (`PEN` | `USD`, default `PEN`), `monto_fondo_fijo > 0`
+//            y fondeo inicial opcional `monto_inicial` solo en creación
+//            (`0 <= monto_inicial <= monto_fondo_fijo`, default igual a
+//            `monto_fondo_fijo`, `R89`);
+//         4) Políticas operativas (`monto_maximo_gasto`, `monto_minimo_sustento`,
+//            `porcentaje_alerta_reposicion` entero `0..100`, `R201`) y `motivo`
+//            auditado en `auditoria_caja_chica` al editar;
+//         5) Bloqueo de inactivación (`HTTP 409 CAJA_CHICA_SESION_ABIERTA`)
+//            mientras exista una sesión `'ABIERTA'`.
 //       - **Alcance 100% Operativo de `/caja-chica` (`CajaChica.jsx`):** Queda
 //         prohibido crear, editar o inactivar cajas chicas o modificar topes de
 //         fondo fijo desde `CajaChica.jsx`. La pantalla operativa se limita
@@ -2694,6 +2749,87 @@
 //         cierre de sesión, además de consultar sesiones, movimientos, Hoja de
 //         Rendición y auditoría. Si no hay cajas chicas activas asignadas,
 //         muestra estado vacío indicando solicitar su alta en Manager.
+// ============================================================================
+//
+// SELECCIÓN DE TIPO DE DOCUMENTO EN FLUJO POS (Vender.jsx — R205)
+//
+// R205. Reglas Detalladas de Selección, Sincronización y Validación de Tipo de Documento (`Vender.jsx`):
+//       - **Tipos de Documento Habilitados en POS (`TipoDocumentoSelector.jsx`):**
+//         El selector de comprobante en `/vender` habilita exclusivamente tres
+//         opciones: `'factura'` (`01` Factura Electrónica), `'boleta'` (`03`
+//         Boleta de Venta Electrónica) y `'vale'` (`VL` Vale interno). El botón
+//         correspondiente al documento predeterminado por la empresa (`tipoDefecto`)
+//         expone dicha condición en su tooltip informativo (`title`).
+//       - **Jerarquía de Inicialización y Precedencia (`Vender.jsx`, `R04`, `R157`, `R177`):**
+//         Al montar o recibir estado de navegación, `tipoDocumento` se resuelve
+//         en estricto orden de prioridad:
+//         1) **Navegación explícita (`location.state.tipoDocumento`):** Tiene
+//            precedencia absoluta (ej. al re-hidratar desde Pre-Ventas o Duplicar
+//            Venta desde reportes).
+//         2) **Configuración de empresa (`user.configuraciones` / `empresa_configuraciones`):**
+//            Si incluye `VENTAS_DOC_DEFECTO_VALE` -> `'vale'`; en su defecto, si
+//            incluye `VENTAS_DOC_DEFECTO_FACTURA` -> `'factura'`; en caso contrario,
+//            fallback -> `'boleta'`.
+//         3) **Store / Fallback:** Valor persistido en `useVentaActivaStore.tipoDocumento`
+//            o `'boleta'` por defecto.
+//       - **Respeto a la Selección Manual (`userChangedDocRef`):**
+//         Cuando el usuario cambia manualmente el comprobante mediante
+//         `handleCambioTipoDocumento`, se marca `userChangedDocRef.current = true`.
+//         Si `docDefectoConfig` se resuelve o actualiza posteriormente sin
+//         `location.state`, NO debe sobrescribir la selección manual del usuario;
+//         únicamente se aplica `docDefectoConfig` (actualizando también
+//         `useVentaActivaStore.setTipoDocumento`) cuando no existe `location.state`
+//         ni cambio manual previo.
+//       - **Sincronización Bidireccional Cliente ↔ Tipo de Documento (`useClienteSmartSearch.js` y `Vender.jsx`):**
+//         1) **Cliente -> Comprobante (`sincronizarTipoComprobante`):** Al
+//            seleccionar o buscar un cliente (desde BD local, consulta externa
+//            SUNAT/RENIEC o `BuscarClienteModal` vía `useEffect`), si el
+//            `numero_documento` tiene `11` dígitos (RUC) cambia automáticamente
+//            `tipoDocumento` a `'factura'`; si tiene `8` dígitos (DNI) cambia
+//            automáticamente a `'boleta'`, **salvo que `tipoDocumento` sea
+//            `'vale'`**, en cuyo caso se respeta `'vale'` sin revertirlo a
+//            `'boleta'`. El cliente genérico `'99999999'` (`VARIOS`) no dispara
+//            cambio automático en el `useEffect` externo.
+//         2) **Comprobante -> Cliente (`handleCambioTipoDocumento`):** Al
+//            seleccionar manualmente `'factura'`, si el cliente actual no tiene
+//            `tipo_documento_id === '6'`, no se bloquea la selección en el botón,
+//            pero se muestra una notificación informativa (`toast.info`)
+//            recordando ingresar o buscar un cliente con RUC de 11 dígitos.
+//         3) **Emisión de Vale con DNI y cliente válido:** Se permite emitir
+//            un `'vale'` (`VL`) con cliente identificado mediante DNI válido
+//            (8 dígitos). El usuario puede cambiar manualmente el tipo de
+//            documento a `'vale'` teniendo un cliente con DNI seleccionado, sin
+//            que la sincronización automática de cliente revierta el comprobante
+//            a `'boleta'` ni al cambiar el selector en `Vender.jsx` ni al
+//            navegar/montar `Pagar.jsx`, procesándose íntegramente como `'vale'`.
+//       - **Validaciones Bloqueantes al Generar Pre-Venta / Ir a Pagar (`handleIrAPagar`, `R26`, `R158`, `R159`):**
+//         Antes de crear o actualizar la pre-venta y navegar a `/vender/pagar`,
+//         se evalúan en orden las siguientes reglas según `tipoDocumento`:
+//         1) **Productos no facturables / sin comprobante (`VAL-AFEC-07`, `VAL-AFEC-08`):**
+//            Si `tipoDocumento` no es `'vale'` (ni `'1'`), se bloquea el flujo
+//            (`toast.error`) cuando algún ítem del carrito tenga
+//            `tipo_stock_id IN ('2', 'SIN_COMPROBANTE', 'PENDIENTE')` o
+//            `es_facturable` en `false`, `0` o `'0'`.
+//         2) **Compatibilidad Factura ↔ RUC:** Si `tipoDocumento === 'factura'`,
+//            `cliente.numero_documento` (trimmed) debe tener exactamente `11`
+//            dígitos; de lo contrario se bloquea con error.
+//         3) **Incompatibilidad Boleta ↔ RUC:** Si `tipoDocumento === 'boleta'`,
+//            se prohíbe emitir cuando `cliente.numero_documento` (trimmed)
+//            tiene `11` dígitos, bloqueando con error.
+//         4) **Umbral SUNAT >= S/ 700.00 (`RN-V03` / `VAL-CLI-01` / `R26`):**
+//            Si `!esVale && totales.total >= 700` y el cliente es genérico
+//            (`!docCliente`, `'99999999'` o `'00000000'`), se bloquea el avance
+//            con error y se abre automáticamente `BuscarClienteModal`
+//            (`setIsBuscarClienteOpen(true)`).
+//         5) **Exención de Vale (`VL`):** Cuando `esVale` es verdadero
+//            (`'vale'` o `'1'`), queda exento de las restricciones de productos
+//            no facturables, compatibilidad RUC/DNI y del umbral de S/ 700.00.
+//       - **Persistencia y Propagación en el Flujo:**
+//         `tipo_documento` se envía en `preventaPayload` hacia
+//         `crearPreventa` / `actualizarPreventa`. Solo si la operación en BD
+//         resulta exitosa (`success && activePreventaId`), se persiste en
+//         `useVentaActivaStore.setTipoDocumento(tipoDocumento)` y se propaga a
+//         `/vender/pagar` dentro de `location.state`.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

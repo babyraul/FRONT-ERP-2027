@@ -23,7 +23,7 @@ const emptyItem = () => ({
   total: ''
 })
 
-export default function RendirValeModal({ isOpen, onClose, vale, onSuccess }) {
+export default function RendirValeModal({ isOpen, onClose, vale, onSuccess, variant = 'inline' }) {
   const [categorias, setCategorias] = useState([])
   const [items, setItems] = useState([emptyItem()])
   const [observacion, setObservacion] = useState('')
@@ -96,7 +96,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, onSuccess }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      variant="modal"
+      variant={variant}
       size="2xl"
       title={`Rendir Vale · ${vale.correlativo}`}
       subtitle={`${vale.beneficiario_nombre} · Entregado: S/ ${entregado.toFixed(2)}`}

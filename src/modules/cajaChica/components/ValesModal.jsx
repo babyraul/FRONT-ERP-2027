@@ -4,7 +4,7 @@ import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { cajaChicaController } from '../controllers/cajaChicaController.js'
 import { toast } from '../../../utils/toast.js'
 
-export default function ValesModal({ isOpen, onClose, sesion, onSuccess }) {
+export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant = 'inline' }) {
   const [beneficiarioNombre, setBeneficiarioNombre] = useState('')
   const [montoEntregado, setMontoEntregado] = useState('')
   const [concepto, setConcepto] = useState('')
@@ -61,10 +61,9 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess }) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      variant="modal"
+      variant={variant}
       size="md"
       title="Entregar Vale Provisional (A Rendir)"
-      subtitle={`Sesión: ${sesion.caja_nombre || sesion.id.slice(0, 8)}`}
       confirmText="Entregar Dinero"
       onConfirm={handleConfirm}
       isProcessing={isSubmitting}

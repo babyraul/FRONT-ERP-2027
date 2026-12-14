@@ -1491,14 +1491,68 @@ Table caja_arqueos {
 Table caja_chica {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid [not null]
+  identificador_caja varchar(30) [not null, note: 'Código único por sucursal en mayúsculas (ej. CC-001; R204)']
   nombre varchar(150) [not null]
   usuario_id uuid [not null]
-  monto_fondo_fijo bigint [not null, default: 0]
-  monto_actual bigint [not null, default: 0]
+  moneda_id varchar(5) [not null, default: `'PEN'`, note: 'Código de moneda: PEN | USD (default PEN; determina símbolo visual y umbral de bancarización R201)']
+  monto_fondo_fijo bigint [not null, default: 0, note: 'Tope del fondo fijo escalado por tipo_factores.PRECIO (R89)']
+  monto_actual bigint [not null, default: 0, note: 'Saldo operativo vigente escalado por tipo_factores.PRECIO; al crear recibe fondeo inicial (0 <= monto_inicial <= monto_fondo_fijo)']
+  monto_maximo_gasto bigint [not null, default: 0, note: 'Tope máximo por egreso individual escalado por tipo_factores.PRECIO; 0 = libre sin límite (R201)']
+  monto_minimo_sustento bigint [not null, default: 0, note: 'Monto mínimo desde el cual el comprobante o sustento digital es obligatorio; 0 = opcional (R90, R201)']
+  porcentaje_alerta_reposicion integer [not null, default: 20, note: 'Entero 0..100; dispara alerta CAJA_CHICA_SALDO_MINIMO cuando monto_actual <= ROUND(monto_fondo_fijo * porcentaje / 100); 0 = desactivado (R201)']
   activo boolean [default: true]
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (branch_id, identificador_caja) [unique, name: "uq_caja_chica_branch_identificador", note: 'Índice único funcional sobre (branch_id, UPPER(TRIM(identificador_caja))) (R204)']
+  }
+}
+
+Table caja_chica_categorias {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  empresa_id uuid [not null]
+  nombre varchar(100) [not null]
+  descripcion text
+  requiere_sustento boolean [not null, default: false, note: 'Si es true, todo egreso en esta categoría exige comprobante formal o adjunto digital (R90, R197, R201)']
+  orden integer [not null, default: 0]
+  activo boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (empresa_id, nombre) [unique, name: "uq_cc_cat_empresa_nombre", note: 'Índice único parcial funcional (empresa_id, LOWER(TRIM(nombre))) WHERE activo = true (R197)']
+  }
+}
+
+Table caja_chica_vales {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  caja_chica_id uuid [not null, ref: > caja_chica.id]
+  caja_chica_sesion_id uuid [not null, ref: > caja_chica_sesiones.id]
+  correlativo varchar(25) [not null]
+  usuario_entrega_id uuid [not null]
+  beneficiario_usuario_id uuid
+  beneficiario_nombre varchar(150) [not null]
+  concepto varchar(250) [not null]
+  monto_entregado bigint [not null, note: 'Monto entregado escalado por tipo_factores.PRECIO (R200)']
+  monto_rendido bigint [not null, default: 0]
+  monto_vuelto bigint [not null, default: 0]
+  monto_reembolso_adicional bigint [not null, default: 0]
+  fecha_entrega timestamptz [not null, default: `now()`]
+  fecha_limite date [not null]
+  fecha_rendicion timestamptz
+  estado varchar(20) [not null, default: `'ENTREGADO'`, note: 'ENTREGADO | RENDIDO | ANULADO (R200)']
+  observacion text
+  idempotency_key varchar(128)
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (branch_id, idempotency_key) [unique, name: "uq_cc_vales_branch_idempotency", note: 'Índice único parcial WHERE idempotency_key IS NOT NULL (R113, R200)']
+    (caja_chica_sesion_id, estado) [name: "idx_cc_vales_sesion_estado"]
+  }
 }
 
 Table caja_chica_sesiones {
@@ -1516,6 +1570,10 @@ Table caja_chica_sesiones {
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (caja_chica_id) [unique, name: "uq_caja_chica_sesion_abierta", note: "Índice único parcial WHERE estado = 'ABIERTA' (R89)"]
+  }
 }
 
 Table caja_chica_totales {
@@ -1525,6 +1583,8 @@ Table caja_chica_totales {
   monto_sistema bigint [not null, default: 0]
   monto_declarado bigint [not null, default: 0]
   diferencia bigint [not null, default: 0]
+  monto_vales_pendientes bigint [not null, default: 0, note: 'Suma de vales en estado ENTREGADO considerados en el arqueo (R200)']
+  resolucion_diferencia varchar(30) [note: 'CARGO_RESPONSABLE | AJUSTE_ADMIN cuando diferencia != 0 (R193)']
   observacion text
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
@@ -1536,7 +1596,7 @@ Table caja_chica_movimientos {
   branch_id uuid [not null]
   caja_chica_sesion_id uuid [not null]
   usuario_id uuid [not null]
-  tipo_movimiento varchar(20) [not null]
+  tipo_movimiento varchar(20) [not null, note: 'CHECK chk_cc_mov_tipo: EGRESO | REEMBOLSO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE (R196)']
   comprobante_id uuid
   tipo_comprobante_id varchar(2)
   serie varchar(10)
@@ -1545,7 +1605,20 @@ Table caja_chica_movimientos {
   banco_id uuid
   numero_operacion varchar(100)
   proveedor_id uuid
+  proveedor_ruc varchar(20)
   proveedor_nombre varchar(200)
+  categoria_id uuid [ref: > caja_chica_categorias.id]
+  area_destino varchar(80)
+  fecha_comprobante date [note: 'Fecha de emisión real del documento en America/Lima (R198)']
+  origen_reposicion varchar(20) [note: 'CAJA_TURNO | BANCO | EXTERNO (R202)']
+  caja_movimiento_origen_id uuid [note: 'Referencia a caja_movimientos cuando origen_reposicion = CAJA_TURNO (R202)']
+  vale_id uuid [ref: > caja_chica_vales.id]
+  compra_id uuid [note: 'Enlace al registro creado en compra mediante Enviar a Compras (R203)']
+  estado_revision varchar(25) [not null, default: `'PENDIENTE_REVISION'`, note: 'PENDIENTE_REVISION | REVISADO | OBSERVADO (R201)']
+  nota_revision text
+  revisado_por uuid
+  revisado_at timestamptz
+  resolucion_diferencia varchar(30)
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]
@@ -1553,10 +1626,17 @@ Table caja_chica_movimientos {
   foto_comprobante text
   archivo_pdf text
   observacion text
-  estado varchar(30) [not null, default: `'APROBADO'`]
+  idempotency_key varchar(128)
+  estado varchar(30) [not null, default: `'APROBADO'`, note: 'CHECK chk_cc_mov_estado: APROBADO | ANULADO | BORRADOR | PENDIENTE_APROBACION | OBSERVADO | RENDIDO (R196)']
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (branch_id, idempotency_key) [unique, name: "uq_caja_chica_mov_idempotency", note: 'Índice único parcial WHERE idempotency_key IS NOT NULL (R189)']
+    (caja_chica_sesion_id, estado, created_at) [name: "idx_caja_chica_mov_sesion_estado"]
+    (branch_id, proveedor_ruc, tipo_comprobante_id, serie, correlativo) [name: "idx_cc_mov_comprobante_lookup", note: "Índice parcial funcional (branch_id, proveedor_ruc, tipo_comprobante_id, UPPER(TRIM(serie)), TRIM(correlativo)) WHERE estado <> 'ANULADO' (R199)"]
+  }
 }
 
 Table caja_chica_arqueos {
@@ -1577,14 +1657,14 @@ Table auditoria_caja_chica {
   caja_chica_sesion_id uuid [ref: > caja_chica_sesiones.id]
   movimiento_id uuid [ref: > caja_chica_movimientos.id]
   usuario_id uuid [not null]
-  accion varchar(40) [not null, note: 'CREACION_CAJA | AJUSTE_FONDO | APERTURA_SESION | EGRESO | REEMBOLSO | DEVOLUCION | ANULACION_MOVIMIENTO | CIERRE_SESION']
-  saldo_anterior bigint [not null, default: 0, note: 'Saldo en céntimos (x100) antes de la operación']
-  monto_afectado bigint [not null, default: 0, note: 'Monto operado en céntimos (x100)']
-  saldo_nuevo bigint [not null, default: 0, note: 'Saldo en céntimos (x100) después de la operación']
+  accion varchar(40) [not null, note: 'CREACION_CAJA | AJUSTE_FONDO | APERTURA_SESION | EGRESO | REEMBOLSO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE | ANULACION_MOVIMIENTO | REVISION_MOVIMIENTO | ENVIAR_A_COMPRAS | ENTREGA_VALE | RENDICION_VALE | ANULACION_VALE | CIERRE_SESION']
+  saldo_anterior bigint [not null, default: 0, note: 'Saldo escalado por tipo_factores.PRECIO antes de la operación']
+  monto_afectado bigint [not null, default: 0, note: 'Monto operado escalado por tipo_factores.PRECIO']
+  saldo_nuevo bigint [not null, default: 0, note: 'Saldo escalado por tipo_factores.PRECIO después de la operación']
   estado_anterior varchar(30)
   estado_nuevo varchar(30)
   motivo text
-  metadata jsonb [note: 'Detalle extra: comprobante_id, banco_id, numero_operacion, diferencia_arqueo']
+  metadata jsonb [note: 'Detalle extra: identificador_caja, comprobante_id, banco_id, numero_operacion, diferencia_arqueo, etc.']
   ip_origen varchar(45)
   created_at timestamptz [not null, default: `now()`]
 
@@ -2034,13 +2114,13 @@ Table notificaciones {
   empresa_id uuid
   branch_id uuid [not null]
   usuario_id uuid [note: 'Destinatario específico resuelto por permiso RBAC; evita bug de broadcast compartido (R142)']
-  categoria varchar(40) [not null, default: `'SISTEMA'`, note: 'VENCIMIENTO_LOTE | STOCK_MINIMO | TRANSFERENCIA_TRANSITO | KARDEX_ERROR | CXP_VENCIDA | COMPROBANTE_EMITIDO | ENVIO_WHATSAPP_FALLIDO | RECORDATORIO_COBRANZA | SISTEMA']
+  categoria varchar(40) [not null, default: `'SISTEMA'`, note: 'VENCIMIENTO_LOTE | STOCK_MINIMO | TRANSFERENCIA_TRANSITO | KARDEX_ERROR | CXP_VENCIDA | COMPROBANTE_EMITIDO | ENVIO_WHATSAPP_FALLIDO | RECORDATORIO_COBRANZA | CAJA_CHICA_SALDO_MINIMO | CAJA_CHICA_VALE_VENCIDO | SISTEMA']
   severidad varchar(20) [not null, default: `'INFO'`, note: 'INFO | WARNING | CRITICAL']
   tipo varchar(50) [default: `'info'`, note: 'Compatibilidad UI: info | warning | error | success']
   canal varchar(20) [not null, default: `'IN_APP'`, note: 'IN_APP | WHATSAPP | AMBOS — unifica bandeja In-App y bitácora forense WhatsApp sin tablas adicionales (R149)']
   titulo varchar(255) [not null]
   mensaje text [not null]
-  entidad_tipo varchar(40) [note: 'lote | producto | movimiento_almacen | venta | cuenta_por_pagar | kardex_outbox']
+  entidad_tipo varchar(40) [note: 'lote | producto | movimiento_almacen | venta | cuenta_por_pagar | kardex_outbox | caja_chica | caja_chica_vale']
   entidad_id uuid [note: 'UUID de la entidad/documento origen para auto-resolución, validación anti-anulado y navegación directa (R144, R145, R152)']
   clave_deduplicacion varchar(150) [note: 'Clave determinística por tramo/evento (ej. VENC_LOTE:<lote_id>:URGENTE) para cero spam (R143)']
   estado varchar(20) [not null, default: `'ACTIVA'`, note: 'Estado In-App: ACTIVA | ATENDIDA | EXPIRADA']

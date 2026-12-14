@@ -103,6 +103,8 @@ export default function Vender() {
   // 2. Modales
   const [isBuscarClienteOpen, setIsBuscarClienteOpen] = useState(false)
   const userChangedDocRef = useRef(false)
+  const clienteRef = useRef(cliente)
+  clienteRef.current = cliente
   const branchId = user?.active_acceso?.branch_id
 
   // Sincronizar estado cuando se navega con datos nuevos (ej. Duplicar venta desde Reporte de Ventas)
@@ -193,14 +195,14 @@ export default function Vender() {
     verificarCajaActiva()
   }, [buscarProductosPos, branchId])
 
-  // Validación automática de tipo de comprobante vs cliente
-  const handleCambioTipoDocumento = (nuevoTipo) => {
+  // Validación automática de tipo de comprobante vs cliente (referencia estable para no re-disparar sincronización en useClienteSmartSearch)
+  const handleCambioTipoDocumento = useCallback((nuevoTipo) => {
     userChangedDocRef.current = true
     setTipoDocumento(nuevoTipo)
-    if (nuevoTipo === 'factura' && cliente.tipo_documento_id !== '6') {
+    if (nuevoTipo === 'factura' && clienteRef.current?.tipo_documento_id !== '6') {
       toast.info('Factura seleccionada', 'Recuerde ingresar o buscar un cliente con RUC (11 dígitos).')
     }
-  }
+  }, [])
 
   // Helper para procesar código de balanza Magellan EAN-13 (prefijo 6663 en chars 3 a 7)
   const procesarItemBalanza = (rawItem) => {

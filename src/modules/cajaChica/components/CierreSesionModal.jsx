@@ -17,7 +17,8 @@ export default function CierreSesionModal({
   sesion,
   montoValesPendientes = 0,
   puedeVerTotalesProp = null,
-  onSuccess
+  onSuccess,
+  variant = 'inline'
 }) {
   const { hasPermission } = usePermission()
   const puedeVerTotales =
@@ -104,7 +105,7 @@ export default function CierreSesionModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      variant="modal"
+      variant={variant}
       size="xl"
       title="Cerrar y Arquear Sesión de Caja Chica"
       subtitle={`${sesion.caja_nombre || sesion.id.slice(0, 8)} ${!puedeVerTotales ? '· Modo Cierre a Ciegas' : ''}`}

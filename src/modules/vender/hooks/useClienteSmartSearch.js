@@ -31,27 +31,38 @@ export function useClienteSmartSearch({
   const lastQueryRef = useRef('')
   const containerRef = useRef(null)
   const isInternalSelectionRef = useRef(false)
+  const tipoDocumentoRef = useRef(tipoDocumento)
+  tipoDocumentoRef.current = tipoDocumento
+  const setTipoDocumentoRef = useRef(setTipoDocumento)
+  setTipoDocumentoRef.current = setTipoDocumento
+  const prevClienteDocRef = useRef(cliente?.numero_documento || '')
 
-  // Auto-ajustar comprobante según el documento
+  // Auto-ajustar comprobante según el documento (respetando 'vale' cuando el cliente tiene DNI)
   const sincronizarTipoComprobante = useCallback((docTipo) => {
-    if (!setTipoDocumento) return
+    const updater = setTipoDocumentoRef.current
+    if (!updater) return
     if (docTipo === 'ruc') {
-      setTipoDocumento('factura')
+      updater('factura')
     } else if (docTipo === 'dni') {
-      setTipoDocumento('boleta')
+      if (tipoDocumentoRef.current === 'vale') return
+      updater('boleta')
     }
-  }, [setTipoDocumento])
+  }, [])
 
   // Sincronizar input si el cliente cambia externamente (ej: desde modal de búsqueda)
   useEffect(() => {
     if (isInternalSelectionRef.current) return
     const numDoc = cliente?.numero_documento || ''
+    const prevDoc = prevClienteDocRef.current
+    prevClienteDocRef.current = numDoc
     setDocInput(numDoc)
     if (numDoc && numDoc !== '99999999') {
       setSearchStatus('success')
-      const docTipo = numDoc.length === 11 ? 'ruc' : numDoc.length === 8 ? 'dni' : null
-      if (docTipo) {
-        sincronizarTipoComprobante(docTipo)
+      if (numDoc !== prevDoc) {
+        const docTipo = numDoc.length === 11 ? 'ruc' : numDoc.length === 8 ? 'dni' : null
+        if (docTipo) {
+          sincronizarTipoComprobante(docTipo)
+        }
       }
     } else {
       setSearchStatus('idle')
