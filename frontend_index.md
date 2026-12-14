@@ -27,10 +27,11 @@ FRONT/
 ├── ERPEstructuraDB.txt               # Referencia documental de estructura de tablas del ERP
 ├── ESTADO_DEL_PROYECTO.md            # Registro de estado y avance de módulos del ERP
 ├── ReglasERP.txt                     # Catálogo maestro de reglas de negocio y arquitectura (R01–R204)
+├── eslint.config.js                  # Configuración de ESLint (flat config para React/Vite)
 ├── frontend_index.md                 # Este documento de arquitectura y referencia técnica
 ├── README.md                         # Guía rápida del proyecto frontend
 ├── index.html                        # Plantilla HTML raíz
-├── package.json                      # Dependencias y scripts (dev, build, preview, server, test)
+├── package.json                      # Dependencias y scripts (dev, build, preview, server, test, lint)
 ├── package-lock.json                 # Bloqueo determinista de dependencias
 ├── postcss.config.js                 # Configuración de PostCSS para Tailwind CSS
 ├── tailwind.config.js                # Tema, paleta corporativa y extensiones de Tailwind

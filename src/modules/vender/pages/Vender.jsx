@@ -15,7 +15,7 @@ import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
 import { permiteDecimales } from '../../../utils/unidades.js'
 import { toast } from '../../../utils/toast.js'
 import { isValidUUID, buildClienteNuevoPayload, mergeClientePersistido } from '../utils/clienteHelper.js'
-import { ExclamationTriangleIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { LockClosedIcon } from '@heroicons/react/24/outline'
 
 export default function Vender() {
   const navigate = useNavigate()

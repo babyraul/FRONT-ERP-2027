@@ -35,7 +35,7 @@ export default function Preventas() {
   // RN-02: Fecha por defecto = hoy (YYYY-MM-DD)
   const [fechaInicio, setFechaInicio] = useState(getTodayStr)
   const [fechaFin, setFechaFin] = useState(getTodayStr)
-  const [busqueda, setBusqueda] = useState('')
+  const [busqueda] = useState('')
 
   // Modales
   const [selectedPreventa, setSelectedPreventa] = useState(null)

@@ -62,7 +62,7 @@ export const cuentasPorCobrarController = {
     try {
       const response = await api.get('/cuecobrar/bancos')
       return { success: true, data: response.data?.data || [] }
-    } catch (error) {
+    } catch {
       return { success: false, data: [] }
     }
   },
@@ -71,7 +71,7 @@ export const cuentasPorCobrarController = {
     try {
       const response = await api.get(`/cuecobrar/${id}/auditoria`)
       return { success: true, data: response.data?.data || [] }
-    } catch (error) {
+    } catch {
       return { success: false, data: [] }
     }
   },

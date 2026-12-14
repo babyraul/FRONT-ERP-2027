@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { MagnifyingGlassIcon, XMarkIcon, UserPlusIcon, CheckIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import { venderController } from '../controllers/venderController.js'

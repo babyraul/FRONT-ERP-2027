@@ -48,7 +48,7 @@ export default function PermisosEspeciales() {
 
   // Filtros
   const [tipoFiltro, setTipoFiltro] = useState('especiales') // 'especiales' | 'todos' | 'crud'
-  const [moduloFiltro, setModuloFiltro] = useState('')
+  const [moduloFiltro] = useState('')
   const [busq, setBusq] = useState('')
 
   // Modal inline Crear / Editar

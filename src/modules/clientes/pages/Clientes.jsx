@@ -140,7 +140,6 @@ export default function Clientes() {
 
   // Columnas para TanStack DataTable
   const columns = useMemo(() => [
-    ,
     {
       id: 'acciones',
       header: 'Acciones',
@@ -236,7 +235,7 @@ export default function Clientes() {
       id: 'credito',
       header: 'Crédito y Saldo',
       cell: ({ row }) => {
-        const { limite_credito, saldo_utilizado, saldo_disponible } = row.original
+        const { limite_credito, saldo_disponible } = row.original
         const hasCredito = Number(limite_credito || 0) > 0
 
         if (!hasCredito) {

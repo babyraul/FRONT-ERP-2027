@@ -311,7 +311,6 @@ export default function Facturacion() {
         enableColumnFilter: false,
         enableSorting: false
       },
-      ,
       {
         id: 'estado_sunat',
         header: 'Estado SUNAT',

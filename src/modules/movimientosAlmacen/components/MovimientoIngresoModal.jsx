@@ -66,7 +66,6 @@ export default function MovimientoIngresoModal({
   })
 
   const soloPrecioVenta = hasConfig('MOV_ALMACEN_SOLO_PRECIO_VENTA')
-  const desactivarValMonto = hasConfig('MOV_ALMACEN_DESACTIVAR_VAL_MONTO')
   const canEditCosto = hasPermission('movalmacen.modificar_precio_costo')
   const canEditVenta = hasPermission('movalmacen.modificar_precio_venta')
   const readOnly = movimiento?.estado === 'Procesado' || movimiento?.estado === 'Anulado'

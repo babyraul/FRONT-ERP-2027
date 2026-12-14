@@ -15,8 +15,7 @@ export default function ClienteSection({
   setTipoDocumento,
   placa,
   setPlaca,
-  onOpenBuscarModal,
-  onOpenNuevoModal
+  onOpenBuscarModal
 }) {
   const {
     docInput,

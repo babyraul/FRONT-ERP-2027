@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import {
   ArrowUpTrayIcon,
   MagnifyingGlassIcon,
@@ -184,26 +184,6 @@ export default function StockCargaMasivaModal({
   // Limpiar ediciones
   const handleLimpiarEdiciones = () => {
     setValoresEditados({})
-  }
-
-  // Rellenar todos los visibles con 0 (útil para inventarios en blanco)
-  const handlePonerTodosEnCero = () => {
-    const nuevos = { ...valoresEditados }
-    productosFiltrados.forEach((p) => {
-      nuevos[p.producto_id] = 0
-    })
-    setValoresEditados(nuevos)
-    toast.info('Valores asignados', `Se asignó 0 a ${productosFiltrados.length} productos visibles.`)
-  }
-
-  // Copiar saldo actual al campo nuevo (para solo modificar excepciones, asegurando valores positivos)
-  const handleCopiarSaldoActual = () => {
-    const nuevos = { ...valoresEditados }
-    productosFiltrados.forEach((p) => {
-      nuevos[p.producto_id] = Math.max(0, Number(p.saldo_actual || 0))
-    })
-    setValoresEditados(nuevos)
-    toast.info('Valores copiados', `Se asignó el stock en ${productosFiltrados.length} productos (mínimo 0).`)
   }
 
   // Guardar / Confirmar Carga Masiva

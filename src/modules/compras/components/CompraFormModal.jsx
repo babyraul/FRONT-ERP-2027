@@ -617,7 +617,7 @@ export default function CompraFormModal({
         tipo_afectacion_igv_id: it.tipo_afectacion_igv_id || '10',
         es_bonificacion: Boolean(it.es_bonificacion),
         cantidad: Number(it.cantidad),
-        precio_unitario: Boolean(it.es_bonificacion) ? 0 : Number(it.precio_unitario || 0),
+        precio_unitario: it.es_bonificacion ? 0 : Number(it.precio_unitario || 0),
         descripcion_proveedor: it.descripcion_proveedor || null,
         codigo_sku_proveedor: it.codigo_sku_proveedor || null,
       })),

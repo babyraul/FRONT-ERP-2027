@@ -225,13 +225,6 @@ export default function Ventas() {
     }
   }
 
-  // Abrir Modal de Anulación (R165)
-  const handleAbrirAnular = (venta) => {
-    setVentaParaAnular(venta)
-    setMotivoAnulacion('')
-    setIsAnularModalOpen(true)
-  }
-
   const handleConfirmarAnular = async () => {
     if (!ventaParaAnular) return
     const motivo = motivoAnulacion.trim()
@@ -259,15 +252,11 @@ export default function Ventas() {
 
     const data = dataset.map((v) => {
       const esCredito = String(v.tipo_pago_id || '') === '2' || v.modalidad_pago === 'Crédito'
-      let tiposPagoExcel = ''
-      let montosPagoExcel = ''
+      const tiposPagoExcel = v.tipos_pago
+        ? v.tipos_pago.split(',').map(t => t.trim()).join(' - ')
+        : (esCredito ? 'Crédito' : 'Efectivo')
 
-      if (v.tipos_pago) {
-        tiposPagoExcel = v.tipos_pago.split(',').map(t => t.trim()).join(' - ')
-      } else {
-        tiposPagoExcel = esCredito ? 'Crédito' : 'Efectivo'
-      }
-
+      let montosPagoExcel
       if (v.montos_pago) {
         montosPagoExcel = v.montos_pago.split(',').map(m => `S/ ${parseFloat(m.trim()).toFixed(2)}`).join(' - ')
       } else if (esCredito) {
@@ -313,7 +302,6 @@ export default function Ventas() {
         header: 'Info',
         cell: ({ row }) => {
           const v = row.original
-          const esAnulado = String(v.estado || v.estado_venta || '').toUpperCase().includes('ANULAD')
 
           return (
             <ActionCell>
@@ -494,15 +482,12 @@ export default function Ventas() {
         header: 'Montos de pago',
         cell: ({ row }) => {
           const str = row.original.montos_pago
-          let montos = []
-          if (str) {
-            montos = str
-              .split(',')
-              .map(m => parseFloat(m.trim()))
-              .filter(num => !isNaN(num))
-          } else {
-            montos = [Number(row.original.total || 0)]
-          }
+          const montos = str
+            ? str
+                .split(',')
+                .map(m => parseFloat(m.trim()))
+                .filter(num => !isNaN(num))
+            : [Number(row.original.total || 0)]
           return (
             <div className="flex flex-col items-center gap-0.5">
               {montos.map((num, idx) => (

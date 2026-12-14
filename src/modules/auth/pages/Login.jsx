@@ -69,7 +69,7 @@ export default function Login() {
       } else {
         setError(result?.message || 'Usuario o contraseña incorrectos.')
       }
-    } catch (err) {
+    } catch {
       setError('Ocurrió un error inesperado al iniciar sesión.')
     } finally {
       setLoading(false)

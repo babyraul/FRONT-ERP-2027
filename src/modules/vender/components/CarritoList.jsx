@@ -16,7 +16,6 @@ export default function CarritoList({
   cartItems = [],
   onUpdateCantidad,
   onUpdatePrecio,
-  onUpdateTarifa,
   onRemoveItem,
   onClearCart
 }) {

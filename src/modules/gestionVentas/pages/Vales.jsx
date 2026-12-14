@@ -66,7 +66,7 @@ export default function Vales() {
         const parsed = JSON.parse(saved)
         if (parsed.fechaInicio) return parsed.fechaInicio
       }
-    } catch { }
+    } catch { /* ignore */ }
     return getTodayStr()
   })
 
@@ -77,7 +77,7 @@ export default function Vales() {
         const parsed = JSON.parse(saved)
         if (parsed.fechaFin) return parsed.fechaFin
       }
-    } catch { }
+    } catch { /* ignore */ }
     return getTodayStr()
   })
 
@@ -122,7 +122,7 @@ export default function Vales() {
   useEffect(() => {
     try {
       sessionStorage.removeItem(STORAGE_KEY_TIME_RANGE)
-    } catch { }
+    } catch { /* ignore */ }
   }, [])
 
   useEffect(() => {
@@ -227,7 +227,7 @@ export default function Vales() {
     // Persistir rango de fechas en sessionStorage para retorno del usuario (RN-02)
     try {
       sessionStorage.setItem(STORAGE_KEY_TIME_RANGE, JSON.stringify({ fechaInicio, fechaFin }))
-    } catch { }
+    } catch { /* ignore */ }
 
     const idsArray = Array.from(selectedIds)
     navigate(`/vales/procesar/${idsArray.join(',')}`)
@@ -615,16 +615,12 @@ export default function Vales() {
           header: 'Montos de Pago',
           cell: ({ row }) => {
             const str = row.original.montos_pago
-            let formatted = ''
-            if (str) {
-              formatted = str.split(',').map(m => {
-                const num = parseFloat(m.trim())
-                return isNaN(num) ? '' : `S/ ${num.toFixed(2)}`
-              }).filter(Boolean).join('\n')
-            } else {
-              const tot = Number(row.original.total || 0)
-              formatted = `S/ ${tot.toFixed(2)}`
-            }
+            const formatted = str
+              ? str.split(',').map(m => {
+                  const num = parseFloat(m.trim())
+                  return isNaN(num) ? '' : `S/ ${num.toFixed(2)}`
+                }).filter(Boolean).join('\n')
+              : `S/ ${Number(row.original.total || 0).toFixed(2)}`
             return (
               <div className="text-center  text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">
                 {formatted}

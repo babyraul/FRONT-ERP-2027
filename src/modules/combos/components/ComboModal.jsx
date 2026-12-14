@@ -209,12 +209,10 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
 
   // Cálculo del precio final por cada ítem en la grilla
   const getDetallePrecioFinal = (item) => {
-    let pf = 0
-    if (item.usarMargenGanancia !== false) {
-      pf = item.PrecioCosto + (item.PrecioCosto * Number(item.Descuento || 0)) / 100
-    } else {
-      pf = item.PrecioVenta - Number(item.Descuento || 0)
-    }
+    const pf =
+      item.usarMargenGanancia !== false
+        ? item.PrecioCosto + (item.PrecioCosto * Number(item.Descuento || 0)) / 100
+        : item.PrecioVenta - Number(item.Descuento || 0)
     return Math.max(0, pf)
   }
 

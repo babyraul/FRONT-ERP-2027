@@ -24,7 +24,7 @@ import { stockController } from '../controllers/stock.js'
 import StockKardexModal from '../components/StockKardexModal.jsx'
 import StockReinicioModal from '../components/StockReinicioModal.jsx'
 import StockCargaMasivaModal from '../components/StockCargaMasivaModal.jsx'
-import { exportToExcel, formatCurrency } from '../../../utils/exportExcel.js'
+import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
 

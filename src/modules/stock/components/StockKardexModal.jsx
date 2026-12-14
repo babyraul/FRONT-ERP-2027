@@ -11,7 +11,6 @@ import Can from '../../../components/ui/Can.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { ExportExcelButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
-import { usePermission } from '../../../hooks/usePermission.js'
 import { stockController } from '../controllers/stock.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
@@ -30,14 +29,6 @@ export default function StockKardexModal({
   onStockUpdated,
   variant = 'inline'
 }) {
-  const { hasPermission } = usePermission()
-
-  const canRegistrarAjuste =
-    hasPermission('stock.crear') ||
-    hasPermission('stock.editar') ||
-    hasPermission('kardexprod.crear') ||
-    hasPermission('kardexprod.editar')
-
   // Filtros del Kárdex
   const [presentacionFiltro, setPresentacionFiltro] = useState('')
   const [almacenFiltro, setAlmacenFiltro] = useState('')

@@ -18,7 +18,6 @@ export default function AperturaTurnoModal({
   onClose,
   onSave,
   cajasConfiguradas = [],
-  metodosPago = [],
   isProcessing = false,
   variant = 'inline'
 }) {

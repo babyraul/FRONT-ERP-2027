@@ -31,7 +31,7 @@ export default function Pagar() {
 
   // Priorizar location.state o store global
   const initialData = location.state || {}
-  const [preventaId, setPreventaId] = useState(initialData.preventaId || storePreventaId || null)
+  const [preventaId] = useState(initialData.preventaId || storePreventaId || null)
   const [tipoDocumento, setTipoDocumento] = useState(initialData.tipoDocumento || storeTipoDoc || 'boleta')
   const [cliente, setCliente] = useState(
     initialData.cliente || storeCliente || {
@@ -187,14 +187,6 @@ export default function Pagar() {
     if (tieneCredito) return 0
     return Math.max(0, Number((totales.total - totalPagado).toFixed(2)))
   }, [totalPagado, totales.total, tieneCredito])
-
-  // ── Handlers de Edición de Preventa en el Panel ──
-  const handleCambioTipoDocumento = (nuevoTipo) => {
-    setTipoDocumento(nuevoTipo)
-    if (nuevoTipo === 'factura' && cliente.tipo_documento_id !== '6') {
-      toast.info('Factura seleccionada', 'Recuerde ingresar o buscar un cliente con RUC (11 dígitos).')
-    }
-  }
 
   const handleSelectCliente = (nuevoCliente) => {
     setCliente(nuevoCliente)

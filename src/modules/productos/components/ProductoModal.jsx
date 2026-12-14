@@ -20,7 +20,6 @@ import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { productoController } from '../controllers/producto.js'
 import { toast } from '../../../utils/toast.js'
-import { useFactoresStore } from '../../../store/useFactoresStore.js'
 
 function parsearListaComas(valor, { quitarEspaciosInternos = false } = {}) {
   if (!valor) return []
@@ -51,15 +50,13 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
   const [activeTab, setActiveTab] = useState('producto') // 'producto' | 'presentaciones'
   const [mostrarOpcionesAvanzadas, setMostrarOpcionesAvanzadas] = useState(false) // Dropdown desplegable opcional oculto por defecto
 
-  const { factorPrecio, factorVolumen } = useFactoresStore()
-
   // Listas maestras para Selects Buscables
   const [unidades, setUnidades] = useState([])
   const [afectaciones, setAfectaciones] = useState([])
   const [categorias, setCategorias] = useState([])
   const [subcategorias, setSubcategorias] = useState([])
   const [tiposExistencia, setTiposExistencia] = useState([])
-  const [tiposTributos, setTiposTributos] = useState([])
+  const [, setTiposTributos] = useState([])
 
   // Estado del Formulario Principal
   const [formData, setFormData] = useState({
@@ -436,25 +433,6 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
     }
   }
 
-  const handleRemoveCommaToken = (field, tokenToRemove, quitarEspaciosInternos) => {
-    const restantes = parsearListaComas(formData[field], { quitarEspaciosInternos })
-      .filter((t) => t.toLowerCase() !== tokenToRemove.toLowerCase())
-      .join(',')
-    setFormData(prev => ({ ...prev, [field]: restantes }))
-    if (field === 'codigo_barra') {
-      setPresentaciones(prev => {
-        if (!prev || prev.length === 0) return prev
-        const updated = [...prev]
-        const prevSaneado = sanearListaComas(formData.codigo_barra, { quitarEspaciosInternos: true })
-        const presSaneado = sanearListaComas(updated[0].cod_barra, { quitarEspaciosInternos: true })
-        if (!presSaneado || presSaneado === prevSaneado) {
-          updated[0] = { ...updated[0], cod_barra: restantes }
-        }
-        return updated
-      })
-    }
-  }
-
   const handleSanitizePresentacionCodBarra = (index) => {
     setPresentaciones(prev => {
       const updated = [...prev]
@@ -715,7 +693,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                       onChange={handleChange}
                       onBlur={() => handleBlurField('nombre')}
                       placeholder="Ej. Arroz Extra Costeño 1kg"
-                      className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all ${Boolean((submitted || touched.nombre) && errors.nombre) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                      className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all ${(submitted || touched.nombre) && errors.nombre ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                     />
                     {(submitted || touched.nombre) && errors.nombre && (
                       <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-rose-500 group">
@@ -1150,7 +1128,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           onChange={(e) => handlePresentacionChange(idx, 'nombre', e.target.value.toUpperCase())}
                           onBlur={() => handleBlurPresentacion(idx, 'nombre')}
                           placeholder="Ej. PRINCIPAL, CAJA X 12, BLISTER"
-                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all uppercase ${Boolean(pErr.nombre) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all uppercase ${pErr.nombre ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                       </div>
 
@@ -1276,7 +1254,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             value={pres.precio_costo}
                             onChange={(e) => handlePresentacionChange(idx, 'precio_costo', Number(e.target.value))}
                             onBlur={() => handleBlurPresentacion(idx, 'precio_costo')}
-                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_costo) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${pErr.precio_costo ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                           />
                         </div>
                       </div>
@@ -1295,7 +1273,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             value={pres.precio_venta}
                             onChange={(e) => handlePresentacionChange(idx, 'precio_venta', Number(e.target.value))}
                             onBlur={() => handleBlurPresentacion(idx, 'precio_venta')}
-                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  pr-9 ${Boolean(pErr.precio_venta || pErr.relacion_precios) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                            className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  pr-9 ${pErr.precio_venta || pErr.relacion_precios ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                           />
                           {(pErr.precio_venta || pErr.relacion_precios) && (
                             <div className="absolute right-3 top-1/2 -translate-y-1/2 text-red-500 group-hover:opacity-100">
@@ -1318,7 +1296,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           min="0"
                           value={pres.precio_mayor}
                           onChange={(e) => handlePresentacionChange(idx, 'precio_mayor', Number(e.target.value))}
-                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_mayor) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${pErr.precio_mayor ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                         <div className="mt-1.5 flex items-center gap-1.5">
                           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
@@ -1352,7 +1330,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                           min="0"
                           value={pres.precio_especial}
                           onChange={(e) => handlePresentacionChange(idx, 'precio_especial', Number(e.target.value))}
-                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${Boolean(pErr.precio_especial) ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
+                          className={`w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all  ${pErr.precio_especial ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : 'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'}`}
                         />
                         <div className="mt-1.5 flex items-center gap-1.5">
                           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
