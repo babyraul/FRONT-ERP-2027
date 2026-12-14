@@ -1191,7 +1191,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                             {parsearListaComas(pres.cod_barra, { quitarEspaciosInternos: true }).map((cb) => (
                               <span
                                 key={cb}
-                                className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-mono"
+                                className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] "
                               >
                                 {cb}
                               </span>

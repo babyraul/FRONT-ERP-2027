@@ -105,7 +105,7 @@ export default function CobroModal({
                 {cliente?.nombre_razon_social || 'VARIOS'}
               </span>
             </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 font-mono">
+            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 ">
               {cliente?.numero_documento && <span>Doc: {cliente.numero_documento}</span>}
               {placa && <span>• Placa: {placa}</span>}
               <span>• Items: {cartItems.length}</span>
@@ -114,7 +114,7 @@ export default function CobroModal({
 
           <div className="text-right">
             <span className="text-xs text-slate-400 font-medium block">Total a Pagar</span>
-            <span className="text-2xl font-black text-[#01a59c] font-mono">
+            <span className="text-2xl font-black text-[#01a59c] ">
               S/ {total.toFixed(2)}
             </span>
           </div>
@@ -141,11 +141,10 @@ export default function CobroModal({
                       borderColor: isSelected ? color : undefined,
                       boxShadow: isSelected ? `0 0 0 1px ${color}` : undefined
                     }}
-                    className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${
-                      isSelected
+                    className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${isSelected
                         ? 'bg-slate-50 dark:bg-slate-800 shadow-xs'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
+                      }`}
                   >
                     {m.imagen_url ? (
                       <img src={m.imagen_url} alt={m.nombre} className="h-5 w-5 object-contain shrink-0" />
@@ -174,7 +173,7 @@ export default function CobroModal({
                 min={total}
                 value={montoRecibido}
                 onChange={(e) => setMontoRecibido(parseFloat(e.target.value) || 0)}
-                className="w-40 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-right font-mono font-bold text-base text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c]"
+                className="w-40 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-right  font-bold text-base text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c]"
               />
             </div>
 
@@ -184,7 +183,7 @@ export default function CobroModal({
               <button
                 type="button"
                 onClick={handleExacto}
-                className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-[#01a59c] hover:text-white rounded text-xs font-medium font-mono transition-colors"
+                className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-[#01a59c] hover:text-white rounded text-xs font-medium  transition-colors"
               >
                 Exacto
               </button>
@@ -193,7 +192,7 @@ export default function CobroModal({
                   key={billete}
                   type="button"
                   onClick={() => handleBotonBillete(billete)}
-                  className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-[#01a59c] hover:text-white rounded text-xs font-medium font-mono transition-colors"
+                  className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-[#01a59c] hover:text-white rounded text-xs font-medium  transition-colors"
                 >
                   S/ {billete}
                 </button>
@@ -205,7 +204,7 @@ export default function CobroModal({
               <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
                 Vuelto a Entregar:
               </span>
-              <span className={`text-xl font-black font-mono ${faltaPagar > 0 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+              <span className={`text-xl font-black  ${faltaPagar > 0 ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
                 S/ {vuelto.toFixed(2)}
               </span>
             </div>

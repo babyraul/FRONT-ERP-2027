@@ -227,7 +227,7 @@ export default function ConsultadorPrecios() {
                     {destacado.presentacion_nombre} ({destacado.unidad_medida_id} x{destacado.multiplica_por})
                   </span>
                   {destacado.cod_barra && (
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                    <span className="px-2.5 py-1 rounded-lg text-xs  bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                       SKU: {destacado.cod_barra}
                     </span>
                   )}
@@ -246,7 +246,7 @@ export default function ConsultadorPrecios() {
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   Precio de Venta
                 </span>
-                <span className="text-4xl sm:text-5xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                <span className="text-4xl sm:text-5xl font-black  text-emerald-600 dark:text-emerald-400">
                   {formatCurrency(Number(destacado.precio_venta || 0))}
                 </span>
               </div>
@@ -259,7 +259,7 @@ export default function ConsultadorPrecios() {
                     <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                       Precio Por Mayor
                     </span>
-                    <span className="text-lg font-black font-mono text-slate-800 dark:text-white">
+                    <span className="text-lg font-black  text-slate-800 dark:text-white">
                       {formatCurrency(Number(destacado.precio_mayor))}
                     </span>
                   </div>
@@ -269,7 +269,7 @@ export default function ConsultadorPrecios() {
                     <span className="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">
                       Precio Especial
                     </span>
-                    <span className="text-lg font-black font-mono text-slate-800 dark:text-white">
+                    <span className="text-lg font-black  text-slate-800 dark:text-white">
                       {formatCurrency(Number(destacado.precio_especial))}
                     </span>
                   </div>
@@ -313,32 +313,32 @@ export default function ConsultadorPrecios() {
                   </tr>
                 ) : (
                   tablaItems.map((item) => (
-                  <tr
-                    key={item.presentacion_id}
-                    onClick={() => {
-                      setResultados([item])
-                      setHasSearched(true)
-                      programarAutoLimpieza()
-                      focusInput()
-                    }}
-                    className="hover:bg-blue-50/40 dark:hover:bg-blue-900/10 cursor-pointer transition-colors"
-                  >
-                    <td className="px-4 py-2.5 font-mono text-slate-500">
-                      {item.producto_codigo || '—'}
-                    </td>
-                    <td className="px-4 py-2.5 font-bold text-slate-800 dark:text-white">
-                      {item.producto_nombre}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
-                      {item.presentacion_nombre} ({item.unidad_medida_id} x{item.multiplica_por})
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-slate-500">
-                      {item.cod_barra || '—'}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-black font-mono text-emerald-600 dark:text-emerald-400">
-                      {formatCurrency(Number(item.precio_venta || 0))}
-                    </td>
-                  </tr>
+                    <tr
+                      key={item.presentacion_id}
+                      onClick={() => {
+                        setResultados([item])
+                        setHasSearched(true)
+                        programarAutoLimpieza()
+                        focusInput()
+                      }}
+                      className="hover:bg-blue-50/40 dark:hover:bg-blue-900/10 cursor-pointer transition-colors"
+                    >
+                      <td className="px-4 py-2.5  text-slate-500">
+                        {item.producto_codigo || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 font-bold text-slate-800 dark:text-white">
+                        {item.producto_nombre}
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                        {item.presentacion_nombre} ({item.unidad_medida_id} x{item.multiplica_por})
+                      </td>
+                      <td className="px-4 py-2.5  text-slate-500">
+                        {item.cod_barra || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-black  text-emerald-600 dark:text-emerald-400">
+                        {formatCurrency(Number(item.precio_venta || 0))}
+                      </td>
+                    </tr>
                   ))
                 )}
               </tbody>

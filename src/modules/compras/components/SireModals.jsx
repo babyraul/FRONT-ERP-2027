@@ -242,13 +242,13 @@ export function ImportarSireModal({ isOpen, onClose, periodoInicial, onSuccess }
               ) : (
                 registros.map((r, i) => (
                   <tr key={`${r.proveedor_ruc}-${r.serie}-${r.correlativo}-${i}`}>
-                    <td className="px-3 py-1.5 font-mono">{r.proveedor_ruc}</td>
+                    <td className="px-3 py-1.5 ">{r.proveedor_ruc}</td>
                     <td className="px-3 py-1.5">{r.proveedor_nombre}</td>
-                    <td className="px-3 py-1.5 font-mono">
+                    <td className="px-3 py-1.5 ">
                       {r.tipo_comprobante} {r.serie}-{r.correlativo}
                     </td>
-                    <td className="px-3 py-1.5 font-mono">{r.fecha_emision}</td>
-                    <td className="px-3 py-1.5 text-right font-mono font-bold">
+                    <td className="px-3 py-1.5 ">{r.fecha_emision}</td>
+                    <td className="px-3 py-1.5 text-right  font-bold">
                       {r.moneda} {Number(r.monto_total || 0).toFixed(2)}
                     </td>
                   </tr>
@@ -330,11 +330,11 @@ export function ConciliarSireModal({ isOpen, onClose, sireRow, compras = [], onS
         <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-2 gap-2">
           <div>
             <span className="text-slate-500">RUC Proveedor:</span>{' '}
-            <strong className="font-mono">{sireRow.proveedor_ruc}</strong>
+            <strong className="">{sireRow.proveedor_ruc}</strong>
           </div>
           <div>
             <span className="text-slate-500">Total SUNAT SIRE:</span>{' '}
-            <strong className="font-mono">
+            <strong className="">
               {sireRow.moneda} {Number(sireRow.monto_total || 0).toFixed(2)}
             </strong>
           </div>

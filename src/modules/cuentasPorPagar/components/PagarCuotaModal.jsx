@@ -165,7 +165,7 @@ export default function PagarCuotaModal({
               max={saldoCuota}
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold text-sm"
             />
           </div>
 
@@ -200,7 +200,7 @@ export default function PagarCuotaModal({
                 type="date"
                 value={nuevaFechaProgramada}
                 onChange={(e) => setNuevaFechaProgramada(e.target.value)}
-                className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-mono"
+                className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 "
               />
             </div>
           </div>
@@ -224,24 +224,24 @@ export default function PagarCuotaModal({
           </div>
 
           {origenFondo === 'CAJA_CHICA' && (
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
-            <SearchableSelect
-              label="Caja Chica (Sesión Abierta) *"
-              options={cajasChicasOptions}
-              value={cajaChicaId}
-              onChange={setCajaChicaId}
-              placeholder={cajasChicasOptions.length ? 'Seleccione caja chica...' : 'Sin sesiones abiertas'}
-              allowEmpty={false}
-            />
-            {cajasChicasOptions.length === 0 && (
-              <p className="text-[11px] text-rose-600 font-semibold">
-                No hay sesiones ABIERTAS de Caja Chica en esta sucursal. Aperture una en /caja-chica.
-              </p>
-            )}
-          </div>
-        )}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+              <SearchableSelect
+                label="Caja Chica (Sesión Abierta) *"
+                options={cajasChicasOptions}
+                value={cajaChicaId}
+                onChange={setCajaChicaId}
+                placeholder={cajasChicasOptions.length ? 'Seleccione caja chica...' : 'Sin sesiones abiertas'}
+                allowEmpty={false}
+              />
+              {cajasChicasOptions.length === 0 && (
+                <p className="text-[11px] text-rose-600 font-semibold">
+                  No hay sesiones ABIERTAS de Caja Chica en esta sucursal. Aperture una en /caja-chica.
+                </p>
+              )}
+            </div>
+          )}
 
-        {origenFondo === 'BANCO' && (
+          {origenFondo === 'BANCO' && (
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                 N° Operación / Voucher *
@@ -251,7 +251,7 @@ export default function PagarCuotaModal({
                 value={numeroOperacion}
                 onChange={(e) => setNumeroOperacion(e.target.value)}
                 placeholder="Ej. OP-009812"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
               />
             </div>
           )}
@@ -307,7 +307,7 @@ export default function PagarCuotaModal({
                   value={nuevoBancoCuenta}
                   onChange={(e) => setNuevoBancoCuenta(e.target.value)}
                   placeholder="N° de Cuenta"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                 />
               </div>
             )}

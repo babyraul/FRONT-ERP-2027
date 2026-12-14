@@ -77,7 +77,14 @@ export function parseSunatXmlUbl(xmlText) {
     firstDirectChild(root, 'LegalMonetaryTotal') ||
     root.getElementsByTagNameNS('*', 'LegalMonetaryTotal')[0]
   const payableStr = firstChildText(monetaryTotal, ['PayableAmount', 'TaxInclusiveAmount'])
+  const subtotalStr = firstChildText(monetaryTotal, ['TaxExclusiveAmount', 'LineExtensionAmount'])
+  const taxTotalNode =
+    firstDirectChild(root, 'TaxTotal') ||
+    root.getElementsByTagNameNS('*', 'TaxTotal')[0]
+  const igvStr = firstChildText(taxTotalNode, 'TaxAmount')
   const totalDeclarado = payableStr ? Number(payableStr) : null
+  const subtotalDeclarado = subtotalStr !== '' && Number.isFinite(Number(subtotalStr)) ? Number(subtotalStr) : null
+  const igvDeclarado = igvStr !== '' && Number.isFinite(Number(igvStr)) ? Number(igvStr) : null
 
   const lineTag = isCreditNote ? 'CreditNoteLine' : 'InvoiceLine'
   const qtyTag = isCreditNote ? 'CreditedQuantity' : 'InvoicedQuantity'
@@ -132,6 +139,8 @@ export function parseSunatXmlUbl(xmlText) {
     id_moneda: idMoneda,
     proveedor_ruc: proveedorRuc,
     proveedor_razon_social: proveedorRazonSocial,
+    subtotal_declarado: subtotalDeclarado,
+    igv_declarado: igvDeclarado,
     total_declarado: Number.isFinite(totalDeclarado) ? totalDeclarado : null,
     items,
   }

@@ -283,7 +283,7 @@ export default function PermisosEspeciales() {
           const isEsp = info.row.original.es_especial
           return (
             <span
-              className={`font-mono text-xs font-semibold px-2 py-0.5 rounded-md ${isEsp
+              className={` text-xs font-semibold px-2 py-0.5 rounded-md ${isEsp
                 ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300'
                 : 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300'
                 }`}
@@ -319,7 +319,7 @@ export default function PermisosEspeciales() {
             <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
               {info.getValue()}
             </span>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px]  text-slate-400">
               {info.row.original.modulo_codigo}
             </span>
           </div>
@@ -346,7 +346,7 @@ export default function PermisosEspeciales() {
         size: 95,
         cell: (info) => (
           <div className="text-center">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+            <span className=" text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
               {info.getValue()}
             </span>
           </div>
@@ -528,7 +528,7 @@ export default function PermisosEspeciales() {
                     }))
                   }
                   placeholder="ej: stock.ver_kardex"
-                  className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-xs font-mono text-slate-900 dark:text-white disabled:opacity-60"
+                  className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-xs  text-slate-900 dark:text-white disabled:opacity-60"
                 />
               </div>
 

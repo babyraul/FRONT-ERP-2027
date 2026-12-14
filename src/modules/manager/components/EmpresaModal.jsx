@@ -101,7 +101,7 @@ export default function EmpresaModal({ isOpen, onClose, onSave, empresa, variant
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">RUC *</label>
               <div className="flex gap-2">
-                <input required type="text" name="ruc" maxLength="11" value={formData.ruc} onChange={handleChange} className="input-field flex-1 font-mono" placeholder="11 dígitos" />
+                <input required type="text" name="ruc" maxLength="11" value={formData.ruc} onChange={handleChange} className="input-field flex-1 " placeholder="11 dígitos" />
                 <button
                   type="button"
                   onClick={handleSearchRuc}
@@ -136,7 +136,7 @@ export default function EmpresaModal({ isOpen, onClose, onSave, empresa, variant
 
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Ubigeo</label>
-              <input type="text" name="ubigeo" maxLength="6" value={formData.ubigeo} onChange={handleChange} className="input-field font-mono" placeholder="150101" />
+              <input type="text" name="ubigeo" maxLength="6" value={formData.ubigeo} onChange={handleChange} className="input-field " placeholder="150101" />
             </div>
           </div>
         </div>

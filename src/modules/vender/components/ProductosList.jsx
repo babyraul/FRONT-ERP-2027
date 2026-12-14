@@ -274,11 +274,10 @@ export default function ProductosList({
               type="button"
               disabled={loading}
               onClick={() => ejecutarBusqueda(busqueda.trim())}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${
-                busqueda.trim() !== ultimaBusqueda
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${busqueda.trim() !== ultimaBusqueda
                   ? 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-xs'
                   : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
-              }`}
+                }`}
               title="Presione Enter o click para buscar en el catálogo"
             >
               {busqueda.trim() !== ultimaBusqueda ? 'Enter ↵' : 'Buscar'}
@@ -321,7 +320,7 @@ export default function ProductosList({
                   ? 'text-amber-600 dark:text-amber-400 font-semibold'
                   : stock === 0
                     ? 'text-slate-500 dark:text-slate-400 font-semibold'
-                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 px-1.5 py-0.5 rounded-md font-mono font-bold'
+                    : 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400 px-1.5 py-0.5 rounded-md  font-bold'
 
             return (
               <div
@@ -335,9 +334,8 @@ export default function ProductosList({
               >
                 {/* Nombre de producto con presentación y distintivo de COMBO */}
                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                  <span className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${
-                    item.es_combo ? 'bg-amber-500 text-white shadow-2xs' : 'bg-[#01a59c] text-white'
-                  }`}>
+                  <span className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${item.es_combo ? 'bg-amber-500 text-white shadow-2xs' : 'bg-[#01a59c] text-white'
+                    }`}>
                     {item.es_combo ? (
                       <span className="text-[10px] font-black leading-none">C</span>
                     ) : (

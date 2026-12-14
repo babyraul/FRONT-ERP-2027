@@ -41,3 +41,7 @@ Ejemplo:
 ### 7. ESTÁNDAR DE TARJETAS DE RESUMEN (KPIs)
 - Todo bloque de tarjetas KPI o resumen de métricas en vistas y modales debe usar `<KpiSummary />` (`src/components/ui/KpiSummary.jsx`), basado en el diseño minimalista de `src/modules/cuentasPorCobrar/pages/CuentasPorCobrar.jsx`.
 - Prohibido usar cajas con fondo (`bg-white`, `bg-slate-50`, `bg-zinc-100`, `.card`), sombras, bordes perimetrales o íconos decorativos en resúmenes de métricas: usar texto centrado con divisores verticales (`divide-slate-200 dark:divide-slate-700`), valores `text-2xl font-semibold tabular-nums` y los tonos sobrios (`default`, `teal`, `muted`, `danger`).
+
+### 8. ESTÁNDAR DE FECHAS EN LISTADOS
+- En toda lista, tabla (`<DataTable />` o `.table-container`) y exportación de datos, las fechas deben mostrarse siempre en formato `DD/MM/YYYY hh:mm a.m./p.m.` (ejemplo: `14/12/2026 12:51 p.m.`).
+- Usar siempre la función global `formatearFechaHora` de `src/utils/Operaciones.js`. Prohibido formatear fechas manualmente con `toLocaleString()`, `toLocaleDateString()`, `toLocaleTimeString()` o `.slice(0, 10)` al mostrarlas en listados.

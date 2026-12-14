@@ -40,7 +40,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
 
           <div>
             <span className="text-slate-400 block mb-0.5">Fondo Inicial en Efectivo</span>
-            <span className="font-semibold font-mono text-slate-800 dark:text-slate-200">
+            <span className="font-semibold  text-slate-800 dark:text-slate-200">
               S/ {Number(turno.monto_apertura || 0).toFixed(2)}
             </span>
           </div>
@@ -58,19 +58,19 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-slate-200/70 dark:border-slate-800 text-xs">
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Ventas Brutas</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">S/ {Number(turno.resumen.total_ventas_brutas || 0).toFixed(2)}</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">S/ {Number(turno.resumen.total_ventas_brutas || 0).toFixed(2)}</span>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Comprobantes</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{turno.resumen.cantidad_documentos_emitidos || 0} emitidos</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">{turno.resumen.cantidad_documentos_emitidos || 0} emitidos</span>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Facturas / Boletas</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{turno.resumen.cantidad_facturas || 0} F / {turno.resumen.cantidad_boletas || 0} B</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">{turno.resumen.cantidad_facturas || 0} F / {turno.resumen.cantidad_boletas || 0} B</span>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Ingresos / Egresos</span>
-              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">+S/ {Number(turno.resumen.total_ingresos || 0).toFixed(2)} / -S/ {Number(turno.resumen.total_egresos || 0).toFixed(2)}</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">+S/ {Number(turno.resumen.total_ingresos || 0).toFixed(2)} / -S/ {Number(turno.resumen.total_egresos || 0).toFixed(2)}</span>
             </div>
           </div>
         )}
@@ -92,7 +92,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                   <th className="px-3.5 py-2.5 font-semibold text-right">Diferencia</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 ">
                 {Array.isArray(turno.totales) && turno.totales.length > 0 ? (
                   turno.totales.map((t) => {
                     const dif = Number(t.diferencia || 0)
@@ -107,13 +107,12 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                         <td className="px-3.5 py-2 text-right font-semibold">
                           {Number(t.monto_declarado || 0).toFixed(2)}
                         </td>
-                        <td className={`px-3.5 py-2 text-right font-bold ${
-                          dif === 0 
-                            ? 'text-emerald-600 dark:text-emerald-400' 
-                            : dif > 0 
-                              ? 'text-blue-600' 
+                        <td className={`px-3.5 py-2 text-right font-bold ${dif === 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : dif > 0
+                              ? 'text-blue-600'
                               : 'text-rose-600'
-                        }`}>
+                          }`}>
                           {dif >= 0 ? `+${dif.toFixed(2)}` : dif.toFixed(2)}
                         </td>
                       </tr>
@@ -138,7 +137,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
               <ShoppingBagIcon className="h-4 w-4" />
               Comprobantes Emitidos ({turno.resumen_ventas?.cantidad || (turno.ventas?.length || 0)})
             </h4>
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 font-mono">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 ">
               Total: S/ {Number(turno.resumen_ventas?.total || 0).toFixed(2)}
             </span>
           </div>
@@ -148,7 +147,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
               turno.ventas.map((v) => (
                 <div key={v.id} className="p-2.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-800/30">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">
+                    <span className="font-bold text-blue-600 dark:text-blue-400 ">
                       {v.serie}-{String(v.correlativo || 0).padStart(8, '0')}
                     </span>
                     <span className="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
@@ -159,7 +158,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                     <span className="text-slate-400 font-sans text-[11px]">
                       {v.fecha_emision ? new Date(v.fecha_emision).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                     </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                    <span className=" font-bold text-slate-800 dark:text-slate-200">
                       S/ {Number(v.total_venta || 0).toFixed(2)}
                     </span>
                   </div>

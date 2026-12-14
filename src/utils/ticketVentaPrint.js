@@ -152,33 +152,33 @@ export function printTicketVenta(dataVenta) {
       <table class="totals-table">
         <tr>
           <td>OP. GRAVADAS:</td>
-          <td class="text-right font-mono">S/ ${Number(dataVenta.gravadas || 0).toFixed(2)}</td>
+          <td class="text-right ">S/ ${Number(dataVenta.gravadas || 0).toFixed(2)}</td>
         </tr>
         ${Number(dataVenta.exoneradas || 0) > 0 ? `
           <tr>
             <td>OP. EXONERADAS:</td>
-            <td class="text-right font-mono">S/ ${Number(dataVenta.exoneradas).toFixed(2)}</td>
+            <td class="text-right ">S/ ${Number(dataVenta.exoneradas).toFixed(2)}</td>
           </tr>
         ` : ''}
         ${Number(dataVenta.inafectas || 0) > 0 ? `
           <tr>
             <td>OP. INAFECTAS:</td>
-            <td class="text-right font-mono">S/ ${Number(dataVenta.inafectas).toFixed(2)}</td>
+            <td class="text-right ">S/ ${Number(dataVenta.inafectas).toFixed(2)}</td>
           </tr>
         ` : ''}
         <tr>
           <td>I.G.V. (18%):</td>
-          <td class="text-right font-mono">S/ ${Number(dataVenta.igv || 0).toFixed(2)}</td>
+          <td class="text-right ">S/ ${Number(dataVenta.igv || 0).toFixed(2)}</td>
         </tr>
         ${Number(dataVenta.descuento || 0) > 0 ? `
           <tr>
             <td>DESCUENTO:</td>
-            <td class="text-right font-mono">-S/ ${Number(dataVenta.descuento).toFixed(2)}</td>
+            <td class="text-right ">-S/ ${Number(dataVenta.descuento).toFixed(2)}</td>
           </tr>
         ` : ''}
         <tr class="bold" style="font-size: 12px;">
           <td style="padding-top: 4px;">TOTAL A PAGAR:</td>
-          <td class="text-right font-mono" style="padding-top: 4px;">
+          <td class="text-right " style="padding-top: 4px;">
             S/ ${Number(dataVenta.total || dataVenta.total_venta || 0).toFixed(2)}
           </td>
         </tr>
@@ -191,7 +191,7 @@ export function printTicketVenta(dataVenta) {
           ${pagos.map(p => `
             <tr>
               <td>${p.metodo_nombre || 'Pago'}:</td>
-              <td class="text-right font-mono">S/ ${Number(p.monto || 0).toFixed(2)}</td>
+              <td class="text-right ">S/ ${Number(p.monto || 0).toFixed(2)}</td>
             </tr>
           `).join('')}
         </table>
@@ -201,8 +201,8 @@ export function printTicketVenta(dataVenta) {
 
       <div class="text-center" style="font-size: 9px; margin-top: 6px;">
         ${esVale
-          ? 'Documento de control interno sin valor tributario.<br />'
-          : 'Representación impresa de Comprobante de Pago Electrónico.<br />'}
+      ? 'Documento de control interno sin valor tributario.<br />'
+      : 'Representación impresa de Comprobante de Pago Electrónico.<br />'}
         ¡Gracias por su compra!
       </div>
     </body>

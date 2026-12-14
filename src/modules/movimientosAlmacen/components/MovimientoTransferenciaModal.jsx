@@ -82,17 +82,17 @@ export default function MovimientoTransferenciaModal({
     })
 
     const opts = []
-    ;(prodRes.data?.data || [])
-      .filter((p) => !p.es_combo)
-      .forEach((p) => {
-        ;(p.presentaciones || []).forEach((pres) => {
-          opts.push({
-            value: `${p.id}::${pres.id}`,
-            label: `${p.nombre} - ${pres.nombre}`,
-            sublabel: p.codigo || pres.cod_barra || ''
+      ; (prodRes.data?.data || [])
+        .filter((p) => !p.es_combo)
+        .forEach((p) => {
+          ; (p.presentaciones || []).forEach((pres) => {
+            opts.push({
+              value: `${p.id}::${pres.id}`,
+              label: `${p.nombre} - ${pres.nombre}`,
+              sublabel: p.codigo || pres.cod_barra || ''
+            })
           })
         })
-      })
     setProductosOptions(opts)
   }
 
@@ -328,11 +328,10 @@ export default function MovimientoTransferenciaModal({
             <button
               type="button"
               onClick={() => setActiveTab('cabecera')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                activeTab === 'cabecera'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'cabecera'
                   ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
             >
               <ArrowsRightLeftIcon className="h-4 w-4" />
               <span>1. Datos de Transferencia</span>
@@ -342,22 +341,20 @@ export default function MovimientoTransferenciaModal({
               type="button"
               disabled={!currentId}
               onClick={() => currentId && setActiveTab('items')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${
-                !currentId
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${!currentId
                   ? 'text-slate-400 cursor-not-allowed'
                   : activeTab === 'items'
                     ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs cursor-pointer'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
-              }`}
+                }`}
             >
               <CubeIcon className="h-4 w-4" />
               <span>2. Ítems a Transferir</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${
-                  activeTab === 'items'
+                className={`px-2 py-0.5 rounded-full text-[10px]  font-black ${activeTab === 'items'
                     ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                     : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 {items.length}
               </span>
@@ -366,11 +363,10 @@ export default function MovimientoTransferenciaModal({
 
           {almOrigenObj && almDestinoObj && (
             <span
-              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                esInterSucursal
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold ${esInterSucursal
                   ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
                   : 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-              }`}
+                }`}
             >
               {esInterSucursal
                 ? 'Inter-Sucursal (En tránsito · 2 pasos)'
@@ -582,11 +578,10 @@ export default function MovimientoTransferenciaModal({
                             />
                           </td>
                           <td
-                            className={`px-3 py-2.5 text-right font-bold ${
-                              cantRestante >= 0
+                            className={`px-3 py-2.5 text-right font-bold ${cantRestante >= 0
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : 'text-rose-600 dark:text-rose-400'
-                            }`}
+                              }`}
                           >
                             {cantRestante.toFixed(2)}
                           </td>

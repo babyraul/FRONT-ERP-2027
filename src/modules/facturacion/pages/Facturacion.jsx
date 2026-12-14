@@ -28,6 +28,7 @@ import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 export default function Facturacion() {
   const navigate = useNavigate()
@@ -243,7 +244,7 @@ export default function Facturacion() {
       }
 
       return {
-        'Fecha Emisión': v.fecha_emision ? new Date(v.fecha_emision).toLocaleString('es-PE') : (v.created_at || ''),
+        'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
         'Tipo Comprobante': (v.tipo_documento || v.tipo || '').toUpperCase(),
         'Serie': v.serie || '',
         'Número': v.correlativo ? String(v.correlativo).padStart(8, '0') : '',
@@ -393,11 +394,11 @@ export default function Facturacion() {
             : ''
 
           if (!serie && !correlativo) {
-            return <span className="font-mono text-xs text-slate-400 text-center block">-</span>
+            return <span className=" text-xs text-slate-400 text-center block">-</span>
           }
 
           return (
-            <span className="font-mono text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
+            <span className=" text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
               {serie && <span className="font-semibold">{serie}</span>}
               {serie && correlativo && <span className="text-slate-400 font-bold mx-0.5">-</span>}
               {correlativo && <span className="font-semibold">{correlativo}</span>}
@@ -432,14 +433,13 @@ export default function Facturacion() {
         cell: ({ row }) => {
           const fechaVal = row.original.fecha_emision || row.original.created_at
           if (!fechaVal) return <span className="text-slate-400">-</span>
-          const d = new Date(fechaVal)
           return (
-            <span className="text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap block text-center">
-              {d.toLocaleDateString('es-PE')} {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <span className="text-xs  text-slate-700 dark:text-slate-300 whitespace-nowrap block text-center">
+              {formatearFechaHora(fechaVal)}
             </span>
           )
         },
-        size: 140
+        size: 165
       }
     ]
 
@@ -451,7 +451,7 @@ export default function Facturacion() {
         cell: ({ row }) => {
           const val = Number(row.original.total || row.original.total_venta || 0)
           return (
-            <div className="text-right font-mono text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap px-1">
+            <div className="text-right  text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap px-1">
               S/ {val.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           )
@@ -475,7 +475,7 @@ export default function Facturacion() {
         accessorKey: 'gravadas',
         header: 'Gravadas',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
             {Number(row.original.gravadas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         ),
@@ -485,7 +485,7 @@ export default function Facturacion() {
         accessorKey: 'igv',
         header: 'IGV',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
             {Number(row.original.igv || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         ),
@@ -495,7 +495,7 @@ export default function Facturacion() {
         accessorKey: 'exoneradas',
         header: 'Exoneradas',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
             {Number(row.original.exoneradas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         ),
@@ -505,7 +505,7 @@ export default function Facturacion() {
         accessorKey: 'inafectas',
         header: 'Inafectas',
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
             {Number(row.original.inafectas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
         ),

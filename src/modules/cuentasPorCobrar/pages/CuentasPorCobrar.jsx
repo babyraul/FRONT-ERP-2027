@@ -1,18 +1,19 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { PrinterIcon, BanknotesIcon } from '@heroicons/react/24/outline'
+import { BanknotesIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { ActionCell, ExportExcelButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
+import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaCobrarModal from '../components/DetalleCuentaCobrarModal.jsx'
 import CobroMasivoModal from '../components/CobroMasivoModal.jsx'
 import { cuentasPorCobrarController } from '../controllers/cuentasPorCobrarController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const getInicioMesStr = () => {
   const hoy = new Date()
@@ -125,8 +126,8 @@ export default function CuentasPorCobrar() {
       'Comprobante': c.venta_numero || c.venta_id,
       'Cliente': c.cliente_nombre || '-',
       'N° Documento': c.cliente_documento || '-',
-      'Fecha Emisión': String(c.fecha_emision || '').slice(0, 10),
-      'Fecha Vencimiento': String(c.fecha_vencimiento || '').slice(0, 10),
+      'Fecha Emisión': formatearFechaHora(c.fecha_emision),
+      'Fecha Vencimiento': formatearFechaHora(c.fecha_vencimiento),
       'Días': c.cant_dias_credito,
       'Cuotas': c.cant_cuotas,
       'Total': Number(c.monto_total_visual || 0).toFixed(2),
@@ -152,8 +153,8 @@ export default function CuentasPorCobrar() {
       'Cliente': r.cliente_nombre || '-',
       'Documento': r.cliente_documento || '-',
       'Cuota': `${r.numero_cuota}${r.subcuota ? `.${r.subcuota}` : ''}`,
-      'Fecha Programada': String(r.fecha_programada || '').slice(0, 10),
-      'Fecha Cobro': r.fecha_pago ? new Date(r.fecha_pago).toLocaleString('es-PE') : '-',
+      'Fecha Programada': formatearFechaHora(r.fecha_programada),
+      'Fecha Cobro': formatearFechaHora(r.fecha_pago),
       'Destino': r.destino_fondo || '-',
       'Banco': r.banco_nombre || '-',
       'N° Operación': r.numero_operacion || '-',
@@ -222,9 +223,9 @@ export default function CuentasPorCobrar() {
         header: 'Emisión / Venc.',
         cell: ({ row }) => (
           <div className=" text-xs">
-            <div>{String(row.original.fecha_emision || '').slice(0, 10)}</div>
+            <div>{formatearFechaHora(row.original.fecha_emision)}</div>
             <div className="text-[10px] text-slate-900">
-              Vence: {String(row.original.fecha_vencimiento || '').slice(0, 10)}
+              Vence: {formatearFechaHora(row.original.fecha_vencimiento)}
             </div>
           </div>
         )
@@ -317,15 +318,7 @@ export default function CuentasPorCobrar() {
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar cartera" />
             <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading || filteredCuentas.length === 0} label="Excel" />
             <ExportExcelButton onClick={handleExportDetallado} disabled={isLoading} label="Excel Detallado" />
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-              title="Imprimir o guardar como PDF (R173 / R84)"
-            >
-              <PrinterIcon className="h-4 w-4" />
-              PDF
-            </button>
+            <ExportPdfButton onClick={() => window.print()} title="Imprimir o guardar como PDF (R173 / R84)" />
           </>
         }
       />

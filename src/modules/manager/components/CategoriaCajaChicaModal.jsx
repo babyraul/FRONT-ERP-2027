@@ -156,7 +156,7 @@ export default function CategoriaCajaChicaModal({
               type="number"
               value={orden}
               onChange={(e) => setOrden(e.target.value)}
-              className={`${INPUT_CLASS} font-mono`}
+              className={`${INPUT_CLASS} `}
             />
           </div>
           <label className="flex items-center gap-2.5 sm:pt-6 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">

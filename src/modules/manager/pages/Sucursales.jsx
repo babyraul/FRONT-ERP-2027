@@ -141,7 +141,7 @@ export function Sucursales() {
       header: 'Anexo',
       accessorKey: 'codigo_anexo',
       cell: info => (
-        <span className="font-mono text-xs font-semibold tracking-wider text-slate-700 dark:text-slate-300">
+        <span className=" text-xs font-semibold tracking-wider text-slate-700 dark:text-slate-300">
           {info.getValue() || '0000'}
         </span>
       ),
@@ -167,7 +167,7 @@ export function Sucursales() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-medium text-slate-700 dark:text-slate-200">{row.original.razon_social}</span>
-          <span className="text-xs text-slate-500 font-mono">RUC: {row.original.ruc}</span>
+          <span className="text-xs text-slate-500 ">RUC: {row.original.ruc}</span>
         </div>
       ),
       size: 280

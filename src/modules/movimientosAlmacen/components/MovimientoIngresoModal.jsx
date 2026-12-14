@@ -103,17 +103,17 @@ export default function MovimientoIngresoModal({
     })
 
     const opts = []
-    ;(prodRes.data?.data || [])
-      .filter((p) => !p.es_combo)
-      .forEach((p) => {
-        ;(p.presentaciones || []).forEach((pres) => {
-          opts.push({
-            value: `${p.id}::${pres.id}`,
-            label: `${p.nombre} - ${pres.nombre}`,
-            sublabel: p.codigo || pres.cod_barra || ''
+      ; (prodRes.data?.data || [])
+        .filter((p) => !p.es_combo)
+        .forEach((p) => {
+          ; (p.presentaciones || []).forEach((pres) => {
+            opts.push({
+              value: `${p.id}::${pres.id}`,
+              label: `${p.nombre} - ${pres.nombre}`,
+              sublabel: p.codigo || pres.cod_barra || ''
+            })
           })
         })
-      })
     setProductosOptions(opts)
   }
 
@@ -276,8 +276,8 @@ export default function MovimientoIngresoModal({
     const normalized = isNumeric
       ? Number(rawValue || 0)
       : field === 'fecha_vencimiento'
-      ? String(rawValue || '').slice(0, 10)
-      : String(rawValue || '').trim().toUpperCase()
+        ? String(rawValue || '').slice(0, 10)
+        : String(rawValue || '').trim().toUpperCase()
 
     setItems((prev) => prev.map((it) => (it.id === detId ? { ...it, [field]: normalized } : it)))
 
@@ -292,12 +292,12 @@ export default function MovimientoIngresoModal({
       field === 'cantidad'
         ? `Cantidad (${prevVal} → ${normalized})`
         : field === 'precio_costo'
-        ? `P. Costo (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
-        : field === 'precio_venta'
-        ? `P. Venta (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
-        : field === 'fecha_vencimiento'
-        ? `F. Vencimiento (${normalized || '-'})`
-        : `Lote (${normalized || '-'})`
+          ? `P. Costo (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
+          : field === 'precio_venta'
+            ? `P. Venta (S/ ${Number(prevVal || 0).toFixed(2)} → S/ ${Number(normalized || 0).toFixed(2)})`
+            : field === 'fecha_vencimiento'
+              ? `F. Vencimiento (${normalized || '-'})`
+              : `Lote (${normalized || '-'})`
     toast.info('Cambio confirmado', `${prodName}: ${fieldLabel}`, 1800)
   }
 
@@ -367,7 +367,7 @@ export default function MovimientoIngresoModal({
                 <CubeIcon className="h-4 w-4" />
                 <span>2. Items del Ingreso</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-black ${activeTab === 'items'
+                  className={`px-2 py-0.5 rounded-full text-[10px]  font-black ${activeTab === 'items'
                     ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                     : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
@@ -653,11 +653,10 @@ export default function MovimientoIngresoModal({
                                       onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())}
                                       onBlur={(e) => handleCommitItem(item.id, 'codigo_lote', e.target.value)}
                                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                      className={`w-28 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 uppercase ${
-                                        requiereLote && !String(item.codigo_lote || '').trim()
+                                      className={`w-28 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 uppercase ${requiereLote && !String(item.codigo_lote || '').trim()
                                           ? 'border-amber-400 dark:border-amber-600'
                                           : 'border-slate-200 dark:border-slate-700'
-                                      }`}
+                                        }`}
                                     />
                                     {item.producto_maneja_series && (
                                       <span className="inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300">
@@ -676,14 +675,13 @@ export default function MovimientoIngresoModal({
                                 value={item.fecha_vencimiento ? String(item.fecha_vencimiento).slice(0, 10) : ''}
                                 onChange={(e) => handleChangeItem(item.id, 'fecha_vencimiento', e.target.value)}
                                 onBlur={(e) => handleCommitItem(item.id, 'fecha_vencimiento', e.target.value)}
-                                className={`w-34 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 ${
-                                  (movimiento?.abastecimiento || item.producto_maneja_lotes) && !item.fecha_vencimiento
+                                className={`w-34 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 ${(movimiento?.abastecimiento || item.producto_maneja_lotes) && !item.fecha_vencimiento
                                     ? 'border-amber-400 dark:border-amber-600'
                                     : 'border-slate-200 dark:border-slate-700'
-                                }`}
+                                  }`}
                               />
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono">{esBonif ? '-' : `${margen}%`}</td>
+                            <td className="px-3 py-2.5 text-right ">{esBonif ? '-' : `${margen}%`}</td>
                             <td className="px-3 py-2.5 text-right">
                               <input
                                 type="number"

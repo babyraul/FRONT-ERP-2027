@@ -301,7 +301,7 @@ export default function CarritoList({
                       onChange={handleChangeCantidad}
                       onBlur={handleBlurCantidad}
                       onKeyDown={handleKeyDownCantidad}
-                      className="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center font-mono font-bold text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c]"
+                      className="w-full bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-center  font-bold text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c]"
                       title={esDecimal ? 'Permite cantidades decimales' : 'Solo cantidades enteras (1, 2, 3...)'}
                     />
                   </div>
@@ -309,7 +309,7 @@ export default function CarritoList({
                   {/* Input Precio Unitario */}
                   <div className="flex-1 relative">
                     <div className="relative">
-                      <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] text-slate-600 dark:text-slate-400 font-mono">
+                      <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] text-slate-600 dark:text-slate-400 ">
                         S/
                       </span>
                       <input

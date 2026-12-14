@@ -15,17 +15,17 @@ const ventasMensuales = [
   { mes: 'Jun', ventas: 19800, meta: 21000 },
   { mes: 'Jul', ventas: 25600, meta: 22000 },
   { mes: 'Ago', ventas: 21300, meta: 22000 },
-  { mes: 'Sep', ventas: 8012,  meta: 23000 },
+  { mes: 'Sep', ventas: 8012, meta: 23000 },
 ]
 
 export default function Dashboard() {
-  const ventas    = useVentasStore((s) => s.ventas)
+  const ventas = useVentasStore((s) => s.ventas)
   const productos = useProductosStore((s) => s.productos)
-  const clientes  = useClientesStore((s) => s.clientes)
+  const clientes = useClientesStore((s) => s.clientes)
 
-  const totalVentas     = ventas.filter((v) => v.estado !== 'anulado').reduce((a, v) => a + v.total, 0)
+  const totalVentas = ventas.filter((v) => v.estado !== 'anulado').reduce((a, v) => a + v.total, 0)
   const ventasPendiente = ventas.filter((v) => v.estado === 'pendiente').length
-  const stockBajo       = productos.filter((p) => p.stock < 30).length
+  const stockBajo = productos.filter((p) => p.stock < 30).length
   const clientesActivos = clientes.filter((c) => c.estado === 'activo').length
 
   const dailyData = useVentasStore.getState().getTotalesPorDia()
@@ -56,11 +56,11 @@ export default function Dashboard() {
             <BarChart data={ventasMensuales}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
               <XAxis dataKey="mes" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `S/ ${(v/1000).toFixed(0)}k`} />
+              <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `S/ ${(v / 1000).toFixed(0)}k`} />
               <Tooltip formatter={(v) => formatCurrency(v)} />
               <Legend />
-              <Bar dataKey="ventas" name="Ventas" fill="#3b82f6" radius={[4,4,0,0]} />
-              <Bar dataKey="meta"   name="Meta"   fill="#e2e8f0" radius={[4,4,0,0]} />
+              <Bar dataKey="ventas" name="Ventas" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="meta" name="Meta" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -101,14 +101,14 @@ export default function Dashboard() {
             <tbody className="divide-y divide-gray-50">
               {ventas.slice(0, 5).map((v) => (
                 <tr key={v.id} className="hover:bg-gray-50">
-                  <td className="py-2.5 font-mono text-xs text-gray-600">{v.numero}</td>
+                  <td className="py-2.5  text-xs text-gray-600">{v.numero}</td>
                   <td className="py-2.5 text-gray-800">{v.cliente}</td>
                   <td className="py-2.5 text-gray-500">{v.fecha}</td>
                   <td className="py-2.5 text-right font-medium">{formatCurrency(v.total)}</td>
                   <td className="py-2.5 text-center">
                     <span className={
-                      v.estado === 'pagado'   ? 'badge-green' :
-                      v.estado === 'pendiente'? 'badge-yellow' : 'badge-red'
+                      v.estado === 'pagado' ? 'badge-green' :
+                        v.estado === 'pendiente' ? 'badge-yellow' : 'badge-red'
                     }>
                       {v.estado}
                     </span>

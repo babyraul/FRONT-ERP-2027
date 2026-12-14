@@ -52,7 +52,7 @@ function PaginationBar({ total, page, onPageChange }) {
         >
           Anterior
         </button>
-        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+        <span className=" text-[11px] text-slate-600 dark:text-slate-300">
           Página {page} de {totalPages}
         </span>
         <button
@@ -564,13 +564,13 @@ export default function ProductoCargaMasivaModal({
                               : 'bg-rose-50/40 dark:bg-rose-950/15'
                           }
                         >
-                          <td className="px-3 py-2.5 font-mono font-bold text-slate-600 dark:text-slate-300">
+                          <td className="px-3 py-2.5  font-bold text-slate-600 dark:text-slate-300">
                             {item.fila}
                           </td>
                           <td className="px-3 py-2.5">
                             <div className="font-bold text-slate-800 dark:text-slate-100">{item.nombre}</div>
                             {item.codigo_barra && (
-                              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              <div className="text-[11px]  text-slate-500 dark:text-slate-400">
                                 {item.codigo_barra}
                               </div>
                             )}
@@ -581,10 +581,10 @@ export default function ProductoCargaMasivaModal({
                               <div className="text-[11px] text-slate-400">{item.subcategoria_nombre}</div>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-800 dark:text-slate-200">
+                          <td className="px-3 py-2.5 text-right  font-semibold text-slate-800 dark:text-slate-200">
                             {formatCurrency(Number(item.precio_venta || 0))}
                           </td>
-                          <td className="px-3 py-2.5 text-right font-mono">
+                          <td className="px-3 py-2.5 text-right ">
                             {item.stock_inicial > 0 ? (
                               <span className="font-bold text-teal-700 dark:text-teal-400">
                                 +{item.stock_inicial} {item.unidad_medida_id}
@@ -709,8 +709,8 @@ export default function ProductoCargaMasivaModal({
                       setResultadoPage(1)
                     }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'creados'
-                        ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
                     Creados ({creadosList.length})
@@ -722,8 +722,8 @@ export default function ProductoCargaMasivaModal({
                       setResultadoPage(1)
                     }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'rechazados'
-                        ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
                     Rechazados ({rechazadosResultList.length})
@@ -773,11 +773,11 @@ export default function ProductoCargaMasivaModal({
                       <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
                         {creadosPaginados.map((c) => (
                           <tr key={c.id || `${c.fila}-${c.codigo}`}>
-                            <td className="px-3 py-2 font-mono">{c.fila}</td>
-                            <td className="px-3 py-2 font-mono font-bold text-[#01a59c]">{c.codigo}</td>
+                            <td className="px-3 py-2 ">{c.fila}</td>
+                            <td className="px-3 py-2  font-bold text-[#01a59c]">{c.codigo}</td>
                             <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{c.nombre}</td>
-                            <td className="px-3 py-2 text-right font-mono">{formatCurrency(Number(c.precio_venta || 0))}</td>
-                            <td className="px-3 py-2 text-right font-mono">
+                            <td className="px-3 py-2 text-right ">{formatCurrency(Number(c.precio_venta || 0))}</td>
+                            <td className="px-3 py-2 text-right ">
                               {c.stock_inicial > 0 ? `+${c.stock_inicial} ${c.unidad_medida_id}` : '—'}
                             </td>
                           </tr>
@@ -812,7 +812,7 @@ export default function ProductoCargaMasivaModal({
                       <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
                         {rechazadosResultPaginados.map((r, idx) => (
                           <tr key={`${r.fila}-${idx}`} className="bg-rose-50/40 dark:bg-rose-950/15">
-                            <td className="px-3 py-2 font-mono font-bold">{r.fila}</td>
+                            <td className="px-3 py-2  font-bold">{r.fila}</td>
                             <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-100">{r.nombre}</td>
                             <td className="px-3 py-2">
                               <ul className="space-y-0.5 text-[11px] text-rose-700 dark:text-rose-300 list-disc list-inside">

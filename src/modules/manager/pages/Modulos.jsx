@@ -151,7 +151,7 @@ export function Modulos() {
       header: 'Código',
       size: 150,
       cell: info => (
-        <span className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md">
+        <span className=" text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md">
           {info.getValue()}
         </span>
       )
@@ -193,7 +193,7 @@ export function Modulos() {
               {tipo}
             </span>
             {parent && (
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 ">
                 ↳ {parent.codigo}
               </span>
             )}
@@ -212,7 +212,7 @@ export function Modulos() {
             {iconClass ? (
               <>
                 <i className={`${iconClass} text-slate-500`} />
-                <span className="text-xs text-slate-500 font-mono hidden sm:inline-block">
+                <span className="text-xs text-slate-500  hidden sm:inline-block">
                   {iconClass}
                 </span>
               </>
@@ -228,7 +228,7 @@ export function Modulos() {
       header: 'Ruta',
       size: 140,
       cell: info => (
-        <div className="text-center text-xs font-mono text-slate-600 dark:text-slate-400">
+        <div className="text-center text-xs  text-slate-600 dark:text-slate-400">
           {info.getValue() || '-'}
         </div>
       )
@@ -238,7 +238,7 @@ export function Modulos() {
       header: 'Orden',
       size: 80,
       cell: info => (
-        <div className="text-center font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <div className="text-center  text-xs font-semibold text-slate-700 dark:text-slate-300">
           {info.getValue()}
         </div>
       )
@@ -374,10 +374,10 @@ export function Modulos() {
               type="button"
               onClick={() => setEstadoFiltro(f.id)}
               className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
-                  ? f.id === 'inactivos'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                ? f.id === 'inactivos'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >
               {f.label}

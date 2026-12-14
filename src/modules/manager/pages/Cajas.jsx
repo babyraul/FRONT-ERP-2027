@@ -248,9 +248,9 @@ export function Cajas() {
       toast.success(
         confirmTarget.activo ? 'Caja reactivada' : 'Caja inactivada',
         res.message ||
-          (confirmTarget.activo
-            ? `Se reactivaron todas las series de la caja ${grupo.identificador_caja}.`
-            : `Se inactivaron todas las series de la caja ${grupo.identificador_caja}.`)
+        (confirmTarget.activo
+          ? `Se reactivaron todas las series de la caja ${grupo.identificador_caja}.`
+          : `Se inactivaron todas las series de la caja ${grupo.identificador_caja}.`)
       )
       setConfirmTarget(null)
       loadData()
@@ -319,16 +319,15 @@ export function Cajas() {
                 return (
                   <div
                     key={s.id}
-                    className={`inline-flex items-center gap-2 border rounded-lg px-2.5 py-1 text-xs shadow-2xs ${
-                      s.activo
+                    className={`inline-flex items-center gap-2 border rounded-lg px-2.5 py-1 text-xs shadow-2xs ${s.activo
                         ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80'
                         : 'bg-slate-100/60 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800 opacity-60'
-                    }`}
+                      }`}
                   >
                     <span className="font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">
                       {s.serie}
                     </span>
-                    <span className="text-slate-400 font-mono text-[11px]">
+                    <span className="text-slate-400  text-[11px]">
                       N° {String(s.correlativo ?? 0).padStart(8, '0')}
                     </span>
                     <span
@@ -508,13 +507,12 @@ export function Cajas() {
                   key={f.id}
                   type="button"
                   onClick={() => setEstadoFiltro(f.id)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                    estadoFiltro === f.id
+                  className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                       ? f.id === 'inactivos'
                         ? 'bg-rose-600 text-white shadow-xs'
                         : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
                       : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                  }`}
+                    }`}
                 >
                   {f.label}
                 </button>
@@ -526,11 +524,10 @@ export function Cajas() {
               <button
                 type="button"
                 onClick={() => setViewMode('cards')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === 'cards'
+                className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'cards'
                     ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                     : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
+                  }`}
                 title="Vista de Cajas Agrupadas"
               >
                 <Squares2X2Icon className="h-4 w-4" />
@@ -539,11 +536,10 @@ export function Cajas() {
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  viewMode === 'table'
+                className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'table'
                     ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                     : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-                }`}
+                  }`}
                 title="Vista en Tabla"
               >
                 <TableCellsIcon className="h-4 w-4" />
@@ -616,11 +612,10 @@ export function Cajas() {
             return (
               <div
                 key={grupo.groupKey}
-                className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden ${
-                  tieneActivo
+                className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden ${tieneActivo
                     ? 'border-slate-200/70 dark:border-slate-800/70'
                     : 'border-slate-200/60 dark:border-slate-800/50 opacity-85'
-                }`}
+                  }`}
               >
                 {/* Cabecera de la Tarjeta */}
                 <div className="p-5 border-b border-slate-100 dark:border-slate-800/80">
@@ -638,11 +633,10 @@ export function Cajas() {
                             {grupo.tipo_caja}
                           </span>
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                              tieneActivo
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${tieneActivo
                                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
                                 : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'
-                            }`}
+                              }`}
                           >
                             {tieneActivo ? 'Activa' : 'Inactiva'}
                           </span>
@@ -701,11 +695,10 @@ export function Cajas() {
                       return (
                         <div
                           key={s.id}
-                          className={`flex items-center justify-between p-2.5 rounded-xl border transition-colors ${
-                            s.activo
+                          className={`flex items-center justify-between p-2.5 rounded-xl border transition-colors ${s.activo
                               ? 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                               : 'bg-slate-100/60 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800/60 opacity-60'
-                          }`}
+                            }`}
                         >
                           <div className="min-w-0 pr-2">
                             <div className="flex items-center gap-2">
@@ -728,7 +721,7 @@ export function Cajas() {
 
                           <div className="flex items-center gap-3">
                             <div className="text-right">
-                              <div className="text-xs font-mono font-medium text-slate-800 dark:text-slate-200">
+                              <div className="text-xs  font-medium text-slate-800 dark:text-slate-200">
                                 {String(s.correlativo ?? 0).padStart(8, '0')}
                               </div>
                               <span className="text-[10px] text-slate-400 block -mt-0.5">correlativo</span>
@@ -781,17 +774,16 @@ export function Cajas() {
                   <div className="flex items-center gap-1.5 truncate max-w-[65%]">
                     <span className="text-slate-400">Asignada:</span>
                     <span
-                      className={`font-medium truncate ${
-                        grupo.usuario_id && usuariosMap[grupo.usuario_id]
+                      className={`font-medium truncate ${grupo.usuario_id && usuariosMap[grupo.usuario_id]
                           ? 'text-indigo-600 dark:text-indigo-400'
                           : 'text-slate-500 italic'
-                      }`}
+                        }`}
                     >
                       {grupo.usuario_id && usuariosMap[grupo.usuario_id] ? usuariosMap[grupo.usuario_id] : 'Disponible'}
                     </span>
                   </div>
                   <span>
-                    ID: <code className="font-mono text-slate-500 dark:text-slate-400">{grupo.identificador_caja}</code>
+                    ID: <code className=" text-slate-500 dark:text-slate-400">{grupo.identificador_caja}</code>
                   </span>
                 </div>
               </div>

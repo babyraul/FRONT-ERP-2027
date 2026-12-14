@@ -12,6 +12,7 @@ import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { SearchButton } from '../../../components/ui/ActionButtons.jsx'
 import CategoriaCajaChicaModal from '../../../modules/manager/components/CategoriaCajaChicaModal.jsx'
+import { usePermission } from '../../../hooks/usePermission.js'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
 import { cajaChicaController } from '../controllers/cajaChicaController.js'
@@ -39,7 +40,18 @@ const INPUT_CLASS =
   'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 text-xs'
 const LABEL_CLASS = 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1'
 
-export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSuccess, variant = 'inline' }) {
+export default function EgresoModal({
+  isOpen,
+  onClose,
+  sesion,
+  caja = null,
+  saldosPorMetodo = null,
+  puedeVerTotales = true,
+  onSuccess,
+  variant = 'inline'
+}) {
+  const { hasPermission } = usePermission()
+  const canAdminCat = hasPermission('caja_chica.administrar')
   const [metodos, setMetodos] = useState([])
   const [categorias, setCategorias] = useState([])
   const [proveedores, setProveedores] = useState([])
@@ -76,6 +88,7 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
 
   const lastSearchedRucRef = useRef('')
   const proveedorContainerRef = useRef(null)
+  const xmlOverrideRef = useRef(false)
 
   useEffect(() => {
     if (!isOpen) return
@@ -104,12 +117,16 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
     setArchivoNombre('')
     setObservacion('')
     lastSearchedRucRef.current = ''
+    xmlOverrideRef.current = false
 
     tablasFijasService.getTiposMetodoPago().then((res) => {
       if (res.success && Array.isArray(res.data)) {
-        setMetodos(res.data)
-        const ef = res.data.find(
-          (m) => String(m.id) === '01' || String(m.id) === '1' || String(m.nombre || '').toUpperCase().includes('EFECTIVO')
+        const liquidos = res.data.filter(
+          (m) => String(m.id) !== '4' && String(m.nombre || '').toUpperCase() !== 'CREDITO'
+        )
+        setMetodos(liquidos)
+        const ef = liquidos.find(
+          (m) => String(m.id) === '1' || String(m.id) === '01' || String(m.nombre || '').toUpperCase().includes('EFECTIVO')
         )
         if (ef) setMetodoPagoId(String(ef.id))
       }
@@ -160,7 +177,18 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
   const excedeBancarizacion = totalNum >= umbralBancarizacion
   const excedeTopeCaja = maxGasto > 0 && totalNum > maxGasto
 
+  const saldosLista = useMemo(
+    () => (Array.isArray(saldosPorMetodo) ? saldosPorMetodo : caja?.saldos_por_metodo || []),
+    [saldosPorMetodo, caja]
+  )
+  const metodoNormSel = ['1', '01'].includes(String(metodoPagoId || '1')) ? '1' : String(metodoPagoId || '1')
+  const saldoMetodoRow = saldosLista.find((s) => String(s.metodo_pago_id) === metodoNormSel)
+  const tieneControlSubSaldo = puedeVerTotales && saldosLista.length > 0
+  const subSaldoDisponible = saldoMetodoRow ? Number(saldoMetodoRow.saldo_actual || 0) : 0
+  const excedeSubSaldo = tieneControlSubSaldo && totalNum > 0 && totalNum > subSaldoDisponible
+
   useEffect(() => {
+    if (xmlOverrideRef.current) return
     if (!comprobanteAbierto || !Number.isFinite(totalNum) || totalNum <= 0) {
       setSubtotal('')
       setIgv('')
@@ -319,6 +347,13 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
       if (parsed.total_declarado !== null) {
         setTotal(String(parsed.total_declarado.toFixed(2)))
       }
+      if (parsed.subtotal_declarado !== null && parsed.igv_declarado !== null) {
+        xmlOverrideRef.current = true
+        setSubtotal(String(parsed.subtotal_declarado.toFixed(2)))
+        setIgv(String(parsed.igv_declarado.toFixed(2)))
+      } else {
+        xmlOverrideRef.current = false
+      }
       if (!concepto.trim() && parsed.items?.[0]?.descripcion_proveedor) {
         setConcepto(parsed.items[0].descripcion_proveedor.slice(0, 180))
       }
@@ -366,6 +401,13 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
       toast.error(
         'Sustento obligatorio',
         'Complete tipo, serie y correlativo del comprobante o adjunte foto/PDF.'
+      )
+      return
+    }
+    if (excedeSubSaldo) {
+      toast.error(
+        'Sub-saldo insuficiente',
+        `El método seleccionado solo dispone de ${simboloMoneda} ${subSaldoDisponible.toFixed(2)}.`
       )
       return
     }
@@ -432,6 +474,11 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
             El monto excede el tope máximo configurado para esta caja ({simboloMoneda} {maxGasto.toFixed(2)}).
           </div>
         )}
+        {excedeSubSaldo && (
+          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-300 text-rose-700 dark:text-rose-200 font-semibold">
+            Saldo insuficiente en el método seleccionado (disponible: {simboloMoneda} {subSaldoDisponible.toFixed(2)}).
+          </div>
+        )}
         {faltaSustentoObligatorio && (
           <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-800 dark:text-amber-200 font-semibold">
             Sustento Obligatorio (R90/R201): Complete tipo, serie y correlativo del comprobante o adjunte foto/PDF.
@@ -461,6 +508,16 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
                   emptyOptionLabel="-- Sin categoría --"
                 />
               </div>
+              {canAdminCat && (
+                <button
+                  type="button"
+                  onClick={() => setIsNuevaCatOpen(true)}
+                  title="Crear nueva categoría"
+                  className="p-2.5 rounded-xl bg-[#01a59c]/10 text-[#01a59c] border-2 border-[#01a59c]/30 hover:bg-[#01a59c] hover:text-white transition-colors cursor-pointer shrink-0"
+                >
+                  <PlusIcon className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
           <SearchableSelect
@@ -482,7 +539,10 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
               step="0.01"
               min="0.01"
               value={total}
-              onChange={(e) => setTotal(e.target.value)}
+              onChange={(e) => {
+                xmlOverrideRef.current = false
+                setTotal(e.target.value)
+              }}
               placeholder="0.00"
               className={`${INPUT_CLASS} font-bold text-sm`}
             />
@@ -497,10 +557,14 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
             />
           </div>
           <SearchableSelect
-            label="Método de Pago"
+            label={
+              tieneControlSubSaldo
+                ? `Método de Pago (Disp: ${simboloMoneda} ${subSaldoDisponible.toFixed(2)})`
+                : 'Método de Pago'
+            }
             options={metodoOptions}
             value={metodoPagoId}
-            onChange={(v) => setMetodoPagoId(v || '01')}
+            onChange={(v) => setMetodoPagoId(v || '1')}
             allowEmpty={false}
           />
         </div>
@@ -532,9 +596,8 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
             <button
               type="button"
               onClick={() => setMostrarComprobante((prev) => !prev)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
-                comprobanteAbierto ? 'rounded-t-xl' : 'rounded-xl'
-              }`}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 text-left font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${comprobanteAbierto ? 'rounded-t-xl' : 'rounded-xl'
+                }`}
             >
               <span>
                 {comprobanteAbierto
@@ -632,7 +695,7 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
                             <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                               {p.razon_social || p.nombre_comercial}
                             </p>
-                            <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                            <p className="text-[11px]  text-slate-400 dark:text-slate-500">
                               {p.ruc || 'Sin RUC'}
                             </p>
                           </div>
@@ -663,7 +726,10 @@ export default function EgresoModal({ isOpen, onClose, sesion, caja = null, onSu
                   label="Tipo Comprobante"
                   options={TIPOS_COMPROBANTE}
                   value={tipoComprobanteId}
-                  onChange={setTipoComprobanteId}
+                  onChange={(v) => {
+                    xmlOverrideRef.current = false
+                    setTipoComprobanteId(v)
+                  }}
                   placeholder="Sin comprobante"
                   emptyOptionLabel="-- Sin comprobante --"
                   className="z-30"

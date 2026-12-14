@@ -26,6 +26,7 @@ import StockReinicioModal from '../components/StockReinicioModal.jsx'
 import StockCargaMasivaModal from '../components/StockCargaMasivaModal.jsx'
 import { exportToExcel, formatCurrency } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 /**
  * Página Principal del Módulo de Control de Stock (`stock_actual`) y Kárdex (`stock`)
@@ -268,7 +269,7 @@ export default function Stock() {
           'Saldo en Presentación': saldo,
           'Stock Total Base Producto': Number(prod.saldo_producto_total || 0),
           'Estado Stock': estadoLabel,
-          'Última Actualización': r.updated_at ? new Date(r.updated_at).toLocaleString('es-PE') : '-'
+          'Última Actualización': formatearFechaHora(r.updated_at)
         })
       })
     })
@@ -353,7 +354,7 @@ export default function Stock() {
         header: 'Código',
         size: 95,
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 px-2 py-0.5 rounded-md inline-block">
+          <span className="text-xs font-bold">
             {row.original.codigo || '-'}
           </span>
         )
@@ -380,7 +381,7 @@ export default function Stock() {
               {/* <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                 <span>{prod.categoria_nombre || 'General'}</span>
                 {prod.sub_categoria_nombre && <span>· {prod.sub_categoria_nombre}</span>}
-                {prod.codigo_barra && <span className="font-mono">· SKU: {prod.codigo_barra}</span>}
+                {prod.codigo_barra && <span className="">· SKU: {prod.codigo_barra}</span>}
               </div> */}
             </div>
           )
@@ -407,10 +408,10 @@ export default function Stock() {
               {presentaciones.slice(0, 3).map((p) => (
                 <span
                   key={p.presentacion_id || p.id}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-semibold border border-slate-200/80 dark:border-slate-700"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200/80 dark:border-slate-700"
                 >
                   <span className="uppercase">{p.presentacion_nombre}</span>
-                  {/* <span className="text-teal-600 dark:text-teal-400 font-mono font-bold">x{p.multiplica_por || 1}</span> */}
+                  {/* <span className="text-teal-600 dark:text-teal-400  font-bold">x{p.multiplica_por || 1}</span> */}
                 </span>
               ))}
               {presentaciones.length > 3 && (
@@ -439,7 +440,7 @@ export default function Stock() {
         header: 'Mínimo',
         size: 85,
         cell: ({ row }) => (
-          <span className="block text-center font-mono text-xs text-slate-500 dark:text-slate-400">
+          <span className="block text-center  text-xs text-slate-500 dark:text-slate-400">
             {Number(row.original.stock_minimo || 0)}
           </span>
         )
@@ -466,7 +467,7 @@ export default function Stock() {
           return (
             <div className="flex justify-end">
               <span
-                className={`px-2.5 py-1 rounded-lg border font-mono text-xs font-black transition-transform hover:scale-105 cursor-pointer ${badgeCls}`}
+                className={`px-2.5 py-1 rounded-lg border  text-xs font-black transition-transform hover:scale-105 cursor-pointer ${badgeCls}`}
                 title="Stock total base del producto."
               >
                 {saldo} {prod.unidad_medida_id || 'NIU'}
@@ -544,10 +545,9 @@ export default function Stock() {
         cell: ({ row }) => {
           const f = row.original.updated_at
           if (!f) return <span className="text-slate-400 text-xs block text-center">-</span>
-          const d = new Date(f)
           return (
-            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 block text-center">
-              {d.toLocaleDateString('es-PE')} {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <span className=" text-[11px] text-slate-500 dark:text-slate-400 block text-center whitespace-nowrap">
+              {formatearFechaHora(f)}
             </span>
           )
         }
@@ -651,20 +651,20 @@ export default function Stock() {
                       {/* Factor de conversión */}
                       <div className="inline-flex items-center gap-1.5 px-2 py-1 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/40 rounded-lg text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
                         <span>Factor:</span>
-                        <strong className="font-mono">x{pres.multiplica_por || 1} {pres.unidad_medida_id || prod.unidad_medida_id}</strong>
+                        <strong className="">x{pres.multiplica_por || 1} {pres.unidad_medida_id || prod.unidad_medida_id}</strong>
                       </div>
 
                       {/* Precios: Costo y Venta */}
                       {/* <div className="grid grid-cols-2 gap-2 mt-2">
                         <div className="bg-slate-50 dark:bg-slate-900/50 p-2 border border-slate-300 dark:border-slate-700/60 rounded-lg">
                           <span className="text-[9px] uppercase font-bold text-slate-400 block">P. Costo</span>
-                          <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+                          <span className=" text-xs font-semibold text-slate-600 dark:text-slate-300">
                             {formatCurrency(Number(pres.precio_costo || 0))}
                           </span>
                         </div>
                         <div className="bg-slate-50 dark:bg-slate-900/50 p-2 border border-slate-300 dark:border-slate-700/60 rounded-lg">
                           <span className="text-[9px] uppercase font-bold text-slate-400 block">P. Venta</span>
-                          <span className="font-mono text-xs font-black text-slate-900 dark:text-white">
+                          <span className=" text-xs font-black text-slate-900 dark:text-white">
                             {formatCurrency(Number(pres.precio_venta || 0))}
                           </span>
                         </div>
@@ -675,7 +675,7 @@ export default function Stock() {
                     <div className="mt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between gap-2">
                       <div>
                         <span className="text-[9px] uppercase font-bold text-slate-400 block">Stock Disponible</span>
-                        <span className={`font-mono text-sm font-black ${isNeg
+                        <span className={` text-sm font-black ${isNeg
                           ? 'text-rose-600 dark:text-rose-400'
                           : isZero
                             ? 'text-slate-400'

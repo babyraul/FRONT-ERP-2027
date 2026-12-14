@@ -24,6 +24,7 @@ import {
 import Can from '../../../components/ui/Can.jsx'
 import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 export default function Usuarios() {
   const [usuarios, setUsuarios] = useState([])
@@ -145,7 +146,7 @@ export default function Usuarios() {
       Privilegios: u.es_super_admin ? 'Super Admin' : 'Estándar',
       Estado: u.activo ? 'Activo' : 'Inactivo',
       Teléfono: u.telefono || '',
-      'Última Actividad': u.last_activity_at ? new Date(u.last_activity_at).toLocaleString() : '-'
+      'Última Actividad': formatearFechaHora(u.last_activity_at)
     }))
     exportToExcel(data, 'usuarios', 'Usuarios')
     toast.success('Archivo descargado', 'El listado de usuarios se ha exportado correctamente a Excel.')
@@ -170,7 +171,7 @@ export default function Usuarios() {
       header: 'Usuario (Login)',
       size: 160,
       cell: info => (
-        <span className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md">
+        <span className=" text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-md">
           {info.getValue()}
         </span>
       )
@@ -207,8 +208,8 @@ export default function Usuarios() {
       cell: info => {
         const val = info.getValue()
         return val ? (
-          <span className="text-xs text-slate-600 dark:text-slate-400 font-mono">
-            {new Date(val).toLocaleString()}
+          <span className="text-xs text-slate-600 dark:text-slate-400 ">
+            {formatearFechaHora(val)}
           </span>
         ) : (
           <span className="text-xs text-slate-400 italic">-</span>
@@ -324,10 +325,10 @@ export default function Usuarios() {
               type="button"
               onClick={() => setEstadoFiltro(f.id)}
               className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
-                  ? f.id === 'inactivos'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                ? f.id === 'inactivos'
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >
               {f.label}

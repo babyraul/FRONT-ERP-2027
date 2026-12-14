@@ -538,7 +538,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                 placeholder="Buscar distrito, provincia o código..."
                 className={inputCls}
               />
-              {ubigeoPartida && <span className="text-[10px] font-mono text-emerald-600">Código seleccionado: {ubigeoPartida}</span>}
+              {ubigeoPartida && <span className="text-[10px]  text-emerald-600">Código seleccionado: {ubigeoPartida}</span>}
               {ubigeoTarget === 'partida' && ubigeoResults.length > 0 && (
                 <div className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
                   {ubigeoResults.map((u) => (
@@ -548,7 +548,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                       onClick={() => handlePickUbigeo(u)}
                       className="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
-                      <span className="font-mono font-bold">{u.codigo}</span> · {u.departamento} - {u.provincia} - {u.distrito}
+                      <span className=" font-bold">{u.codigo}</span> · {u.departamento} - {u.provincia} - {u.distrito}
                     </button>
                   ))}
                 </div>
@@ -577,7 +577,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                 placeholder="Buscar distrito, provincia o código..."
                 className={inputCls}
               />
-              {ubigeoLlegada && <span className="text-[10px] font-mono text-emerald-600">Código seleccionado: {ubigeoLlegada}</span>}
+              {ubigeoLlegada && <span className="text-[10px]  text-emerald-600">Código seleccionado: {ubigeoLlegada}</span>}
               {ubigeoTarget === 'llegada' && ubigeoResults.length > 0 && (
                 <div className="absolute z-30 left-0 right-0 mt-1 max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
                   {ubigeoResults.map((u) => (
@@ -587,7 +587,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                       onClick={() => handlePickUbigeo(u)}
                       className="w-full text-left px-3 py-2 text-xs hover:bg-teal-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
-                      <span className="font-mono font-bold">{u.codigo}</span> · {u.departamento} - {u.provincia} - {u.distrito}
+                      <span className=" font-bold">{u.codigo}</span> · {u.departamento} - {u.provincia} - {u.distrito}
                     </button>
                   ))}
                 </div>
@@ -619,11 +619,10 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                   key={m.id}
                   type="button"
                   onClick={() => setModalidadTransporte(m.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                    modalidadTransporte === m.id
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${modalidadTransporte === m.id
                       ? 'bg-[#01a59c] text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                    }`}
                 >
                   {m.label}
                 </button>
@@ -941,9 +940,9 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                       <td className="px-3 py-2">{idx + 1}</td>
                       <td className="px-3 py-2 font-semibold">{it.producto_nombre}</td>
                       <td className="px-3 py-2">{it.presentacion_nombre}</td>
-                      <td className="px-3 py-2 font-mono">{it.codigo_lote || '-'}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold">{Number(it.cantidad).toFixed(2)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{Number(it.peso_total || 0).toFixed(2)}</td>
+                      <td className="px-3 py-2 ">{it.codigo_lote || '-'}</td>
+                      <td className="px-3 py-2 text-right  font-bold">{Number(it.cantidad).toFixed(2)}</td>
+                      <td className="px-3 py-2 text-right ">{Number(it.peso_total || 0).toFixed(2)}</td>
                       <td className="px-3 py-2 text-center">
                         <button
                           type="button"

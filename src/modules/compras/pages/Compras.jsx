@@ -22,6 +22,7 @@ import AnularCompraModal from '../components/AnularCompraModal.jsx'
 import { ImportarSireModal, ConciliarSireModal } from '../components/SireModals.jsx'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const getInicioMesStr = () => {
   const hoy = new Date()
@@ -162,7 +163,7 @@ export default function Compras() {
         Tipo: s.tipo_comprobante,
         Serie: s.serie,
         Correlativo: s.correlativo,
-        Emisión: String(s.fecha_emision || '').slice(0, 10),
+        Emisión: formatearFechaHora(s.fecha_emision),
         Moneda: s.moneda,
         Neto: Number(s.monto_neto || 0).toFixed(2),
         IGV: Number(s.monto_igv || 0).toFixed(2),
@@ -179,7 +180,7 @@ export default function Compras() {
         return
       }
       const rows = auditoriaRows.map((a) => ({
-        Fecha: new Date(a.created_at).toLocaleString('es-PE'),
+        Fecha: formatearFechaHora(a.created_at),
         Acción: a.accion,
         Usuario: a.usuario_nombre || '-',
         'Estado Ant.': a.estado_anterior || '-',
@@ -195,7 +196,7 @@ export default function Compras() {
       return
     }
     const rows = filteredCompras.map((c) => ({
-      Emisión: String(c.fecha_emision || '').slice(0, 10),
+      Emisión: formatearFechaHora(c.fecha_emision),
       Tipo: c.tipo_comprobante_id,
       Comprobante: `${c.serie}-${c.correlativo}`,
       Origen: c.tipo_origen,
@@ -260,7 +261,7 @@ export default function Compras() {
           const c = row.original
           return (
             <div className="flex flex-col">
-              <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+              <span className=" font-bold text-xs text-slate-900 dark:text-white">
                 {c.tipo_comprobante_id} · {c.serie}-{c.correlativo}
               </span>
               <span className="text-[10px] text-slate-500">
@@ -274,7 +275,7 @@ export default function Compras() {
         accessorKey: 'fecha_emision',
         header: 'Emisión',
         cell: ({ row }) => (
-          <span className="font-mono text-xs">{String(row.original.fecha_emision || '').slice(0, 10)}</span>
+          <span className=" text-xs">{formatearFechaHora(row.original.fecha_emision)}</span>
         ),
       },
       {
@@ -285,7 +286,7 @@ export default function Compras() {
             <span className="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate">
               {row.original.proveedor_razon_social || '-'}
             </span>
-            <span className="text-[10px] text-slate-500 font-mono">{row.original.proveedor_ruc || ''}</span>
+            <span className="text-[10px] text-slate-500 ">{row.original.proveedor_ruc || ''}</span>
           </div>
         ),
       },
@@ -296,11 +297,11 @@ export default function Compras() {
           const c = row.original
           return (
             <div className="text-right">
-              <div className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+              <div className=" font-bold text-xs text-slate-900 dark:text-white">
                 {c.id_moneda || 'PEN'} {Number(c.total || 0).toFixed(2)}
               </div>
               {c.aplica_detraccion && (
-                <div className="text-[10px] font-mono text-amber-600">
+                <div className="text-[10px]  text-amber-600">
                   Detr: -{Number(c.monto_detraccion || 0).toFixed(2)}
                 </div>
               )}
@@ -434,7 +435,7 @@ export default function Compras() {
         cell: ({ row }) => (
           <div className="flex flex-col">
             <span className="font-semibold text-xs">{row.original.proveedor_nombre}</span>
-            <span className="text-[10px] font-mono text-slate-500">{row.original.proveedor_ruc}</span>
+            <span className="text-[10px]  text-slate-500">{row.original.proveedor_ruc}</span>
           </div>
         ),
       },
@@ -443,7 +444,7 @@ export default function Compras() {
         header: 'Comprobante',
         accessorFn: (r) => `${r.tipo_comprobante} ${r.serie}-${r.correlativo}`,
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-bold">
+          <span className=" text-xs font-bold">
             {row.original.tipo_comprobante} · {row.original.serie}-{row.original.correlativo}
           </span>
         ),
@@ -451,13 +452,13 @@ export default function Compras() {
       {
         accessorKey: 'fecha_emision',
         header: 'Emisión',
-        cell: ({ row }) => <span className="font-mono text-xs">{String(row.original.fecha_emision || '').slice(0, 10)}</span>,
+        cell: ({ row }) => <span className=" text-xs">{formatearFechaHora(row.original.fecha_emision)}</span>,
       },
       {
         accessorKey: 'monto_total',
         header: 'Total SUNAT',
         cell: ({ row }) => (
-          <div className="text-right font-mono font-bold text-xs">
+          <div className="text-right  font-bold text-xs">
             {row.original.moneda} {Number(row.original.monto_total || 0).toFixed(2)}
           </div>
         ),
@@ -489,7 +490,7 @@ export default function Compras() {
         accessorKey: 'created_at',
         header: 'Fecha / Hora',
         cell: ({ row }) => (
-          <span className="font-mono text-xs">{new Date(row.original.created_at).toLocaleString('es-PE')}</span>
+          <span className=" text-xs">{formatearFechaHora(row.original.created_at)}</span>
         ),
       },
       {
@@ -626,11 +627,10 @@ export default function Compras() {
                   key={t.key}
                   type="button"
                   onClick={() => setTab(t.key)}
-                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${
-                    tab === t.key
+                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === t.key
                       ? 'bg-[#01a59c] text-white'
                       : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                    }`}
                 >
                   {t.label}
                 </button>
@@ -646,7 +646,7 @@ export default function Compras() {
                   value={periodoSire}
                   onChange={(e) => setPeriodoSire(e.target.value.replace(/\D/g, ''))}
                   placeholder="202612"
-                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-[#01a59c]"
+                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs  font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-[#01a59c]"
                 />
               </div>
             )}

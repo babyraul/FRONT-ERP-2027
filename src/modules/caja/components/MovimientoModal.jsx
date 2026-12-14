@@ -192,7 +192,7 @@ export default function MovimientoModal({
           </div>
 
           <div className="text-right">
-            <span className={`text-2xl font-black font-mono tracking-tight ${tipoMovimiento === 'INGRESO'
+            <span className={`text-2xl font-black  tracking-tight ${tipoMovimiento === 'INGRESO'
               ? 'text-emerald-600 dark:text-emerald-400'
               : 'text-rose-600 dark:text-rose-400'
               }`}>
@@ -245,7 +245,7 @@ export default function MovimientoModal({
                           placeholder="0"
                           value={cantidades[b.valor] ?? ''}
                           onChange={(e) => handleCantidadChange(b.valor, e.target.value)}
-                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded-md text-center font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 outline-none focus:ring-1 focus:ring-blue-500 transition-all"
+                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded-md text-center  font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 outline-none focus:ring-1 focus:ring-blue-500 transition-all"
                         />
                       </div>
 
@@ -285,11 +285,11 @@ export default function MovimientoModal({
                           placeholder="0"
                           value={cantidades[m.valor] ?? ''}
                           onChange={(e) => handleCantidadChange(m.valor, e.target.value)}
-                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded-md text-center font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 outline-none focus:ring-1 focus:ring-blue-500 transition-all"
+                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded-md text-center  font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 outline-none focus:ring-1 focus:ring-blue-500 transition-all"
                         />
                       </div>
 
-                      <div className="w-20 text-right font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">
+                      <div className="w-20 text-right  font-bold text-slate-800 dark:text-slate-200 text-xs">
                         S/ {item.subtotal.toFixed(2)}
                       </div>
                     </div>

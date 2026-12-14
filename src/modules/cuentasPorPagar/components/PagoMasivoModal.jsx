@@ -55,19 +55,19 @@ export default function PagoMasivoModal({ isOpen, onClose, selectedCuentas = [],
       results.forEach((res) => {
         if (!res?.success || !res.data) return
         const cta = res.data
-        ;(cta.detalles || [])
-          .filter((d) => d.estado === 'PENDIENTE')
-          .forEach((d) => {
-            cuotasPendientes.push({
-              cuenta_por_pagar_id: cta.id,
-              detalle_id: d.id,
-              origen: cta.origen,
-              numero_cuota: d.numero_cuota,
-              subcuota: d.subcuota,
-              fecha_programada: String(d.fecha_programada || '').slice(0, 10),
-              monto: Number(d.monto_visual ?? (Number(d.monto || 0) / 100))
+          ; (cta.detalles || [])
+            .filter((d) => d.estado === 'PENDIENTE')
+            .forEach((d) => {
+              cuotasPendientes.push({
+                cuenta_por_pagar_id: cta.id,
+                detalle_id: d.id,
+                origen: cta.origen,
+                numero_cuota: d.numero_cuota,
+                subcuota: d.subcuota,
+                fecha_programada: String(d.fecha_programada || '').slice(0, 10),
+                monto: Number(d.monto_visual ?? (Number(d.monto || 0) / 100))
+              })
             })
-          })
       })
       setItems(cuotasPendientes)
       setLoadingItems(false)
@@ -164,9 +164,9 @@ export default function PagoMasivoModal({ isOpen, onClose, selectedCuentas = [],
                 items.map((it) => (
                   <tr key={it.detalle_id}>
                     <td className="p-2 font-semibold">{it.origen}</td>
-                    <td className="p-2 text-center font-mono">#{it.numero_cuota}{it.subcuota ? `.${it.subcuota}` : ''}</td>
-                    <td className="p-2 text-center font-mono">{it.fecha_programada}</td>
-                    <td className="p-2 text-right font-mono font-bold">S/ {Number(it.monto).toFixed(2)}</td>
+                    <td className="p-2 text-center ">#{it.numero_cuota}{it.subcuota ? `.${it.subcuota}` : ''}</td>
+                    <td className="p-2 text-center ">{it.fecha_programada}</td>
+                    <td className="p-2 text-right  font-bold">S/ {Number(it.monto).toFixed(2)}</td>
                   </tr>
                 ))
               )}
@@ -236,7 +236,7 @@ export default function PagoMasivoModal({ isOpen, onClose, selectedCuentas = [],
                   value={numeroOperacion}
                   onChange={(e) => setNumeroOperacion(e.target.value)}
                   placeholder="Ej. OP-009812"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                 />
               </div>
             </div>
@@ -255,7 +255,7 @@ export default function PagoMasivoModal({ isOpen, onClose, selectedCuentas = [],
                   value={nuevoBancoCuenta}
                   onChange={(e) => setNuevoBancoCuenta(e.target.value)}
                   placeholder="N° de Cuenta"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                 />
               </div>
             )}

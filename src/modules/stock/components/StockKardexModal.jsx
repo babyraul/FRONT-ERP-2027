@@ -178,7 +178,7 @@ export default function StockKardexModal({
         cell: (info) => {
           const val = info.getValue()
           return (
-            <span className="font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+            <span className=" text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
               {val ? new Date(val).toLocaleString('es-PE') : '-'}
             </span>
           )
@@ -197,7 +197,7 @@ export default function StockKardexModal({
         accessorKey: 'documento',
         header: 'Documento',
         cell: (info) => (
-          <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-100 whitespace-nowrap">
+          <span className=" font-bold text-xs text-slate-800 dark:text-slate-100 whitespace-nowrap">
             {info.getValue() || '-'}
           </span>
         )
@@ -238,7 +238,7 @@ export default function StockKardexModal({
         accessorKey: 'cantidad',
         header: 'Cant.',
         cell: (info) => (
-          <span className="font-mono font-semibold text-xs text-right block">
+          <span className=" font-semibold text-xs text-right block">
             {info.getValue()}
           </span>
         )
@@ -247,7 +247,7 @@ export default function StockKardexModal({
         accessorKey: 'multiplica_por',
         header: 'Factor',
         cell: (info) => (
-          <span className="font-mono text-xs text-slate-400 text-right block">
+          <span className=" text-xs text-slate-400 text-right block">
             x{info.getValue() || 1}
           </span>
         )
@@ -261,7 +261,7 @@ export default function StockKardexModal({
           const val = info.getValue()
           return (
             <span
-              className={`font-mono font-bold text-xs text-right block ${esEntrada
+              className={` font-bold text-xs text-right block ${esEntrada
                 ? 'text-emerald-600 dark:text-emerald-400'
                 : 'text-rose-600 dark:text-rose-400'
                 }`}
@@ -279,7 +279,7 @@ export default function StockKardexModal({
           return (
             <div className="text-right">
               <span
-                className={`font-mono font-bold text-xs px-2 py-0.5 rounded ${saldoNum < 0
+                className={` font-bold text-xs px-2 py-0.5 rounded ${saldoNum < 0
                   ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
                   : 'text-slate-900 dark:text-white'
                   }`}
@@ -512,7 +512,7 @@ export default function StockKardexModal({
                     required
                     value={cantidadAjuste}
                     onChange={(e) => setCantidadAjuste(e.target.value)}
-                    className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-xs"
+                    className="w-full py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold text-xs"
                   />
                 </div>
 

@@ -32,6 +32,7 @@ import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const STORAGE_KEY_TIME_RANGE = 'list-vales-time-range'
 
@@ -336,7 +337,7 @@ export default function Vales() {
 
       return {
         'Cliente / Razón Social': v.cliente_nombre || 'VARIOS',
-        'Fecha Emisión': v.fecha_emision ? new Date(v.fecha_emision).toLocaleString('es-PE') : (v.created_at || ''),
+        'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
         'Sucursal': v.sucursal_nombre || 'Principal',
         'Estado': (v.estado || 'EMITIDO').toUpperCase(),
         'Tipo Comprobante': 'VALE',
@@ -477,7 +478,7 @@ export default function Vales() {
               {row.original.cliente_nombre || 'VARIOS'}
             </span>
             {row.original.cliente_numero_documento && (
-              <span className="text-[12px] font-mono text-slate-500">
+              <span className="text-[12px]  text-slate-500">
                 {row.original.cliente_numero_documento}
               </span>
             )}
@@ -491,14 +492,13 @@ export default function Vales() {
         cell: ({ row }) => {
           const fechaVal = row.original.fecha_emision || row.original.created_at
           if (!fechaVal) return <span className="text-slate-400">-</span>
-          const d = new Date(fechaVal)
           return (
-            <span className="text-xs font-mono text-slate-700 dark:text-slate-300">
-              {d.toLocaleDateString('es-PE')} {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <span className="text-xs  text-slate-700 dark:text-slate-300 whitespace-nowrap">
+              {formatearFechaHora(fechaVal)}
             </span>
           )
         },
-        size: 140
+        size: 165
       },
       {
         id: 'serieCorrelativo',
@@ -525,12 +525,12 @@ export default function Vales() {
 
           if (!serie && !correlativo) {
             return (
-              <span className="font-mono text-xs text-slate-400 text-center block">-</span>
+              <span className=" text-xs text-slate-400 text-center block">-</span>
             )
           }
 
           return (
-            <span className="font-mono text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
+            <span className=" text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
               {serie && <span className="font-bold">{serie}</span>}
               {serie && correlativo && <span className="text-slate-400">-</span>}
               {correlativo && <span>{correlativo}</span>}
@@ -543,7 +543,7 @@ export default function Vales() {
         accessorKey: 'placa',
         header: 'Alias/Placa',
         cell: ({ row }) => (
-          <span className="font-mono text-xs text-slate-600 dark:text-slate-300 text-center block">
+          <span className=" text-xs text-slate-600 dark:text-slate-300 text-center block">
             {row.original.placa || '-'}
           </span>
         ),
@@ -559,7 +559,7 @@ export default function Vales() {
         cell: ({ row }) => {
           const val = Number(row.original.total || row.original.total_venta || 0)
           return (
-            <div className="text-right font-mono text-xs font-bold text-slate-900 dark:text-white">
+            <div className="text-right  text-xs font-bold text-slate-900 dark:text-white">
               S/ {val.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           )
@@ -585,7 +585,7 @@ export default function Vales() {
       //   accessorKey: 'moneda',
       //   header: 'Moneda',
       //   cell: ({ row }) => (
-      //     <span className="font-mono text-xs text-slate-600 dark:text-slate-400 text-center block">
+      //     <span className=" text-xs text-slate-600 dark:text-slate-400 text-center block">
       //       {row.original.moneda || 'PEN'}
       //     </span>
       //   ),
@@ -626,7 +626,7 @@ export default function Vales() {
               formatted = `S/ ${tot.toFixed(2)}`
             }
             return (
-              <div className="text-center font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">
+              <div className="text-center  text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">
                 {formatted}
               </div>
             )

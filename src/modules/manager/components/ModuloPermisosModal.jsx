@@ -164,7 +164,7 @@ export default function ModuloPermisosModal({
             <span className="font-semibold text-teal-600 dark:text-teal-400">
               {modulo.nombre}
             </span>{' '}
-            <code className="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300 font-mono">
+            <code className="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-600 dark:text-slate-300 ">
               {modulo.codigo}
             </code>
           </>
@@ -181,7 +181,7 @@ export default function ModuloPermisosModal({
           <div>
             <p className="font-semibold text-sm">Permisos Especiales y Convención</p>
             <p className="mt-0.5 text-purple-700 dark:text-purple-300">
-              Los permisos que no terminan en <code className="font-mono bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.ver</code>, <code className="font-mono bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.crear</code>, <code className="font-mono bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.editar</code> o <code className="font-mono bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.eliminar</code> se clasifican automáticamente como <strong>Especiales</strong> y se muestran en la columna morada del gestor de Roles.
+              Los permisos que no terminan en <code className=" bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.ver</code>, <code className=" bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.crear</code>, <code className=" bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.editar</code> o <code className=" bg-purple-100 dark:bg-purple-900/60 px-1 rounded">.eliminar</code> se clasifican automáticamente como <strong>Especiales</strong> y se muestran en la columna morada del gestor de Roles.
             </p>
           </div>
         </div>
@@ -231,7 +231,7 @@ export default function ModuloPermisosModal({
                     Sufijo del Código *
                   </label>
                   <div className="flex items-center rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 overflow-hidden focus-within:ring-2 focus-within:ring-purple-500">
-                    <span className="px-2.5 py-1.5 text-xs font-mono text-slate-400 bg-slate-100 dark:bg-slate-700 select-none">
+                    <span className="px-2.5 py-1.5 text-xs  text-slate-400 bg-slate-100 dark:bg-slate-700 select-none">
                       {moduloCodigoLower}.
                     </span>
                     <input
@@ -241,10 +241,10 @@ export default function ModuloPermisosModal({
                       placeholder="ver_kardex"
                       value={sufijo}
                       onChange={(e) => setSufijo(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ''))}
-                      className="w-full px-2.5 py-1.5 text-xs bg-transparent focus:outline-none font-mono text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                      className="w-full px-2.5 py-1.5 text-xs bg-transparent focus:outline-none  text-slate-900 dark:text-slate-100 disabled:opacity-60"
                     />
                   </div>
-                  <span className="text-[11px] text-slate-400 mt-0.5 block font-mono">
+                  <span className="text-[11px] text-slate-400 mt-0.5 block ">
                     Código final: {codigoCompleto}
                   </span>
                 </div>
@@ -315,7 +315,7 @@ export default function ModuloPermisosModal({
                       <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">
                         {p.nombre}
                       </span>
-                      <code className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                      <code className="text-[11px]  px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
                         {p.codigo}
                       </code>
                     </div>
@@ -363,10 +363,10 @@ export default function ModuloPermisosModal({
                   key={p.id}
                   className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 text-center"
                 >
-                  <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase font-mono">
+                  <span className="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase ">
                     {action}
                   </span>
-                  <div className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                  <div className="text-[11px]  text-slate-400 truncate mt-0.5">
                     {p.codigo}
                   </div>
                 </div>

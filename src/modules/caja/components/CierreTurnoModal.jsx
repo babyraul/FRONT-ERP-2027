@@ -222,7 +222,7 @@ export default function CierreTurnoModal({
             </div>
           </div>
         )}
-        
+
         {/* Desglose Interactivo de Billetes y Monedas (Opción 1) */}
         <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 overflow-hidden">
           <button
@@ -235,7 +235,7 @@ export default function CierreTurnoModal({
               <span>Arqueo Físico de Billetes y Monedas en Efectivo</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-emerald-600 dark:text-emerald-400 font-black">
+              <span className=" text-emerald-600 dark:text-emerald-400 font-black">
                 S/ {totalArqueoEfectivo.toFixed(2)}
               </span>
               {mostrarArqueoEfectivo ? <ChevronUpIcon className="h-4 w-4 text-slate-400" /> : <ChevronDownIcon className="h-4 w-4 text-slate-400" />}
@@ -262,9 +262,9 @@ export default function CierreTurnoModal({
                           placeholder="0"
                           value={cantidadesArqueo[b.valor] ?? ''}
                           onChange={(e) => handleCantidadArqueoChange(b.valor, e.target.value)}
-                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded text-center font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white outline-none"
+                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded text-center  font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white outline-none"
                         />
-                        <span className="w-16 text-right font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">
+                        <span className="w-16 text-right  font-bold text-slate-800 dark:text-slate-200 text-xs">
                           S/ {item.subtotal.toFixed(2)}
                         </span>
                       </div>
@@ -291,9 +291,9 @@ export default function CierreTurnoModal({
                           placeholder="0"
                           value={cantidadesArqueo[m.valor] ?? ''}
                           onChange={(e) => handleCantidadArqueoChange(m.valor, e.target.value)}
-                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded text-center font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white outline-none"
+                          className="w-16 px-1.5 py-0.5 border border-slate-200 dark:border-slate-700 rounded text-center  font-bold text-xs bg-slate-50 dark:bg-slate-800 focus:bg-white outline-none"
                         />
-                        <span className="w-16 text-right font-mono font-bold text-slate-800 dark:text-slate-200 text-xs">
+                        <span className="w-16 text-right  font-bold text-slate-800 dark:text-slate-200 text-xs">
                           S/ {item.subtotal.toFixed(2)}
                         </span>
                       </div>
@@ -325,10 +325,10 @@ export default function CierreTurnoModal({
               const valorNum = Number(valorActual || 0)
 
               // Buscar monto esperado del sistema para dar contexto visual
-              const totalTurnoItem = Array.isArray(turno.totales) 
+              const totalTurnoItem = Array.isArray(turno.totales)
                 ? turno.totales.find(t => String(t.metodo_pago_id) === String(m.id))
                 : null
-              const montoSistemaEsperado = esEfectivo 
+              const montoSistemaEsperado = esEfectivo
                 ? (turno.efectivo_total_en_caja ?? totalTurnoItem?.monto_sistema ?? 0)
                 : (totalTurnoItem?.monto_sistema ?? 0)
               const diferenciaPreliminar = valorNum - montoSistemaEsperado
@@ -379,21 +379,20 @@ export default function CierreTurnoModal({
                       </div>
                       {puedeVerTotales ? (
                         <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
-                          <span>Sistema: <strong className="font-mono text-slate-600 dark:text-slate-300">S/ {montoSistemaEsperado.toFixed(2)}</strong></span>
+                          <span>Sistema: <strong className=" text-slate-600 dark:text-slate-300">S/ {montoSistemaEsperado.toFixed(2)}</strong></span>
                           {valorActual !== '' && (
-                            <span className={`font-mono text-[10px] font-bold ${
-                              Math.abs(diferenciaPreliminar) < 0.01 
-                                ? 'text-emerald-600 dark:text-emerald-400' 
-                                : diferenciaPreliminar > 0 
-                                  ? 'text-blue-600 dark:text-blue-400' 
+                            <span className={` text-[10px] font-bold ${Math.abs(diferenciaPreliminar) < 0.01
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : diferenciaPreliminar > 0
+                                  ? 'text-blue-600 dark:text-blue-400'
                                   : 'text-rose-600 dark:text-rose-400'
-                            }`}>
+                              }`}>
                               ({diferenciaPreliminar >= 0 ? `+${diferenciaPreliminar.toFixed(2)}` : diferenciaPreliminar.toFixed(2)})
                             </span>
                           )}
                         </div>
                       ) : (
-                        <div className="mt-0.5 text-[11px] text-slate-400 italic font-mono">
+                        <div className="mt-0.5 text-[11px] text-slate-400 italic ">
                           Total del sistema: [Oculto]
                         </div>
                       )}
@@ -403,7 +402,7 @@ export default function CierreTurnoModal({
                   {/* Input de monto declarado con estilo destacado */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs  font-bold text-slate-400">
                         S/
                       </span>
                       <input
@@ -413,7 +412,7 @@ export default function CierreTurnoModal({
                         value={valorActual}
                         onChange={(e) => handleMontoChange(m.id, e.target.value)}
                         placeholder="0.00"
-                        className="w-32 sm:w-36 pl-8 pr-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-right font-mono font-bold text-sm bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600 outline-none transition-all"
+                        className="w-32 sm:w-36 pl-8 pr-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-right  font-bold text-sm bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600 outline-none transition-all"
                       />
                     </div>
                   </div>

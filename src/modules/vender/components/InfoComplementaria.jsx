@@ -18,11 +18,10 @@ export default function InfoComplementaria({
           {saldoPendiente > 0 ? 'Saldo Pendiente:' : 'Vuelto:'}
         </span>
         <span
-          className={`font-mono text-base font-black ${
-            saldoPendiente > 0
+          className={` text-base font-black ${saldoPendiente > 0
               ? 'text-rose-600 dark:text-rose-400'
               : 'text-emerald-700 dark:text-emerald-400'
-          }`}
+            }`}
         >
           {saldoPendiente > 0
             ? `S/. ${saldoPendiente.toFixed(2)}`
@@ -50,7 +49,7 @@ export default function InfoComplementaria({
           value={ordenCompra}
           onChange={(e) => setOrdenCompra(e.target.value)}
           placeholder="N° O/C del cliente..."
-          className="flex-1 bg-transparent border-b border-slate-300 dark:border-slate-700 focus:border-[#01a59c] py-1 text-slate-800 dark:text-slate-200 outline-none transition-colors font-mono"
+          className="flex-1 bg-transparent border-b border-slate-300 dark:border-slate-700 focus:border-[#01a59c] py-1 text-slate-800 dark:text-slate-200 outline-none transition-colors "
         />
       </div>
 
@@ -62,7 +61,7 @@ export default function InfoComplementaria({
           value={guiaRemision}
           onChange={(e) => setGuiaRemision(e.target.value)}
           placeholder="T001-0001234..."
-          className="flex-1 bg-transparent border-b border-slate-300 dark:border-slate-700 focus:border-[#01a59c] py-1 text-slate-800 dark:text-slate-200 outline-none transition-colors font-mono"
+          className="flex-1 bg-transparent border-b border-slate-300 dark:border-slate-700 focus:border-[#01a59c] py-1 text-slate-800 dark:text-slate-200 outline-none transition-colors "
         />
       </div>
     </div>

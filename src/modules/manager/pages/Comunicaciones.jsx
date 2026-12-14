@@ -34,6 +34,7 @@ import { empresaController } from '../controllers/empresa.js'
 import { sucursalController } from '../controllers/sucursal.js'
 import ComunicacionConfigModal from '../components/ComunicacionConfigModal.jsx'
 import EnviarPruebaWhatsappModal from '../components/EnviarPruebaWhatsappModal.jsx'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const ENVIO_STATUS_OPTIONS = [
   { value: '', label: 'Todos los estados' },
@@ -57,16 +58,7 @@ const ENVIO_BADGE_MAP = {
 }
 
 function formatDateTime(val) {
-  if (!val) return '—'
-  const date = new Date(val)
-  if (Number.isNaN(date.getTime())) return String(val)
-  return date.toLocaleString('es-PE', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  return formatearFechaHora(val, '—')
 }
 
 export function Comunicaciones() {
@@ -453,7 +445,7 @@ export function Comunicaciones() {
           return (
             <div className="flex flex-col">
               <span className="font-medium text-slate-700 dark:text-slate-200">{alc.label}</span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 ">
                 {alc.tipo}
                 {alc.sublabel ? ` · ${alc.sublabel}` : ''}
               </span>
@@ -470,7 +462,7 @@ export function Comunicaciones() {
             <span className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 truncate" title={row.original.url}>
               {row.original.url}
             </span>
-            <span className="text-[11px] text-slate-500 font-mono">
+            <span className="text-[11px] text-slate-500 ">
               Key: {row.original.apikey_enmascarada || '****'}
             </span>
           </div>
@@ -558,7 +550,7 @@ export function Comunicaciones() {
         header: 'Destinatario',
         accessorKey: 'destinatario_whatsapp',
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-100">
+          <span className=" text-xs font-semibold text-slate-800 dark:text-slate-100">
             +{row.original.destinatario_whatsapp || '—'}
           </span>
         ),
@@ -612,7 +604,7 @@ export function Comunicaciones() {
         header: 'Intentos',
         accessorKey: 'numero_intento',
         cell: (info) => (
-          <div className="text-center font-mono text-xs text-slate-600 dark:text-slate-300">
+          <div className="text-center  text-xs text-slate-600 dark:text-slate-300">
             {info.getValue() ?? 0}
           </div>
         ),
@@ -736,22 +728,20 @@ export function Comunicaciones() {
           <button
             type="button"
             onClick={() => setActiveSection('instancias')}
-            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeSection === 'instancias'
+            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${activeSection === 'instancias'
                 ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             Instancias y Plantillas ({configs.length})
           </button>
           <button
             type="button"
             onClick={() => setActiveSection('envios')}
-            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-              activeSection === 'envios'
+            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${activeSection === 'envios'
                 ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-            }`}
+              }`}
           >
             Monitor de Envíos ({envios.length})
           </button>
@@ -773,13 +763,12 @@ export function Comunicaciones() {
                     key={f.id}
                     type="button"
                     onClick={() => setEstadoFiltro(f.id)}
-                    className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                      estadoFiltro === f.id
+                    className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                         ? f.id === 'inactivos'
                           ? 'bg-rose-600 text-white shadow-xs'
                           : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
                         : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
-                    }`}
+                      }`}
                   >
                     {f.label}
                   </button>
@@ -952,7 +941,7 @@ export function Comunicaciones() {
             {envioDetalle.proveedor_referencia && (
               <div className="text-xs">
                 <span className="text-slate-500 dark:text-slate-400 block">ID Referencia Evolution API</span>
-                <span className="font-mono text-slate-700 dark:text-slate-300 break-all">
+                <span className=" text-slate-700 dark:text-slate-300 break-all">
                   {envioDetalle.proveedor_referencia}
                 </span>
               </div>

@@ -87,19 +87,19 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
               </div>
               <div>
                 <span className="text-slate-400 block">Plazo / Cuotas</span>
-                <span className="font-bold font-mono">{cuenta.cant_dias_credito}d / {cuenta.cant_cuotas}</span>
+                <span className="font-bold ">{cuenta.cant_dias_credito}d / {cuenta.cant_cuotas}</span>
               </div>
               <div>
                 <span className="text-slate-400 block">Monto Total</span>
-                <span className="font-mono font-bold">S/ {Number(cuenta.monto_total_visual || 0).toFixed(2)}</span>
+                <span className=" font-bold">S/ {Number(cuenta.monto_total_visual || 0).toFixed(2)}</span>
               </div>
               <div>
                 <span className="text-slate-400 block">Cobrado</span>
-                <span className="font-mono font-bold text-emerald-600">S/ {Number(cuenta.monto_cobrado_visual || 0).toFixed(2)}</span>
+                <span className=" font-bold text-emerald-600">S/ {Number(cuenta.monto_cobrado_visual || 0).toFixed(2)}</span>
               </div>
               <div>
                 <span className="text-slate-400 block">Saldo Pendiente</span>
-                <span className="font-mono font-black text-rose-600">S/ {Number(cuenta.saldo_pendiente_visual || 0).toFixed(2)}</span>
+                <span className=" font-black text-rose-600">S/ {Number(cuenta.saldo_pendiente_visual || 0).toFixed(2)}</span>
               </div>
             </div>
 
@@ -159,9 +159,9 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
                         <td className="p-2.5 text-center font-bold">
                           #{d.numero_cuota}{d.subcuota ? `.${d.subcuota}` : ''}
                         </td>
-                        <td className="p-2.5 text-center font-mono">{String(d.fecha_programada || '').slice(0, 10)}</td>
-                        <td className="p-2.5 text-right font-mono font-bold">S/ {Number(d.monto_visual || 0).toFixed(2)}</td>
-                        <td className="p-2.5 text-right font-mono text-emerald-600 font-bold">
+                        <td className="p-2.5 text-center ">{String(d.fecha_programada || '').slice(0, 10)}</td>
+                        <td className="p-2.5 text-right  font-bold">S/ {Number(d.monto_visual || 0).toFixed(2)}</td>
+                        <td className="p-2.5 text-right  text-emerald-600 font-bold">
                           S/ {Number(d.monto_cobrado_visual || 0).toFixed(2)}
                         </td>
                         <td className="p-2.5 text-center">
@@ -216,11 +216,11 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
                       const aud = a.aud || a
                       return (
                         <tr key={aud.id || idx}>
-                          <td className="p-2.5 font-mono">{new Date(aud.created_at).toLocaleString('es-PE')}</td>
+                          <td className="p-2.5 ">{new Date(aud.created_at).toLocaleString('es-PE')}</td>
                           <td className="p-2.5 font-bold">{aud.accion}</td>
                           <td className="p-2.5">{a.usuario_nombre || '-'}</td>
-                          <td className="p-2.5 text-right font-mono">S/ {(Number(aud.monto_afectado || 0) / 100).toFixed(2)}</td>
-                          <td className="p-2.5 text-right font-mono font-bold">S/ {(Number(aud.saldo_nuevo || 0) / 100).toFixed(2)}</td>
+                          <td className="p-2.5 text-right ">S/ {(Number(aud.monto_afectado || 0) / 100).toFixed(2)}</td>
+                          <td className="p-2.5 text-right  font-bold">S/ {(Number(aud.saldo_nuevo || 0) / 100).toFixed(2)}</td>
                           <td className="p-2.5">{aud.motivo || '-'}</td>
                         </tr>
                       )

@@ -155,15 +155,15 @@ export default function AperturaTurnoModal({
                     disabled={!isAvailable}
                     onClick={() => setSelectedIden(c.identificador_caja)}
                     className={`text-left p-3.5 rounded-xl border-2 transition-all relative ${isSelected
-                        ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-500 shadow-sm'
-                        : isAvailable
-                          ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer'
-                          : 'border-slate-200/50 dark:border-slate-800/50 bg-slate-100/60 dark:bg-slate-800/30 opacity-70 cursor-not-allowed'
+                      ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-500 shadow-sm'
+                      : isAvailable
+                        ? 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer'
+                        : 'border-slate-200/50 dark:border-slate-800/50 bg-slate-100/60 dark:bg-slate-800/30 opacity-70 cursor-not-allowed'
                       }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-sm text-slate-900 dark:text-white px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-md">
+                        <span className=" font-bold text-sm text-slate-900 dark:text-white px-2 py-0.5 bg-slate-100 dark:bg-slate-800 rounded-md">
                           {c.identificador_caja}
                         </span>
                         <span className="text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
@@ -221,7 +221,7 @@ export default function AperturaTurnoModal({
                 value={montoApertura}
                 onChange={(e) => setMontoApertura(e.target.value)}
                 placeholder="0.00"
-                className="input-field pl-9 text-base font-bold font-mono text-slate-900 dark:text-white"
+                className="input-field pl-9 text-base font-bold  text-slate-900 dark:text-white"
               />
             </div>
           </div>

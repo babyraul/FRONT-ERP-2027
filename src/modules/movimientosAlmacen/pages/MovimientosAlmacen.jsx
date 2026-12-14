@@ -27,6 +27,7 @@ import { usePermission } from '../../../hooks/usePermission'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useAuthStore } from '../../../store/useAuthStore'
 import { toast } from '../../../utils/toast'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 import { cajaController } from '../../caja/controllers/caja'
 import { movalmacenController } from '../controllers/movalmacen'
 import MovimientoIngresoModal from '../components/MovimientoIngresoModal.jsx'
@@ -440,7 +441,7 @@ export default function MovimientosAlmacen() {
         }
       },
       { accessorKey: 'numero', header: 'Código' },
-      { accessorKey: 'fecha_movimiento', header: 'Fecha Mov.', cell: ({ row }) => String(row.original.fecha_movimiento || '').slice(0, 10) },
+      { accessorKey: 'fecha_movimiento', header: 'Fecha Mov.', cell: ({ row }) => formatearFechaHora(row.original.fecha_movimiento) },
       { accessorKey: 'nro_documento_sunat', header: 'Nro. Doc.', cell: ({ row }) => row.original.nro_documento_sunat || '-' },
       { accessorKey: 'tipo_comprobante_desc', header: 'Tipo Doc.' },
       {
@@ -668,10 +669,10 @@ export default function MovimientosAlmacen() {
                   <div>
                     <span className="text-slate-400 block">Fechas</span>
                     <span className="font-semibold text-slate-800 dark:text-white block">
-                      Mov: {String(head.fecha_movimiento || mov.fecha_movimiento || '').slice(0, 10) || '-'}
+                      Mov: {formatearFechaHora(head.fecha_movimiento || mov.fecha_movimiento)}
                     </span>
                     <span className="text-[11px] text-slate-500 block">
-                      Proc: {fechaProc ? String(fechaProc).replace('T', ' ').slice(0, 19) : '-'}
+                      Proc: {formatearFechaHora(fechaProc)}
                     </span>
                   </div>
                   <div>
@@ -732,7 +733,7 @@ export default function MovimientosAlmacen() {
                               <>
                                 <span className="font-semibold block">{r.codigo_lote}</span>
                                 {r.fecha_vencimiento && (
-                                  <span className="text-[11px] text-slate-400">{String(r.fecha_vencimiento).slice(0, 10)}</span>
+                                  <span className="text-[11px] text-slate-400">{formatearFechaHora(r.fecha_vencimiento)}</span>
                                 )}
                               </>
                             ) : '-'}
@@ -749,7 +750,7 @@ export default function MovimientosAlmacen() {
                             <span className="text-[11px] text-slate-400 block">Tot: S/ {Number(r.total_linea || 0).toFixed(2)}</span>
                           </td>
                           <td className="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">
-                            {r.created_at ? String(r.created_at).replace('T', ' ').slice(0, 19) : '-'}
+                            {formatearFechaHora(r.created_at)}
                           </td>
                         </tr>
                       )

@@ -48,7 +48,7 @@ export default function DetallePreventaModal({
               <span className="font-bold text-sm text-slate-800 dark:text-slate-100 truncate" title={preventa.cliente_nombre}>
                 {preventa.cliente_nombre || preventa.nombre_razon_social || preventa.cliente || 'VARIOS'}
               </span>
-              <span className="font-mono text-slate-500 bg-slate-200/70 dark:bg-slate-700 px-1.5 py-0.5 rounded text-[11px]">
+              <span className=" text-slate-500 bg-slate-200/70 dark:bg-slate-700 px-1.5 py-0.5 rounded text-[11px]">
                 {preventa.cliente_numero_documento || preventa.numero_documento || '99999999'}
               </span>
             </div>
@@ -60,7 +60,7 @@ export default function DetallePreventaModal({
           {/* Alias */}
           <div>
             <span className="text-slate-400 block font-semibold uppercase text-[10px] tracking-wider">Alias / Placa</span>
-            <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200 mt-0.5 inline-block bg-teal-50 dark:bg-teal-950/40 text-[#01a59c] px-2 py-0.5 rounded-lg border border-teal-200/50 dark:border-teal-800/50">
+            <span className=" font-bold text-xs text-slate-800 dark:text-slate-200 mt-0.5 inline-block bg-teal-50 dark:bg-teal-950/40 text-[#01a59c] px-2 py-0.5 rounded-lg border border-teal-200/50 dark:border-teal-800/50">
               {preventa.alias || preventa.placa || '-'}
             </span>
           </div>
@@ -84,11 +84,10 @@ export default function DetallePreventaModal({
           {/* Comprobante */}
           <div>
             <span className="text-slate-400 block font-semibold uppercase text-[10px] tracking-wider">Tipo Documento</span>
-            <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${
-              tipoDoc.includes('factura')
+            <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${tipoDoc.includes('factura')
                 ? 'bg-purple-100 text-purple-800 dark:bg-purple-950/50 dark:text-purple-300'
                 : 'bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300'
-            }`}>
+              }`}>
               {tipoDoc}
             </span>
           </div>
@@ -104,7 +103,7 @@ export default function DetallePreventaModal({
           {/* Total Venta */}
           <div>
             <span className="text-slate-400 block font-semibold uppercase text-[10px] tracking-wider">Total Preventa</span>
-            <span className="font-black text-base text-[#01a59c] mt-0.5 block font-mono">
+            <span className="font-black text-base text-[#01a59c] mt-0.5 block ">
               S/. {total.toFixed(2)}
             </span>
           </div>
@@ -162,15 +161,15 @@ export default function DetallePreventaModal({
               <tfoot className="bg-slate-50 dark:bg-slate-800/60 font-semibold border-t border-slate-200 dark:border-slate-700 text-xs">
                 <tr>
                   <td colSpan={3} className="py-1.5 px-3 text-right text-slate-500">Op. Gravada:</td>
-                  <td className="py-1.5 px-3 text-right font-mono text-slate-800 dark:text-slate-200">S/. {gravado.toFixed(2)}</td>
+                  <td className="py-1.5 px-3 text-right  text-slate-800 dark:text-slate-200">S/. {gravado.toFixed(2)}</td>
                 </tr>
                 <tr>
                   <td colSpan={3} className="py-1.5 px-3 text-right text-slate-500">IGV (18%):</td>
-                  <td className="py-1.5 px-3 text-right font-mono text-slate-800 dark:text-slate-200">S/. {igv.toFixed(2)}</td>
+                  <td className="py-1.5 px-3 text-right  text-slate-800 dark:text-slate-200">S/. {igv.toFixed(2)}</td>
                 </tr>
                 <tr className="border-t border-slate-200 dark:border-slate-700 font-bold text-sm">
                   <td colSpan={3} className="py-2 px-3 text-right text-slate-900 dark:text-white">TOTAL:</td>
-                  <td className="py-2 px-3 text-right font-mono font-black text-[#01a59c]">S/. {total.toFixed(2)}</td>
+                  <td className="py-2 px-3 text-right  font-black text-[#01a59c]">S/. {total.toFixed(2)}</td>
                 </tr>
               </tfoot>
             </table>

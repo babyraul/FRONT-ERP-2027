@@ -171,6 +171,50 @@ export function addDaysIso(dateStr, days) {
 }
 
 /**
+ * Formatea una fecha/hora al estándar de listados: DD/MM/YYYY hh:mm a.m./p.m. (zona horaria America/Lima).
+ * Ejemplo: 14/12/2026 12:51 p.m.
+ * @param {string|Date|number} value
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function formatearFechaHora(value, fallback = '-') {
+  if (!value) return fallback
+
+  let date
+  if (value instanceof Date) {
+    date = value
+  } else {
+    const str = String(value).trim()
+    if (!str) return fallback
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      date = new Date(`${str}T00:00:00-05:00`)
+    } else {
+      date = new Date(str)
+    }
+  }
+
+  if (Number.isNaN(date.getTime())) return fallback
+
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  }).formatToParts(date)
+
+  const map = {}
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value
+  }
+
+  const period = String(map.dayPeriod || '').toLowerCase() === 'am' ? 'a.m.' : 'p.m.'
+  return `${map.day}/${map.month}/${map.year} ${map.hour}:${map.minute} ${period}`
+}
+
+/**
  * Calcula cronograma de cuotas al crédito operando en céntimos enteros (R169).
  */
 export function calcularCronogramaCredito({ totalVisual, cantDiasCredito, cantCuotas, fechaEmision }) {
@@ -227,5 +271,6 @@ export default {
   calcularSubtotalItem,
   getFechaLimaIso,
   addDaysIso,
+  formatearFechaHora,
   calcularCronogramaCredito
 }

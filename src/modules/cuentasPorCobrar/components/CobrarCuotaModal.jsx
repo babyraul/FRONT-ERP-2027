@@ -138,7 +138,7 @@ export default function CobrarCuotaModal({
               max={saldoCuota}
               value={monto}
               onChange={(e) => setMonto(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold text-sm"
             />
           </div>
 
@@ -173,7 +173,7 @@ export default function CobrarCuotaModal({
                 type="date"
                 value={nuevaFechaProgramada}
                 onChange={(e) => setNuevaFechaProgramada(e.target.value)}
-                className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 font-mono"
+                className="px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 "
               />
             </div>
           </div>
@@ -206,7 +206,7 @@ export default function CobrarCuotaModal({
                 value={numeroOperacion}
                 onChange={(e) => setNumeroOperacion(e.target.value)}
                 placeholder="Ej. OP-009812"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
               />
             </div>
           )}
@@ -244,7 +244,7 @@ export default function CobrarCuotaModal({
                   value={nuevoBancoCuenta}
                   onChange={(e) => setNuevoBancoCuenta(e.target.value)}
                   placeholder="N° de Cuenta"
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                 />
               </div>
             )}

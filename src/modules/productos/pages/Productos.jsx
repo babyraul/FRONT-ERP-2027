@@ -288,7 +288,7 @@ export default function Productos() {
             {codigos.map((itemCod) => (
               <span
                 key={itemCod}
-                className="text-xs font-mono text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200/60 dark:border-slate-700 inline-block"
+                className="text-sm font-semibold"
               >
                 {itemCod}
               </span>
@@ -309,25 +309,15 @@ export default function Productos() {
         return (
           <div className="space-y-1 max-w-sm">
             <div className="font-semibold text-slate-800 dark:text-white flex items-center gap-1.5 flex-wrap">
-              <span className="text-sm font-bold">{p.nombre}</span>
+              <span className="text-sm font-bold">{p.nombre} - <label className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 dark:bg-slate-950/70 dark:text-slate-400 border border-slate-300 dark:border-slate-800 shrink-0">
+                {p.unidad_medida_id}
+              </label> </span>
               {p.activo === false && (
-                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-400 border border-rose-300 dark:border-rose-800 shrink-0">
+                <label className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-400 border border-rose-300 dark:border-rose-800 shrink-0">
                   Inactivo / Baja
-                </span>
-              )}
-              {p.unidad_medida_id && (
-                <span className="text-[10px]  px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700">
-                  {p.unidad_medida_id}
-                </span>
+                </label>
               )}
             </div>
-            {p.descripcion ? (
-              <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50 p-1.5 rounded border border-slate-200/50 dark:border-slate-700/50 line-clamp-2" title={p.descripcion}>
-                {p.descripcion}
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-400 italic">Sin descripción adicional</p>
-            )}
           </div>
         )
       }
@@ -447,7 +437,7 @@ export default function Productos() {
               <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400">
               </span>
             ) : (
-              <span className="text-[10px] text-slate-400 ">
+              <span className="text-[10px] text-slate-800 ">
                 Mín: {min}
               </span>
             )}

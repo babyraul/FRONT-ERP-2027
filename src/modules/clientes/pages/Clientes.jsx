@@ -177,7 +177,7 @@ export default function Clientes() {
             <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase ${badgeColor}`}>
               {c.tipo_documento_abreviatura || (c.tipo_documento_id === '6' ? 'RUC' : 'DNI')}
             </span>
-            <span className="font-mono text-xs font-semibold tracking-wider text-slate-800 dark:text-slate-200">
+            <span className=" text-xs font-semibold tracking-wider text-slate-800 dark:text-slate-200">
               {c.numero_documento}
             </span>
           </div>
@@ -244,7 +244,7 @@ export default function Clientes() {
         }
 
         return (
-          <div className="flex flex-col text-xs font-mono">
+          <div className="flex flex-col text-xs ">
             <span className="font-semibold text-slate-700 dark:text-slate-200">
               Límite: S/ {Number(limite_credito).toFixed(2)}
             </span>

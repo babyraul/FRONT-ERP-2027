@@ -117,7 +117,7 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="grid gap-5" noValidate>
             <div>
-              <label htmlFor="login-usuario" className="mb-1.5 block text-xs font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 font-mono">
+              <label htmlFor="login-usuario" className="mb-1.5 block text-xs font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 ">
                 Usuario
               </label>
               <div className="group relative">
@@ -142,7 +142,7 @@ export default function Login() {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 font-mono">
+              <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold tracking-wider uppercase text-slate-600 dark:text-slate-300 ">
                 Contraseña
               </label>
               <div className="group relative">

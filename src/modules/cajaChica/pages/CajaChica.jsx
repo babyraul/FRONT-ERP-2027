@@ -1,14 +1,15 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  ChevronUpDownIcon,
   LockClosedIcon,
-  PlusIcon,
-  PrinterIcon
+  PlusIcon
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
+import { ModalConfirmacion } from '../../../components/ui/ModalConfirmacion.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
@@ -18,6 +19,7 @@ import {
   DuplicateRowButton,
   EditRowButton,
   ExportExcelButton,
+  ExportPdfButton,
   PayRowButton,
   RefreshButton,
   ViewRowButton
@@ -32,21 +34,19 @@ import { cajaChicaController } from '../controllers/cajaChicaController.js'
 import { imprimirHojaRendicion } from '../utils/rendicionPrint.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const getInicioMesStr = () => {
   const hoy = new Date()
   return toDateStr(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
 }
 
-const REVISION_OPTIONS = [
-  { value: 'PENDIENTE_REVISION', label: 'PENDIENTE_REVISION' },
-  { value: 'REVISADO', label: 'REVISADO' },
-  { value: 'OBSERVADO', label: 'OBSERVADO (Con nota)' }
-]
+const TIPOS_REVISABLES = new Set(['EGRESO', 'INGRESO', 'REEMBOLSO', 'DEVOLUCION'])
 
 export default function CajaChica() {
-  const { hasPermission } = usePermission()
+  const { hasPermission, user } = usePermission()
   const canAdmin = hasPermission('caja_chica.administrar')
+  const canEditar = hasPermission('caja_chica.editar')
   const canAperturar = hasPermission('caja_chica.aperturar')
   const canGastar = hasPermission('caja_chica.gastar')
   const canReembolsar = hasPermission('caja_chica.reembolsar')
@@ -81,6 +81,8 @@ export default function CajaChica() {
   const [notaRevision, setNotaRevision] = useState('')
   const [revisando, setRevisando] = useState(false)
   const [sustentoTarget, setSustentoTarget] = useState(null)
+  const [enviarComprasTarget, setEnviarComprasTarget] = useState(null)
+  const [enviandoCompras, setEnviandoCompras] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -153,22 +155,38 @@ export default function CajaChica() {
       cajasOperativas.map((c) => ({
         value: c.id,
         label: `${c.identificador_caja} · ${c.nombre}`,
-        sublabel: `Saldo: ${c.moneda_id === 'USD' ? 'US$' : 'S/'} ${Number(c.monto_actual || 0).toFixed(2)}`
+        sublabel:
+          canVerTotales && c.monto_actual !== null
+            ? `Saldo: ${c.moneda_id === 'USD' ? 'US$' : 'S/'} ${Number(c.monto_actual || 0).toFixed(2)}`
+            : 'Saldo: ••••••'
       })),
-    [cajasOperativas]
+    [cajasOperativas, canVerTotales]
   )
 
   const movimientos = detalle?.movimientos || []
   const vales = detalle?.vales || []
   const arqueos = detalle?.arqueos || []
   const totales = detalle?.totales || []
+  const saldosPorMetodo = detalle?.saldos_por_metodo || cajaActiva?.saldos_por_metodo || []
+  const efectivoDisponible = detalle?.efectivo_disponible ?? null
   const valesPendientes = Number(detalle?.monto_vales_pendientes || 0)
+  const valesPendientesCount = useMemo(
+    () => vales.filter((v) => v.estado === 'ENTREGADO').length,
+    [vales]
+  )
   const puedeVerTotalesEfectivo = detalle?.puede_ver_totales_cierre ?? canVerTotales
   const monedaCaja = String(cajaActiva?.moneda_id || 'PEN').toUpperCase()
   const simboloMoneda = monedaCaja === 'USD' ? 'US$' : 'S/'
+  const otrosIngresos = Number(sesion?.monto_otros_ingresos || 0)
   const saldoActual = sesion
-    ? Number(sesion.monto_inicial || 0) + Number(sesion.monto_reembolsado || 0) - Number(sesion.monto_gastado || 0)
+    ? sesion.monto_sistema !== null && sesion.monto_sistema !== undefined
+      ? Number(sesion.monto_sistema)
+      : Number(sesion.monto_inicial || 0) +
+      Number(sesion.monto_reembolsado || 0) +
+      otrosIngresos -
+      Number(sesion.monto_gastado || 0)
     : 0
+  const saldoDisponibleReal = Math.max(0, saldoActual - valesPendientes)
 
   const handleAperturar = async (caja) => {
     if (!caja || isAperturando) return
@@ -209,10 +227,33 @@ export default function CajaChica() {
     }
   }
 
+  const getRevisionOptionsForMov = useCallback(
+    (m) => {
+      if (!m || m.estado === 'ANULADO' || !TIPOS_REVISABLES.has(m.tipo_movimiento)) return []
+      const rev = m.estado_revision || 'PENDIENTE_REVISION'
+      if (rev === 'REVISADO') {
+        if (canAdmin && !m.compra_id && !m.comprobante_id) {
+          return [{ value: 'OBSERVADO', label: 'OBSERVADO (Reabrir con motivo)' }]
+        }
+        return []
+      }
+      const esPropio = Boolean(user?.id && m.usuario_id === user.id && !canAdmin)
+      return [
+        ...(!esPropio ? [{ value: 'REVISADO', label: 'REVISADO (Conforme)' }] : []),
+        { value: 'OBSERVADO', label: 'OBSERVADO (Con nota)' }
+      ]
+    },
+    [canAdmin, user?.id]
+  )
+
   const handleGuardarRevision = async () => {
     if (!revisionTarget) return
     if (estadoRevision === 'OBSERVADO' && !notaRevision.trim()) {
       toast.error('Nota requerida', 'Ingrese la nota de observación.')
+      return
+    }
+    if (revisionTarget.estado_revision === 'OBSERVADO' && estadoRevision === 'REVISADO' && !notaRevision.trim()) {
+      toast.error('Subsanación requerida', 'Ingrese la nota de subsanación para aprobar un movimiento observado.')
       return
     }
     setRevisando(true)
@@ -230,29 +271,33 @@ export default function CajaChica() {
     }
   }
 
-  const handleEnviarCompras = useCallback(async (m) => {
-    const res = await cajaChicaController.enviarACompras(m.id)
+  const confirmarEnviarCompras = useCallback(async () => {
+    if (!enviarComprasTarget) return
+    setEnviandoCompras(true)
+    const res = await cajaChicaController.enviarACompras(enviarComprasTarget.id)
+    setEnviandoCompras(false)
     if (res.success) {
       toast.success('Enviado a Compras', 'Se generó el registro en Compras sin duplicar egreso de caja.')
+      setEnviarComprasTarget(null)
       await loadData()
     } else {
       toast.error('No se pudo enviar a Compras', res.message)
     }
-  }, [loadData])
+  }, [enviarComprasTarget, loadData])
 
-  const handleImprimirRendicion = async (formato) => {
-    if (!sesionActivaId) return
-    const res = await cajaChicaController.obtenerHojaRendicion(sesionActivaId)
+  const handleImprimirRendicion = useCallback(async (formato = 'A4', targetSesionId = sesionActivaId) => {
+    if (!targetSesionId) return
+    const res = await cajaChicaController.obtenerHojaRendicion(targetSesionId)
     if (!res.success || !res.data) {
       toast.error('Error al generar rendición', res.message)
       return
     }
     imprimirHojaRendicion(res.data, formato)
-  }
+  }, [sesionActivaId])
 
   const handleExportExcel = () => {
     const rows = movimientos.map((m) => ({
-      Fecha: m.fecha_comprobante || (m.created_at ? new Date(m.created_at).toLocaleDateString('es-PE') : '-'),
+      Fecha: formatearFechaHora(m.fecha_comprobante || m.created_at),
       Tipo: m.tipo_movimiento,
       Categoría: m.categoria_nombre || '-',
       Área: m.area_destino || '-',
@@ -278,6 +323,14 @@ export default function CajaChica() {
         enableSorting: false,
         cell: ({ row }) => {
           const m = row.original
+          const opcionesRev = getRevisionOptionsForMov(m)
+          const puedeAnularMov =
+            canAnular &&
+            m.estado === 'APROBADO' &&
+            m.estado_revision !== 'REVISADO' &&
+            !m.vale_id &&
+            !m.compra_id &&
+            !m.comprobante_id
           return (
             <ActionCell>
               {(m.foto_comprobante || m.archivo_pdf) && (
@@ -286,11 +339,11 @@ export default function CajaChica() {
                   title="Ver sustento digital"
                 />
               )}
-              {canAdmin && m.tipo_movimiento === 'EGRESO' && m.estado !== 'ANULADO' && (
+              {canEditar && opcionesRev.length > 0 && (
                 <EditRowButton
                   onClick={() => {
                     setRevisionTarget(m)
-                    setEstadoRevision(m.estado_revision || 'REVISADO')
+                    setEstadoRevision(opcionesRev[0]?.value || 'OBSERVADO')
                     setNotaRevision(m.nota_revision || '')
                   }}
                   title="Revisar movimiento"
@@ -302,11 +355,11 @@ export default function CajaChica() {
                 !m.compra_id &&
                 (m.tipo_comprobante_id === '01' || m.tipo_comprobante_id === '03') && (
                   <DuplicateRowButton
-                    onClick={() => handleEnviarCompras(m)}
+                    onClick={() => setEnviarComprasTarget(m)}
                     title="Enviar a Compras"
                   />
                 )}
-              {canAnular && m.estado === 'APROBADO' && !m.comprobante_id && (
+              {puedeAnularMov && (
                 <DeleteRowButton
                   onClick={() => setAnularTarget(m)}
                   title="Anular movimiento"
@@ -319,13 +372,22 @@ export default function CajaChica() {
       {
         id: 'fecha',
         header: 'Fecha',
-        accessorFn: (m) => m.fecha_comprobante || (m.created_at ? new Date(m.created_at).toLocaleDateString('es-PE') : '-'),
-        cell: ({ getValue }) => <span className="font-mono whitespace-nowrap text-xs">{getValue()}</span>
+        accessorFn: (m) => m.fecha_comprobante || m.created_at || '',
+        cell: ({ getValue }) => <span className=" whitespace-nowrap text-xs">{formatearFechaHora(getValue())}</span>
       },
       {
         accessorKey: 'tipo_movimiento',
-        header: 'Tipo',
-        cell: ({ getValue }) => <span className="font-bold text-xs">{getValue()}</span>
+        header: 'Tipo / Método',
+        cell: ({ row }) => {
+          const m = row.original
+          const metLabel = m.metodo_pago_nombre || (['1', '01'].includes(String(m.metodo_pago_id || '1')) ? 'EFECTIVO' : m.metodo_pago_id)
+          return (
+            <div className="text-xs">
+              <div className="font-bold">{m.tipo_movimiento}</div>
+              <div className="text-[10px] text-slate-400">{metLabel}</div>
+            </div>
+          )
+        }
       },
       {
         id: 'categoria',
@@ -368,7 +430,7 @@ export default function CajaChica() {
         enableColumnFilter: false,
         meta: {
           headerClassName: 'text-right',
-          cellClassName: 'text-right font-mono font-bold whitespace-nowrap text-xs'
+          cellClassName: 'text-right  font-bold whitespace-nowrap text-xs'
         },
         cell: ({ row }) => `${simboloMoneda} ${Number(row.original.total || 0).toFixed(2)}`
       },
@@ -382,28 +444,59 @@ export default function CajaChica() {
         },
         cell: ({ row }) => {
           const m = row.original
+          const rev = m.estado_revision || 'PENDIENTE_REVISION'
+          const opcionesRev = getRevisionOptionsForMov(m)
+          const puedeCambiarRev = canEditar && opcionesRev.length > 0
+          const badgeClass =
+            rev === 'REVISADO'
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+              : rev === 'OBSERVADO'
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'
           return (
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <div className="text-[10px] font-bold">{m.estado}</div>
-              {m.tipo_movimiento === 'EGRESO' && m.estado !== 'ANULADO' && (
-                <div
-                  className={`text-[10px] font-semibold ${
-                    m.estado_revision === 'REVISADO'
-                      ? 'text-emerald-600'
-                      : m.estado_revision === 'OBSERVADO'
-                        ? 'text-amber-600'
-                        : 'text-slate-400'
-                  }`}
-                >
-                  {m.estado_revision || 'PENDIENTE_REVISION'}
-                </div>
+              {TIPOS_REVISABLES.has(m.tipo_movimiento) && m.estado !== 'ANULADO' && (
+                <>
+                  {puedeCambiarRev ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRevisionTarget(m)
+                        setEstadoRevision(opcionesRev[0]?.value || 'OBSERVADO')
+                        setNotaRevision(m.nota_revision || '')
+                      }}
+                      title="Clic para cambiar estado de revisión"
+                      className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full border border-current/25 text-[10px] font-bold cursor-pointer hover:ring-2 hover:ring-[#01a59c]/30 transition-all ${badgeClass}`}
+                    >
+                      {rev}
+                      <ChevronUpDownIcon className="h-3 w-3 shrink-0" />
+                    </button>
+                  ) : (
+                    <span
+                      title={
+                        rev === 'REVISADO'
+                          ? 'Movimiento conformado (inmutable en operación diaria)'
+                          : 'Requiere permiso caja_chica.editar para revisar (R201)'
+                      }
+                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}`}
+                    >
+                      {rev}
+                    </span>
+                  )}
+                  {m.nota_revision && (
+                    <div className="text-[10px] text-slate-400 truncate max-w-[160px] mx-auto" title={m.nota_revision}>
+                      {m.nota_revision}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )
         }
       }
     ],
-    [simboloMoneda, canAdmin, canEnviarCompras, canAnular, handleEnviarCompras]
+    [simboloMoneda, canEditar, canEnviarCompras, canAnular, getRevisionOptionsForMov]
   )
 
   const valesColumns = useMemo(
@@ -436,7 +529,7 @@ export default function CajaChica() {
       {
         accessorKey: 'correlativo',
         header: 'Correlativo',
-        cell: ({ getValue }) => <span className="font-mono font-bold text-xs">{getValue()}</span>
+        cell: ({ getValue }) => <span className=" font-bold text-xs">{getValue()}</span>
       },
       {
         accessorKey: 'beneficiario_nombre',
@@ -451,7 +544,7 @@ export default function CajaChica() {
       {
         accessorKey: 'fecha_limite',
         header: 'Límite',
-        cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span>
+        cell: ({ getValue }) => <span className=" text-xs">{getValue()}</span>
       },
       {
         accessorKey: 'monto_entregado',
@@ -459,7 +552,7 @@ export default function CajaChica() {
         enableColumnFilter: false,
         meta: {
           headerClassName: 'text-right',
-          cellClassName: 'text-right font-mono font-bold whitespace-nowrap text-xs'
+          cellClassName: 'text-right  font-bold whitespace-nowrap text-xs'
         },
         cell: ({ row }) => `${simboloMoneda} ${Number(row.original.monto_entregado || 0).toFixed(2)}`
       },
@@ -478,40 +571,99 @@ export default function CajaChica() {
 
   const sesionesColumns = useMemo(
     () => [
+      {
+        id: 'acciones',
+        header: 'Acciones',
+        enableColumnFilter: false,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <ActionCell>
+            <ViewRowButton
+              onClick={() => handleImprimirRendicion('A4', row.original.id)}
+              title="Imprimir Hoja de Rendición (A4)"
+            />
+          </ActionCell>
+        )
+      },
       { accessorKey: 'caja_nombre', header: 'Caja Chica' },
       { accessorKey: 'usuario_nombre', header: 'Responsable' },
       {
         accessorKey: 'fecha_apertura',
         header: 'Apertura',
-        cell: ({ getValue }) => (getValue() ? new Date(getValue()).toLocaleString('es-PE') : '-')
+        cell: ({ getValue }) => formatearFechaHora(getValue())
+      },
+      {
+        accessorKey: 'monto_inicial',
+        header: 'Inicial',
+        enableColumnFilter: false,
+        cell: ({ row }) => {
+          const s = row.original
+          const sym = String(s.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          if (s.monto_inicial === null || (s.estado === 'ABIERTA' && !canVerTotales)) {
+            return <span className="font-mono">••••••</span>
+          }
+          return <span className="font-mono">{sym} {Number(s.monto_inicial || 0).toFixed(2)}</span>
+        }
+      },
+      {
+        id: 'ingresos_totales',
+        header: 'Ingresos',
+        enableColumnFilter: false,
+        accessorFn: (s) => Number(s.monto_reembolsado || 0) + Number(s.monto_otros_ingresos || 0),
+        cell: ({ row, getValue }) => {
+          const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          return <span className="font-mono text-[#01a59c] font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+        }
       },
       {
         accessorKey: 'monto_gastado',
-        header: 'Gastado',
-        cell: ({ getValue }) => <span className="font-mono font-bold">S/ {Number(getValue() || 0).toFixed(2)}</span>
+        header: 'Egresos',
+        enableColumnFilter: false,
+        cell: ({ row, getValue }) => {
+          const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          return <span className="font-mono text-rose-600 font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+        }
       },
       {
-        accessorKey: 'monto_reembolsado',
-        header: 'Repuesto',
-        cell: ({ getValue }) => <span className="font-mono">S/ {Number(getValue() || 0).toFixed(2)}</span>
+        id: 'saldo_neto',
+        header: 'Saldo Neto',
+        enableColumnFilter: false,
+        accessorFn: (s) =>
+          s.monto_sistema !== null && s.monto_sistema !== undefined
+            ? Number(s.monto_sistema)
+            : s.monto_inicial === null
+              ? null
+              : Number(s.monto_inicial || 0) +
+                Number(s.monto_reembolsado || 0) +
+                Number(s.monto_otros_ingresos || 0) -
+                Number(s.monto_gastado || 0),
+        cell: ({ row, getValue }) => {
+          const s = row.original
+          const sym = String(s.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          const val = getValue()
+          if (val === null || (s.estado === 'ABIERTA' && !canVerTotales)) {
+            return <span className="font-mono font-bold">••••••</span>
+          }
+          return <span className="font-mono font-bold">{sym} {Number(val || 0).toFixed(2)}</span>
+        }
       },
       {
         accessorKey: 'estado',
         header: 'Estado',
+        enableColumnFilter: false,
         cell: ({ getValue }) => (
           <span
-            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-              getValue() === 'ABIERTA'
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-            }`}
+            className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${getValue() === 'ABIERTA'
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
           >
             {getValue()}
           </span>
         )
       }
     ],
-    []
+    [canVerTotales, handleImprimirRendicion]
   )
 
   const audColumns = useMemo(
@@ -519,28 +671,45 @@ export default function CajaChica() {
       {
         accessorKey: 'created_at',
         header: 'Fecha',
-        cell: ({ getValue }) => (getValue() ? new Date(getValue()).toLocaleString('es-PE') : '-')
+        cell: ({ getValue }) => formatearFechaHora(getValue())
       },
       { accessorKey: 'accion', header: 'Acción' },
       { accessorKey: 'usuario_nombre', header: 'Usuario' },
       {
         accessorKey: 'saldo_anterior',
         header: 'Saldo Ant.',
-        cell: ({ getValue }) => <span className="font-mono">S/ {Number(getValue() || 0).toFixed(2)}</span>
+        cell: ({ row, getValue }) => {
+          const a = row.original
+          const sym = String(a.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          if (getValue() === null || (a.sesion_estado === 'ABIERTA' && !canVerTotales)) {
+            return <span className="font-mono">••••••</span>
+          }
+          return <span className="font-mono">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+        }
       },
       {
         accessorKey: 'monto_afectado',
         header: 'Operado',
-        cell: ({ getValue }) => <span className="font-mono font-bold">S/ {Number(getValue() || 0).toFixed(2)}</span>
+        cell: ({ row, getValue }) => {
+          const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          return <span className="font-mono font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+        }
       },
       {
         accessorKey: 'saldo_nuevo',
         header: 'Saldo Nuevo',
-        cell: ({ getValue }) => <span className="font-mono">S/ {Number(getValue() || 0).toFixed(2)}</span>
+        cell: ({ row, getValue }) => {
+          const a = row.original
+          const sym = String(a.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
+          if (getValue() === null || (a.sesion_estado === 'ABIERTA' && !canVerTotales)) {
+            return <span className="font-mono">••••••</span>
+          }
+          return <span className="font-mono">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+        }
       },
       { accessorKey: 'motivo', header: 'Motivo' }
     ],
-    []
+    [canVerTotales]
   )
 
   return (
@@ -559,13 +728,13 @@ export default function CajaChica() {
         dateRange={
           tieneSesionAbierta && !hayFormularioAbierto
             ? {
-                from: fechaInicio,
-                to: fechaFin,
-                onChange: ({ from, to }) => {
-                  setFechaInicio(from)
-                  setFechaFin(to)
-                }
+              from: fechaInicio,
+              to: fechaFin,
+              onChange: ({ from, to }) => {
+                setFechaInicio(from)
+                setFechaFin(to)
               }
+            }
             : undefined
         }
         actions={
@@ -595,35 +764,24 @@ export default function CajaChica() {
                   <button
                     type="button"
                     onClick={() => abrirFormulario('INGRESO')}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                    className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-700 cursor-pointer"
                   >
-                    + Reposición
+                    + Ingreso
                   </button>
                 )}
                 <ExportExcelButton onClick={handleExportExcel} disabled={isLoading} label="Excel" />
-                <button
-                  type="button"
-                  onClick={() => handleImprimirRendicion('A4')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  <PrinterIcon className="h-4 w-4" />
-                  A4
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleImprimirRendicion('TICKET')}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-                >
-                  <PrinterIcon className="h-4 w-4" />
-                  80mm
-                </button>
+                <ExportPdfButton
+                  onClick={() => handleImprimirRendicion('A4', sesionActivaId)}
+                  disabled={isLoading}
+                  label="Rendición"
+                />
                 {canCerrar && (
                   <button
                     type="button"
                     onClick={() => abrirFormulario('CIERRE')}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 cursor-pointer"
+                    className="btn-danger text-xs flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl shadow-xs font-semibold cursor-pointer"
                   >
-                    Cerrar Sesión
+                    <LockClosedIcon className="h-4 w-4" /> Cerrar Turno
                   </button>
                 )}
               </>
@@ -639,6 +797,7 @@ export default function CajaChica() {
             <p className="mt-4 text-slate-500 font-medium text-sm">Verificando estado de tu sesión de caja chica...</p>
           </div>
         ) : (
+          <>
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="p-8 sm:p-12 text-center max-w-2xl mx-auto space-y-5">
               <div className="w-16 h-16 rounded-3xl bg-[#01a59c]/10 text-[#01a59c] flex items-center justify-center mx-auto shadow-sm border border-[#01a59c]/20">
@@ -682,13 +841,15 @@ export default function CajaChica() {
                   {cajaParaAperturar && (
                     <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between gap-3">
                       <div className="text-left min-w-0">
-                        <div className="font-mono font-bold text-[#01a59c]">{cajaParaAperturar.identificador_caja}</div>
+                        <div className=" font-bold text-[#01a59c]">{cajaParaAperturar.identificador_caja}</div>
                         <div className="font-bold text-slate-900 dark:text-white truncate">{cajaParaAperturar.nombre}</div>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-[11px] text-slate-400">Saldo Disponible</div>
                         <div className="font-mono font-bold text-sm text-slate-900 dark:text-white">
-                          {cajaParaAperturar.moneda_id === 'USD' ? 'US$' : 'S/'} {Number(cajaParaAperturar.monto_actual || 0).toFixed(2)}
+                          {canVerTotales && cajaParaAperturar.monto_actual !== null
+                            ? `${cajaParaAperturar.moneda_id === 'USD' ? 'US$' : 'S/'} ${Number(cajaParaAperturar.monto_actual || 0).toFixed(2)}`
+                            : '••••••'}
                         </div>
                       </div>
                     </div>
@@ -706,13 +867,42 @@ export default function CajaChica() {
                     </button>
                   ) : (
                     <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                      Tu perfil no cuenta con el permiso <code className="font-mono">caja_chica.aperturar</code>.
+                      Tu perfil no cuenta con el permiso <code className="">caja_chica.aperturar</code>.
                     </p>
                   )}
                 </div>
               )}
             </div>
           </div>
+          <div className="space-y-4 pt-2">
+            <div className="flex flex-wrap gap-2 text-sm">
+              {[
+                { id: 'sesiones', label: `Historial Sesiones (${sesiones.length})` },
+                { id: 'auditoria', label: `Auditoría (${auditoria.length})` }
+              ].map((t) => {
+                const activeTab = tab === 'auditoria' ? 'auditoria' : 'sesiones'
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${activeTab === t.id
+                      ? 'bg-[#01a59c] text-white'
+                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                  >
+                    {t.label}
+                  </button>
+                )
+              })}
+            </div>
+            {tab === 'auditoria' ? (
+              <DataTable data={auditoria} columns={audColumns} pagination={true} loading={isLoading} />
+            ) : (
+              <DataTable data={sesiones} columns={sesionesColumns} pagination={true} loading={isLoading} />
+            )}
+          </div>
+          </>
         )
       ) : hayFormularioAbierto ? (
         <>
@@ -722,6 +912,8 @@ export default function CajaChica() {
               onClose={() => setMovModalModo(null)}
               sesion={sesion}
               caja={cajaActiva}
+              saldosPorMetodo={saldosPorMetodo}
+              puedeVerTotales={puedeVerTotalesEfectivo}
               onSuccess={loadData}
               variant="inline"
             />
@@ -733,6 +925,8 @@ export default function CajaChica() {
               onClose={() => setMovModalModo(null)}
               sesion={sesion}
               caja={cajaActiva}
+              saldosPorMetodo={saldosPorMetodo}
+              puedeVerTotales={puedeVerTotalesEfectivo}
               onSuccess={loadData}
               variant="inline"
             />
@@ -743,7 +937,11 @@ export default function CajaChica() {
               isOpen={isCierreOpen}
               onClose={() => setIsCierreOpen(false)}
               sesion={sesion}
+              caja={cajaActiva}
+              saldosPorMetodo={saldosPorMetodo}
+              movimientos={movimientos}
               montoValesPendientes={valesPendientes}
+              valesPendientesCount={valesPendientesCount}
               puedeVerTotalesProp={puedeVerTotalesEfectivo}
               onSuccess={loadData}
               variant="inline"
@@ -755,6 +953,9 @@ export default function CajaChica() {
               isOpen={isValeOpen}
               onClose={() => setIsValeOpen(false)}
               sesion={sesion}
+              caja={cajaActiva}
+              efectivoDisponible={efectivoDisponible}
+              puedeVerTotales={puedeVerTotalesEfectivo}
               onSuccess={loadData}
               variant="inline"
             />
@@ -765,6 +966,7 @@ export default function CajaChica() {
               isOpen={Boolean(rendirValeTarget)}
               onClose={() => setRendirValeTarget(null)}
               vale={rendirValeTarget}
+              caja={cajaActiva}
               onSuccess={loadData}
               variant="inline"
             />
@@ -776,26 +978,57 @@ export default function CajaChica() {
             items={[
               {
                 label: 'Saldo Inicial',
-                value: puedeVerTotalesEfectivo ? Number(sesion?.monto_inicial || 0) : '••••••',
-                currency: puedeVerTotalesEfectivo,
+                value: puedeVerTotalesEfectivo && sesion?.monto_inicial !== null ? Number(sesion?.monto_inicial || 0) : '••••••',
+                currency: puedeVerTotalesEfectivo && sesion?.monto_inicial !== null,
+                prefix: puedeVerTotalesEfectivo && sesion?.monto_inicial !== null ? simboloMoneda : undefined,
                 tone: 'default'
               },
               {
-                label: 'Reposiciones',
-                value: puedeVerTotalesEfectivo ? Number(sesion?.monto_reembolsado || 0) : '••••••',
+                label: 'Ingresos',
+                value: puedeVerTotalesEfectivo ? Number(sesion?.monto_reembolsado || 0) + otrosIngresos : '••••••',
                 currency: puedeVerTotalesEfectivo,
+                prefix: puedeVerTotalesEfectivo ? simboloMoneda : undefined,
                 tone: 'teal'
               },
-              { label: 'Gastos', value: Number(sesion?.monto_gastado || 0), currency: true, tone: 'danger' },
-              { label: 'Vales Por Rendir', value: valesPendientes, currency: true, tone: 'muted' },
               {
-                label: 'Saldo Teórico',
-                value: puedeVerTotalesEfectivo ? saldoActual : '••••••',
+                label: 'Egresos',
+                value: Number(sesion?.monto_gastado || 0),
+                currency: true,
+                prefix: simboloMoneda,
+                tone: 'danger'
+              },
+              {
+                label: 'Vales Por Rendir',
+                value: valesPendientes,
+                currency: true,
+                prefix: simboloMoneda,
+                tone: 'muted'
+              },
+              {
+                label: 'Saldo Disponible',
+                value: puedeVerTotalesEfectivo ? saldoDisponibleReal : '••••••',
                 currency: puedeVerTotalesEfectivo,
+                prefix: puedeVerTotalesEfectivo ? simboloMoneda : undefined,
                 tone: 'teal'
               }
             ]}
           />
+
+          {saldosPorMetodo.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+              <span className="font-semibold text-slate-400">Sub-saldos por método:</span>
+              {saldosPorMetodo.map((s) => (
+                <span key={s.metodo_pago_id} className="inline-flex items-center gap-1.5 font-mono">
+                  <span className="font-sans font-bold text-slate-700 dark:text-slate-200">{s.metodo_nombre}:</span>
+                  <span className="font-bold text-[#01a59c]">
+                    {puedeVerTotalesEfectivo && s.saldo_actual !== null
+                      ? `${simboloMoneda} ${Number(s.saldo_actual || 0).toFixed(2)}`
+                      : '••••••'}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <div className="flex flex-wrap gap-2">
@@ -809,11 +1042,10 @@ export default function CajaChica() {
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${
-                    tab === t.id
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === t.id
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
                 >
                   {t.label}
                 </button>
@@ -858,7 +1090,7 @@ export default function CajaChica() {
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
               <span className="font-bold block mb-1">Totales de Cierre / Arqueo ({arqueos.length} denominaciones):</span>
               {totales.map((t) => (
-                <div key={t.id} className="flex flex-wrap gap-4 font-mono">
+                <div key={t.id} className="flex flex-wrap gap-4 ">
                   <span>Sistema: {simboloMoneda} {Number(t.monto_sistema || 0).toFixed(2)}</span>
                   <span>Declarado: {simboloMoneda} {Number(t.monto_declarado || 0).toFixed(2)}</span>
                   <span>Diferencia: {simboloMoneda} {Number(t.diferencia || 0).toFixed(2)}</span>
@@ -913,11 +1145,16 @@ export default function CajaChica() {
           isProcessing={revisando}
         >
           <div className="space-y-3 text-xs">
+            {user?.id && revisionTarget.usuario_id === user.id && !canAdmin && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 text-amber-800 dark:text-amber-200">
+                Segregación de funciones (R201): No puedes auto-aprobar como REVISADO un movimiento registrado por ti mismo.
+              </div>
+            )}
             <SearchableSelect
               label="Estado de Revisión *"
-              options={REVISION_OPTIONS}
+              options={getRevisionOptionsForMov(revisionTarget)}
               value={estadoRevision}
-              onChange={(v) => setEstadoRevision(v || 'REVISADO')}
+              onChange={(v) => setEstadoRevision(v || 'OBSERVADO')}
               allowEmpty={false}
             />
             <div>
@@ -926,13 +1163,28 @@ export default function CajaChica() {
                 rows={2}
                 value={notaRevision}
                 onChange={(e) => setNotaRevision(e.target.value)}
-                placeholder="Ej. Comprobante conforme o falta RUC legible..."
+                placeholder="Ej. Comprobante conforme o detalle de observación..."
                 className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none"
               />
             </div>
           </div>
         </Modal>
       )}
+
+      <ModalConfirmacion
+        isOpen={Boolean(enviarComprasTarget)}
+        onClose={() => !enviandoCompras && setEnviarComprasTarget(null)}
+        onConfirm={confirmarEnviarCompras}
+        isLoading={enviandoCompras}
+        variant="primary"
+        title="¿Enviar comprobante a Compras?"
+        message={
+          enviarComprasTarget
+            ? `Se generará el registro formal en Compras y Cuentas por Pagar (ya pagado) para ${enviarComprasTarget.serie}-${enviarComprasTarget.correlativo} por ${simboloMoneda} ${Number(enviarComprasTarget.total || 0).toFixed(2)}, sin volver a descontar saldo de Caja Chica.`
+            : ''
+        }
+        confirmText="Sí, enviar a Compras"
+      />
 
       {sustentoTarget && (
         <Modal

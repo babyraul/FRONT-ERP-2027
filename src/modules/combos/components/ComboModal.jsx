@@ -344,7 +344,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                   value={codigoBarras}
                   onChange={(e) => setCodigoBarras(e.target.value)}
                   placeholder="Ej. 7750001234567"
-                  className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-sm dark:text-white font-mono transition-all placeholder:text-slate-400"
+                  className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none text-sm dark:text-white  transition-all placeholder:text-slate-400"
                 />
               </div>
             </div>
@@ -389,7 +389,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                   step="1"
                   value={cantidad}
                   onChange={(e) => setCantidad(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  className="w-full px-3 py-2 text-sm font-semibold text-center rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none font-mono"
+                  className="w-full px-3 py-2 text-sm font-semibold text-center rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none "
                 />
               </div>
 
@@ -398,7 +398,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">
                   P. Venta Base
                 </label>
-                <div className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-right font-medium">
+                <div className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300  text-right font-medium">
                   S/ {decimalFloor(precioVenta, 2)}
                 </div>
               </div>
@@ -408,7 +408,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">
                   P. Costo Base
                 </label>
-                <div className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono text-right font-medium">
+                <div className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400  text-right font-medium">
                   S/ {decimalFloor(precioCosto, 2)}
                 </div>
               </div>
@@ -457,7 +457,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                     min="0"
                     value={descuento}
                     onChange={(e) => setDescuento(e.target.value)}
-                    className="w-full pl-3 pr-8 py-2 text-sm font-semibold rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none font-mono"
+                    className="w-full pl-3 pr-8 py-2 text-sm font-semibold rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none "
                   />
                   <span className="absolute right-3 top-2.5 text-xs text-slate-400 font-bold">
                     {usarMargenGanancia ? '%' : 'S/'}
@@ -470,7 +470,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
                   Precio Final
                 </label>
-                <div className="px-3 py-2 text-sm font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-right font-mono shadow-2xs">
+                <div className="px-3 py-2 text-sm font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-right  shadow-2xs">
                   S/ {decimalFloor(itemPrecioFinal, 3)}
                 </div>
               </div>
@@ -552,13 +552,13 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                               step="1"
                               value={item.Cantidad}
                               onChange={(e) => handleInlineCantidadChange(idx, e.target.value)}
-                              className="w-16 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
+                              className="w-16 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900  text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
                             />
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400">
+                          <td className="py-2.5 px-3 text-right  text-slate-500 dark:text-slate-400">
                             S/ {decimalFloor(item.PrecioCosto, 2)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400">
+                          <td className="py-2.5 px-3 text-right  text-slate-500 dark:text-slate-400">
                             S/ {decimalFloor(item.PrecioVenta, 2)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
@@ -569,7 +569,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                                 min="0"
                                 value={item.Descuento}
                                 onChange={(e) => handleInlineDescuentoChange(idx, e.target.value)}
-                                className="w-18 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-mono text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
+                                className="w-18 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900  text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
                               />
                               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                 {item.usarMargenGanancia ? '%' : 'S/'}
@@ -579,7 +579,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                               {item.usarMargenGanancia ? 'Margen costo' : 'Dcto. venta'}
                             </span>
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                          <td className="py-2.5 px-4 text-right  font-bold text-emerald-600 dark:text-emerald-400 text-sm">
                             S/ {decimalFloor(pf, 3)}
                           </td>
                           <td className="py-2.5 px-3 text-center">
@@ -615,7 +615,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <span className="text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
                   Precio Total del Combo:
                 </span>
-                <span className="text-xl font-bold font-mono text-[#01a59c] dark:text-teal-400 bg-white dark:bg-slate-900 px-3.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 shadow-2xs">
+                <span className="text-xl font-bold  text-[#01a59c] dark:text-teal-400 bg-white dark:bg-slate-900 px-3.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 shadow-2xs">
                   S/ {decimalFloor(totalCalculado, 2)}
                 </span>
               </div>

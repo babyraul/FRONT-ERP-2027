@@ -823,8 +823,11 @@
 //      operativas (`monto_maximo_gasto`, `monto_minimo_sustento`,
 //      `porcentaje_alerta_reposicion`; ver `R201` y `R204`).
 //      - PERMITIDO: Aperturar sesión (`estado = 'ABIERTA'`) heredando
-//        `monto_inicial = caja_chica.monto_actual` cuando está `activo = true` y
-//        no tiene otra sesión abierta.
+//        `monto_inicial = caja_chica.monto_actual` y congelando el snapshot de
+//        sub-saldos por método de pago (`saldos_apertura` desde
+//        `caja_chica_saldos`) cuando está `activo = true` y no tiene otra sesión
+//        abierta. En todo momento se preserva `SUM(caja_chica_saldos.saldo_actual)
+//        === caja_chica.monto_actual` (`saldo_actual >= 0`).
 //      - BLOQUEADO (`HTTP 403`/`409`): Mantener dos sesiones `'ABIERTA'`
 //        simultáneas para la misma `caja_chica`, desactivarla teniendo una
 //        sesión abierta, o que un usuario distinto al responsable (salvo
@@ -841,29 +844,44 @@
 //      monto_minimo_sustento` o cuando la categoría tenga
 //      `requiere_sustento = true`, `R201`).
 //      - PERMITIDO: Registrar egresos dentro de `db.transaction` con bloqueo
-//        `FOR UPDATE` sobre `caja_chica`, descontando `monto_actual` y sumando
+//        `FOR UPDATE` sobre `caja_chica` y `caja_chica_saldos`, validando liquidez
+//        específica en el `metodo_pago_id` seleccionado (`saldo_actual >= total`),
+//        descontando de `caja_chica_saldos`, `caja_chica.monto_actual` y sumando
 //        `caja_chica_sesiones.monto_gastado` (con soporte opcional de desglose
 //        `subtotal` + `igv` = `total` para contabilidad).
 //      - BLOQUEADO (`HTTP 400`): Registrar un egreso con `total <= 0`, sin
-//        `concepto`, sin sesión `'ABIERTA'`, mayor al saldo disponible
-//        (`total > monto_actual`, prohibido saldo negativo), que exceda
+//        `concepto`, sin sesión `'ABIERTA'`, con método `'4'` (`CREDITO`), mayor al
+//        sub-saldo disponible en el método elegido o al saldo global (`total >
+//        monto_actual`, prohibido saldo negativo), que exceda
 //        `monto_maximo_gasto` sin autorización (`CAJA_CHICA_EXCEDE_TOPE_GASTO`),
 //        o sin comprobante/adjunto cuando sea obligatorio
 //        (`CAJA_CHICA_SUSTENTO_REQUERIDO`).
 //
-// R91. Control de Ingresos: Reposiciones, Devoluciones de Vuelto y Extornos:
+// R91. Control de Ingresos: Reposiciones, Ingresos Directos, Devoluciones y Extornos:
 //      Todo ingreso a Caja Chica debe clasificarse por tipo de movimiento:
-//      1) `REEMBOLSO` / Reposición desde Banco o Caja Principal para restablecer
-//         el fondo operativo.
-//      2) `DEVOLUCION` (vuelto de una entrega a rendir o gasto menor previo).
-//      3) `EXTORNO` (ingreso compensatorio automático generado al extornar un
-//         pago en `cuentas_por_pagar` según `R79`).
-//      - PERMITIDO: Sumar a `caja_chica.monto_actual` y `caja_chica_sesiones.monto_reembolsado`
-//        (en `REEMBOLSO`, hasta restablecer `monto_fondo_fijo`, exigiendo
-//        `banco_id` y `numero_operacion` si proviene de transferencia bancaria).
+//      1) `REEMBOLSO` / Reposición desde Banco, Caja Principal o Gerencia para
+//         restablecer el fondo operativo (único tipo que suma a
+//         `caja_chica_sesiones.monto_reembolsado`).
+//      2) `INGRESO` (entrada directa/extraordinaria distinta a reposición de fondo
+//         fijo o devolución previa; aumenta `caja_chica.monto_actual` y registra
+//         `accion = 'INGRESO'` en `auditoria_caja_chica` sin inflar `monto_reembolsado`).
+//      3) `DEVOLUCION` (vuelto de una entrega a rendir o reintegro de un gasto
+//         previo; aumenta `caja_chica.monto_actual` y registra `accion = 'DEVOLUCION'`
+//         sin inflar `monto_reembolsado`).
+//      4) `EXTORNO` (ingreso compensatorio automático generado exclusivamente al
+//         extornar un pago en `cuentas_por_pagar` según `R79`/`R192`; prohibido
+//         en ingreso manual y excluido de `monto_reembolsado`).
+//      - PERMITIDO: Sumar a `caja_chica_saldos[metodo_pago_id]` y
+//        `caja_chica.monto_actual` (y en `REEMBOLSO` también a
+//        `caja_chica_sesiones.monto_reembolsado` hasta restablecer `monto_fondo_fijo`,
+//        exigiendo `numero_operacion` en todo medio no-efectivo y `banco_id`
+//        activo cuando provenga de transferencia bancaria). Si tras un `INGRESO` o
+//        `DEVOLUCION` `monto_actual` supera `monto_fondo_fijo` de forma
+//        permanente, actualizar `monto_fondo_fijo` mediante `AJUSTE_FONDO` en
+//        Manager.
 //      - BLOQUEADO (`HTTP 400`): Registrar ingresos `<= 0`, sin `concepto`/origen,
-//        o reponer por encima de `monto_fondo_fijo` sin autorización explícita
-//        de ampliación de fondo (`caja_chica.administrar`).
+//        o reponer (`REEMBOLSO`) por encima de `monto_fondo_fijo` sin autorización
+//        explícita de ampliación de fondo (`caja_chica.administrar`).
 //
 // R92. Integración sin Duplicidad con Compras y Cuentas por Pagar (`comprobante_id`):
 //      - PERMITIDO: Pagar compras o cuotas desde Cuentas por Pagar usando
@@ -876,28 +894,38 @@
 //        automáticamente.
 //
 // R93. Arqueo, Rendición y Cierre de Sesión (`caja_chica_arqueos`, `caja_chica_totales`):
-//      Al cerrar (`estado = 'CERRADA'`), el sistema calcula
-//      `monto_sistema = monto_inicial + monto_reembolsado - monto_gastado`,
-//      registra el conteo físico en `caja_chica_arqueos` y persiste
-//      `diferencia = monto_declarado - monto_sistema` en `caja_chica_totales`.
-//      - PERMITIDO: Cerrar la sesión con arqueo completo y exportar el reporte
-//        de rendición de gastos (con adjuntos para contabilidad).
-//      - BLOQUEADO (`HTTP 400`/`409`): Cerrar una sesión ya `'CERRADA'`,
-//        declarar `monto_declarado = 0` cuando `monto_sistema > 0` sin
-//        justificación, o modificar movimientos de una sesión ya cerrada.
+//      Al cerrar (`estado = 'CERRADA'`), el sistema calcula por cada `metodo_pago_id`
+//      activo desde `saldos_apertura` su propio
+//      `monto_sistema = saldo_apertura + reembolsos + ingresos + devoluciones + extornos - egresos`
+//      (incluyendo `INGRESO`, `DEVOLUCION` y `EXTORNO` aprobados sin inflar
+//      `monto_reembolsado`), registra el conteo físico de Efectivo (`'1'`) en
+//      `caja_chica_arqueos` y persiste `diferencia = monto_declarado - monto_sistema`
+//      por método en `caja_chica_totales`, sincronizando `caja_chica_saldos` y
+//      `caja_chica.monto_actual` con los montos declarados.
+//      - PERMITIDO: Cerrar la sesión con arqueo completo multi-método (sin vales
+//        pendientes) y exportar el reporte de rendición de gastos (con adjuntos
+//        para contabilidad).
+//      - BLOQUEADO (`HTTP 400`/`409`): Cerrar una sesión ya `'CERRADA'`, cerrar con
+//        vales en estado `'ENTREGADO'` (`R200`), declarar `monto_declarado = 0`
+//        cuando `monto_sistema > 0` sin justificación, o modificar movimientos de
+//        una sesión ya cerrada.
 //
 // R94. Anulación Lógica de Movimientos y Permisos RBAC:
 //      Ningún movimiento de `caja_chica_movimientos` se elimina físicamente
 //      (`R46`). Solo se anula (`estado = 'ANULADO'`) mientras la sesión siga
-//      `'ABIERTA'` (revirtiendo `monto_actual` y `monto_gastado` atómicamente).
+//      `'ABIERTA'` (revirtiendo `caja_chica_saldos`, `monto_actual` y
+//      `monto_gastado`/`monto_reembolsado` atómicamente).
+//      - BLOQUEADO (`HTTP 409`): Anular movimientos marcados como `'REVISADO'`
+//        (`R201`), derivados de un vale (`vale_id != null`, `R200`), vinculados a
+//        Compras (`compra_id != null`) o nacidos de CxP (`comprobante_id != null`).
 //      Exige permisos granulares: `caja_chica.ver`, `caja_chica.aperturar`,
-//      `caja_chica.gastar`, `caja_chica.reembolsar`, `caja_chica.cerrar`,
-//      `caja_chica.anular` y `caja_chica.administrar`.
+//      `caja_chica.gastar`, `caja_chica.editar`, `caja_chica.reembolsar`,
+//      `caja_chica.cerrar`, `caja_chica.anular` y `caja_chica.administrar`.
 //
 // R95. Reportes y Exportación Contable de Caja Chica (Excel y PDF):
 //      El módulo debe exportar reportes filtrables por **rango de fechas**,
 //      **caja chica / sesión**, **usuario responsable**, **tipo de movimiento**
-//      (`EGRESO`, `REEMBOLSO`, `DEVOLUCION`, `EXTORNO`), **proveedor** y
+//      (`EGRESO`, `REEMBOLSO`, `INGRESO`, `DEVOLUCION`, `EXTORNO`), **proveedor** y
 //      **estado** (incluyendo detalle explícito de `'ANULADO'`):
 //      - **Reporte Genérico (Resumen de Sesión / Rendición):** Fondo fijo,
 //        saldo inicial, total reposiciones, total gastos, saldo teórico vs
@@ -910,12 +938,15 @@
 //
 // R96. Auditoría Inmutable de Caja Chica (`auditoria_caja_chica`):
 //      Toda creación o ajuste de fondo fijo, apertura o cierre de sesión,
-//      egreso, reembolso, devolución o anulación de movimiento debe registrar
+//      egreso, reembolso, ingreso, devolución, envío a compras o anulación de movimiento debe registrar
 //      atómicamente una fila inmutable en `auditoria_caja_chica` con usuario,
 //      timestamp, IP, `saldo_anterior`, `monto_afectado`, `saldo_nuevo`, estados
 //      y `metadata`.
 //      - **Bloqueo:** Ningún endpoint puede modificar o eliminar filas de
-//        `auditoria_caja_chica` (solo inserción y consulta de auditoría).
+//        `auditoria_caja_chica` (solo inserción y consulta de auditoría). En
+//        operaciones sin impacto monetario (`REVISION_MOVIMIENTO`, `ENVIO_A_COMPRAS`),
+//        debe preservarse `saldo_anterior = saldo_nuevo = caja_chica.monto_actual`
+//        con `monto_afectado = 0` para no romper la continuidad de saldos.
 //      *(Ver blindaje, correcciones de integridad y escalamiento operativo en `R189`–`R204`.)*
 //
 //
@@ -2493,19 +2524,22 @@
 //         único parcial `(branch_id, idempotency_key)` en `caja_chica_movimientos`.
 //       - **Estandarización RBAC (`R10B`):** Unificar exclusivamente códigos con
 //         guion bajo (`caja_chica.ver`, `caja_chica.aperturar`, `caja_chica.gastar`,
-//         `caja_chica.reembolsar`, `caja_chica.cerrar`, `caja_chica.anular`,
-//         `caja_chica.administrar` y `caja_chica.ver_totales_cierre`) en Backend,
+//         `caja_chica.editar`, `caja_chica.reembolsar`, `caja_chica.cerrar`,
+//         `caja_chica.anular`, `caja_chica.administrar` y
+//         `caja_chica.ver_totales_cierre`) en Backend,
 //         Frontend y documentación (`backend_index.md`), eliminando alias
 //         `caja-chica.*`.
 //
-// R190. Normalización Homologada de `metodo_pago_id` (Efectivo vs. Bancos) en Caja Chica (`R90`, `R91`):
-//       - **Homologación de Efectivo:** Tanto Backend (`cajaChica.service.js`)
-//         como Frontend (`EgresoIngresoModal.jsx`, `CierreSesionModal.jsx`) deben
-//         reconocer Efectivo de forma homologada contra `tipo_metodo_pago`
-//         (aceptando `'1'` / `'01'` o resolviendo el código oficial desde catálogo).
-//       - **Reposiciones Bancarias (`R91`):** Todo `REEMBOLSO` cuyo método de
-//         pago sea distinto a Efectivo exige obligatoriamente `banco_id` activo
-//         de `bancos` y `numero_operacion` no vacío en UI y Backend (`HTTP 400`).
+// R190. Normalización Homologada de `metodo_pago_id` (Efectivo vs. Bancos/Digitales) en Caja Chica (`R90`, `R91`):
+//       - **Homologación Canónica de Efectivo:** Tanto Backend (`Operaciones.js`,
+//         `cajaChica.service.js`) como Frontend (`EgresoModal.jsx`, `IngresoModal.jsx`,
+//         `CierreSesionModal.jsx`) canonizan `'1'`, `'01'` y `'EFECTIVO'` al ID
+//         oficial `'1'` de `tipo_metodo_pago`, y rechazan el método `'4'`
+//         (`CREDITO`) por no ser un medio líquido (`HTTP 400`).
+//       - **Ingresos/Reposiciones No-Efectivo (`R91`):** Todo ingreso, devolución
+//         o reposición cuyo método de pago sea distinto a Efectivo exige
+//         obligatoriamente `numero_operacion` no vacío (y `banco_id` activo de la
+//         misma moneda cuando provenga de transferencia bancaria) (`HTTP 400`).
 //
 // R191. Integración Determinística y Canónica entre Cuentas por Pagar (`CxP`) y Caja Chica (`R79`, `R85`, `R92`, `R96`):
 //       - **Selección Explícita de Fondo:** Al pagar cuotas de `cuentas_por_pagar`
@@ -2523,11 +2557,12 @@
 // R192. Invariante Contable de Extornos y Separación de Cobranzas (`CxC`) frente a Fondos Fijos (`R79`, `R91`, `R171`):
 //       - **Invariante Exacto en Extornos (`CxP`):** Al extornar un pago salido de
 //         `CAJA_CHICA`, el movimiento compensatorio debe registrarse con
-//         `tipo_movimiento = 'EXTORNO'`, `estado = 'APROBADO'`, `comprobante_id`
-//         referenciado y sumando el importe a `caja_chica_sesiones.monto_reembolsado`
-//         (prohibido restar de `monto_gastado` con `Math.max(0, ...)` para
-//         preservar siempre `monto_inicial + monto_reembolsado - monto_gastado ===
-//         caja_chica.monto_actual`).
+//         `tipo_movimiento = 'EXTORNO'`, `estado = 'APROBADO'`, `estado_revision =
+//         'REVISADO'`, `comprobante_id` referenciado, incrementando
+//         `caja_chica_saldos[metodo_pago_id]` y `caja_chica.monto_actual` (sin
+//         inflar `monto_reembolsado` ni restar `monto_gastado`; se agrega en
+//         `otros_ingresos` para preservar `monto_inicial + monto_reembolsado +
+//         otros_ingresos - monto_gastado === caja_chica.monto_actual`).
 //       - **Separación Operativa de Fondo de Gastos vs. Recaudación (`CxC`):**
 //         Caja Chica está diseñada como fondo fijo para egresos menores y pagos
 //         operativos, no como caja recaudadora de cobranzas de clientes (`CxC`
@@ -2559,16 +2594,18 @@
 //       - **Modo Cierre a Ciegas:** Protegido por el permiso especial
 //         `caja_chica.ver_totales_cierre` (o `caja_chica.administrar`): los usuarios
 //         sin este permiso declaran su conteo físico sin visualizar el saldo
-//         teórico del sistema ni la diferencia en vivo.
+//         teórico del sistema, sub-saldos por método ni saldos de auditoría o
+//         sesiones abiertas (`monto_inicial`, `monto_sistema`, `saldo_anterior`,
+//         `saldo_nuevo` enmascarados en API y UI).
 //
 // R195. Paridad Funcional Frontend ↔ Backend en Movimientos, Catálogos y Reportes (`R57`, `R90`, `R91`, `R95`):
 //       - **Contrato UI ↔ API:** Corregir desajustes de campos entre Backend y
 //         Frontend (ej. mostrar `responsable_nombre` en Fondos Fijos de `CajaChica.jsx`).
-//       - **Completitud de `EgresoIngresoModal.jsx`:** En egresos incluir
+//       - **Completitud de `EgresoModal.jsx` e `IngresoModal.jsx`:** En egresos incluir
 //         `fecha_comprobante`, desglose `subtotal`/`igv`/`total`, búsqueda de
 //         proveedor real (`proveedor_id` + RUC) y adjunto (`foto_comprobante`/
 //         `archivo_pdf`); en ingresos habilitar selector explícito `REEMBOLSO` /
-//         `DEVOLUCION` y selector de `banco_id` + `numero_operacion` cuando no sea
+//         `INGRESO` / `DEVOLUCION` y selector de `banco_id` + `numero_operacion` cuando no sea
 //         efectivo, usando `<SearchableSelect />` (`R57`).
 //       - **Completitud de `DetalleSesionModal.jsx` y Reportes (`R95`):** Mostrar
 //         arqueos por denominación y totales conciliados en sesiones cerradas,
@@ -2581,9 +2618,8 @@
 //         `'PENDIENTE_APROBACION'`, `'OBSERVADO'` y `'RENDIDO'` para escalamiento);
 //         prohibido insertar `'ACTIVO'` u otros valores ad-hoc.
 //       - **Tipos Canónicos (`caja_chica_movimientos.tipo_movimiento`):** Admitir
-//         únicamente `'EGRESO'`, `'REEMBOLSO'`, `'DEVOLUCION'`, `'EXTORNO'`,
-//         `'AJUSTE_FALTANTE'` y `'AJUSTE_SOBRANTE'` (prohibido insertar `'INGRESO'`
-//         genérico).
+//         únicamente `'EGRESO'`, `'REEMBOLSO'`, `'INGRESO'`, `'DEVOLUCION'`, `'EXTORNO'`,
+//         `'AJUSTE_FALTANTE'` y `'AJUSTE_SOBRANTE'`.
 //       - **Zonificación Horaria (`R132`):** Los filtros `fecha_desde` /
 //         `fecha_hasta` en `cajaChica.repository.js` (`listarSesiones`,
 //         `listarMovimientos`, `listarAuditoria`) deben evaluarse uniformemente en
@@ -2630,18 +2666,22 @@
 //         ya ingresada en el módulo de Compras.
 //
 // R200. Entregas a Rendir / Vales Provisionales Livianos (`caja_chica_vales`):
-//       - **Ciclo Operativo Simple (`ENTREGADO` -> `RENDIDO` | `ANULADO`):**
+//       - **Ciclo Operativo Estricto (`ENTREGADO` -> `RENDIDO` | `ANULADO`):**
 //         1) **Entrega (`ENTREGADO`):** Registra beneficiario/trabajador, monto
-//            entregado, concepto y fecha límite de rendición, reservando el monto
-//            sobre el efectivo disponible (prohibido saldo negativo).
+//            entregado, concepto y fecha límite de rendición con correlativo único
+//            (`pg_advisory_xact_lock` + `uq_cc_vales_branch_correlativo`),
+//            descontando exclusivamente del sub-saldo de Efectivo (`'1'`) en
+//            `caja_chica_saldos` (prohibido saldo negativo).
 //         2) **Rendición (`RENDIDO`):** Liquida el vale asociando 1 o más
-//            egresos/comprobantes en `caja_chica_movimientos`, registrando
-//            automáticamente el vuelto (`DEVOLUCION` si gastó menos) o el egreso
-//            complementario si gastó más (validando saldo disponible).
-//         3) **Conciliación en Arqueo y Alertas (`R142`):** El arqueo operativo
-//            evalúa `Efectivo Físico Contado + Vales Por Rendir` frente al saldo
-//            esperado, y los vales vencidos sin rendir emiten notificación
-//            automática en `notificaciones`.
+//            egresos/comprobantes en `caja_chica_movimientos`, aplicando por cada
+//            ítem las políticas de categoría (`R197`) y anti-duplicidad (`R199`),
+//            y registrando automáticamente el vuelto (`DEVOLUCION`) o reembolso
+//            adicional sobre `caja_chica_saldos['1']`. Queda prohibido anular
+//            individualmente movimientos hijos de un vale (`vale_id != null`).
+//         3) **Bloqueo Estricto al Cierre y Alertas (`R142`):** Queda prohibido
+//            cerrar sesión (`HTTP 409 CAJA_CHICA_VALES_PENDIENTES_CIERRE`) mientras
+//            exista al menos un vale en estado `'ENTREGADO'`; los vales vencidos
+//            emiten notificación automática en `notificaciones`.
 //
 // R201. Moneda, Topes Operativos, Sustento Mínimo, Alertas de Reposición, Bancarización y Revisión Ligera (`caja_chica`):
 //       - **Moneda del Fondo (`moneda_id`):** Admite `'PEN'` (Soles, valor por
@@ -2677,11 +2717,17 @@
 //         o supera `S/ 2,000` (`PEN`) o `US$ 500` (`USD`), muestra advertencia
 //         operativa clara o bloquea (`HTTP 400 CAJA_CHICA_BANCARIZACION_BLOQUEADA`)
 //         según flag configurado en `empresa_configuraciones` (`R04`).
-//       - **Revisión Ligera (`estado_revision`):** El responsable registra egresos
-//         al instante sin trabas; el administrador (`caja_chica.administrar`)
-//         puede marcar cada gasto como `'PENDIENTE_REVISION'`, `'REVISADO'` u
-//         `'OBSERVADO'` (persistiendo `nota_revision`, `revisado_por` y
-//         `revisado_at`) antes de aprobar la reposición.
+//       - **Revisión Contable con Máquina de Estados (DAG) y Segregación de Funciones (`estado_revision`):**
+//         Aplica a `EGRESO`, `INGRESO`, `REEMBOLSO` y `DEVOLUCION` (`EXTORNO` y
+//         `AJUSTE_*` nacen en `'REVISADO'`). Un usuario con `caja_chica.editar`
+//         puede transicionar `PENDIENTE_REVISION` -> `'REVISADO'` | `'OBSERVADO'`
+//         y `'OBSERVADO'` -> `'REVISADO'` (con nota de subsanación). Queda
+//         prohibido: 1) regresar a `'PENDIENTE_REVISION'`; 2) auto-aprobar como
+//         `'REVISADO'` un movimiento creado por el mismo usuario (`SoD`, salvo
+//         `caja_chica.administrar` / `es_super_admin`); 3) anular o modificar un
+//         movimiento `'REVISADO'`. Únicamente `caja_chica.administrar` puede
+//         reabrir `'REVISADO'` -> `'OBSERVADO'` con nota obligatoria y sin
+//         `compra_id`/`comprobante_id`.
 //
 // R202. Reposición en 1 Clic Conectada a Caja POS (`caja_turnos`) o Bancos (`R34`, `R91`):
 //       - **Monto Sugerido y Origen Trazable:** Al registrar una reposición, la UI
@@ -2691,18 +2737,21 @@
 //            `db.transaction`, valida turno `'ABIERTA'` y efectivo disponible en
 //            gaveta (`R34`/`R35`), inserta atómicamente el `EGRESO` en
 //            `caja_movimientos` y el `REEMBOLSO` enlazado en `caja_chica_movimientos`.
-//         2) **`BANCO`:** Exige `banco_id` activo y `numero_operacion` obligatorio (`R190`).
+//            Si se anula este `REEMBOLSO` mientras la sesión sigue `'ABIERTA'`,
+//            inserta atómicamente el `INGRESO` compensatorio en `caja_movimientos`
+//            del turno POS abierto (bloqueando `HTTP 409` si el turno POS cerró).
+//         2) **`BANCO`:** Exige `banco_id` activo (misma moneda) y `numero_operacion` obligatorio (`R190`).
 //         3) **`EXTERNO` / Gerencia:** Ingreso externo con observación obligatoria.
 //
 // R203. Puente Opcional "Enviar a Compras" y Hoja de Rendición Imprimible (`R64`, `R95`):
 //       - **Puente Opcional hacia `compra`:** Sobre un egreso formal (`01`
 //         Factura o `03` Boleta con proveedor/RUC y sin `compra_id` asociado),
-//         habilitar acción **"Enviar a Compras"** que dentro de `db.transaction`
-//         cree la compra (`es_formal = true`, `estado_pago = 'PAGADO'`) y su
-//         `cuentas_por_pagar` ya liquidada con `origen_fondo = 'CAJA_CHICA'`
-//         vinculada al mismo `caja_chica_movimientos.id` (sin descontar saldo dos
-//         veces ni colisionar con `R199`), dejándola lista para conciliación
-//         `SIRE` (`R69`).
+//         habilitar acción **"Enviar a Compras"** (confirmada con
+//         `<ModalConfirmacion />`) que dentro de `db.transaction` auto-registre
+//         al proveedor si vino solo por consulta SUNAT, calcule `subtotal`/`igv` si
+//         vinieron en `0` para Factura `01`, cree la compra (`es_formal = true`,
+//         `estado_pago = 'PAGADO'`) y su `cuentas_por_pagar` ya liquidada con
+//         `origen_fondo = 'CAJA_CHICA'` vinculada al mismo `caja_chica_movimientos.id`.
 //       - **Hoja de Rendición (PDF A4 / Ticket 80mm / Excel):** Exponer
 //         exportación e impresión consolidada por sesión o rango de fechas con
 //         saldo inicial, gastos agrupados por categoría operativa, vales por
@@ -2744,7 +2793,7 @@
 //         prohibido crear, editar o inactivar cajas chicas o modificar topes de
 //         fondo fijo desde `CajaChica.jsx`. La pantalla operativa se limita
 //         estrictamente a: aperturar sesión sobre una caja chica activa asignada,
-//         registrar egresos/gastos, vales provisionales, reposiciones/devoluciones,
+//         registrar egresos/gastos, ingresos directos, vales provisionales, reposiciones/devoluciones,
 //         anulaciones lógicas en sesión abierta, arqueo por denominaciones y
 //         cierre de sesión, además de consultar sesiones, movimientos, Hoja de
 //         Rendición y auditoría. Si no hay cajas chicas activas asignadas,

@@ -92,7 +92,7 @@ export default function BuscarClienteModal({
                     <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
                       {c.nombre_razon_social}
                     </span>
-                    <span className="text-xs px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 font-mono font-medium">
+                    <span className="text-xs px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300  font-medium">
                       {c.numero_documento || 'S/D'}
                     </span>
                   </div>

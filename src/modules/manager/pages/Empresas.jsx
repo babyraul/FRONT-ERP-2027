@@ -167,7 +167,7 @@ export function Empresas() {
       accessorKey: 'ruc',
       header: 'RUC',
       cell: info => (
-        <span className="font-mono text-xs font-semibold tracking-wider text-slate-700 dark:text-slate-300">
+        <span className=" text-xs font-semibold tracking-wider text-slate-700 dark:text-slate-300">
           {info.getValue()}
         </span>
       ),

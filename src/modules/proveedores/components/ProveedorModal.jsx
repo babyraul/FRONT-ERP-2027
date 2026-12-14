@@ -314,8 +314,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
               type="button"
               onClick={() => setActiveTab('principal')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'principal'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
               <BuildingOffice2Icon className="h-4 w-4" />
@@ -329,16 +329,16 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
               type="button"
               onClick={() => setActiveTab('adicional')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'adicional'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
               <MapPinIcon className="h-4 w-4" />
               <span>2. Datos Adicionales</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'adicional'
-                    ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
-                    : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                  ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
+                  : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                   }`}
               >
                 {adicionalesCompletos}/5
@@ -408,7 +408,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                       }}
                       onBlur={() => handleBlurField('ruc')}
                       placeholder="Ej. 20100047218"
-                      className={`${inputBaseCls} font-mono ${showRucError ? inputErrorCls : inputNormalCls}`}
+                      className={`${inputBaseCls}  ${showRucError ? inputErrorCls : inputNormalCls}`}
                     />
                   </div>
                   <button
@@ -522,7 +522,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                     }}
                     onBlur={() => handleBlurField('ubigeo')}
                     placeholder="150101"
-                    className={`${inputBaseCls} font-mono ${showUbigeoError ? inputErrorCls : inputNormalCls}`}
+                    className={`${inputBaseCls}  ${showUbigeoError ? inputErrorCls : inputNormalCls}`}
                   />
                 </div>
               </div>
@@ -603,8 +603,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Mercadería */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_mercaderia
-                      ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800 shadow-2xs'
+                    : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
                   <div className="pr-3">
@@ -630,8 +630,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Servicio */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_servicio
-                      ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800 shadow-2xs'
+                    : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
                   <div className="pr-3">
@@ -657,8 +657,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Activo Fijo */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_activo
-                      ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800 shadow-2xs'
+                    : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
                   <div className="pr-3">
@@ -684,8 +684,8 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Comisiones */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_comisiones
-                      ? 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-300 dark:border-purple-800 shadow-2xs'
-                      : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-300 dark:border-purple-800 shadow-2xs'
+                    : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
                   <div className="pr-3">

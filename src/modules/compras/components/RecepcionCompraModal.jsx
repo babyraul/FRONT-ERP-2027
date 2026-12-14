@@ -34,10 +34,10 @@ export default function RecepcionCompraModal({
     setObservacion(`Recepción de Compra ${compra.serie}-${compra.correlativo}`)
 
     const init = {}
-    ;(compra.detalles || []).forEach((d) => {
-      const pend = Math.max(0, Number(d.cantidad || 0) - Number(d.cantidad_recibida || 0))
-      init[d.id] = pend > 0 ? String(pend) : '0'
-    })
+      ; (compra.detalles || []).forEach((d) => {
+        const pend = Math.max(0, Number(d.cantidad || 0) - Number(d.cantidad_recibida || 0))
+        init[d.id] = pend > 0 ? String(pend) : '0'
+      })
     setCantidades(init)
   }, [isOpen, compra, almacenes])
 
@@ -168,9 +168,9 @@ export default function RecepcionCompraModal({
                           {d.presentacion_nombre || 'Presentación base'}
                         </div>
                       </td>
-                      <td className="px-3 py-2 text-right font-mono">{Number(d.cantidad || 0)}</td>
-                      <td className="px-3 py-2 text-right font-mono text-slate-500">{Number(d.cantidad_recibida || 0)}</td>
-                      <td className="px-3 py-2 text-right font-mono font-bold text-[#01a59c]">{pend}</td>
+                      <td className="px-3 py-2 text-right ">{Number(d.cantidad || 0)}</td>
+                      <td className="px-3 py-2 text-right  text-slate-500">{Number(d.cantidad_recibida || 0)}</td>
+                      <td className="px-3 py-2 text-right  font-bold text-[#01a59c]">{pend}</td>
                       <td className="px-3 py-2 text-right">
                         <input
                           type="number"
@@ -178,7 +178,7 @@ export default function RecepcionCompraModal({
                           step="0.01"
                           value={cantidades[d.id] ?? ''}
                           onChange={(e) => setCantidades((prev) => ({ ...prev, [d.id]: e.target.value }))}
-                          className={`${inputCls} text-right font-mono py-1.5`}
+                          className={`${inputCls} text-right  py-1.5`}
                         />
                       </td>
                     </tr>

@@ -1510,6 +1510,18 @@ Table caja_chica {
   }
 }
 
+Table caja_chica_saldos {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  caja_chica_id uuid [not null, ref: > caja_chica.id]
+  metodo_pago_id varchar(5) [not null, note: 'ID canónico de tipo_metodo_pago (1 = EFECTIVO; excluye 4 = CREDITO) (R190)']
+  saldo_actual bigint [not null, default: 0, note: 'Sub-saldo disponible escalado por tipo_factores.PRECIO; CHECK >= 0 (R89, R93)']
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (caja_chica_id, metodo_pago_id) [unique, name: "uq_caja_chica_saldos_metodo"]
+  }
+}
+
 Table caja_chica_categorias {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   empresa_id uuid [not null]
@@ -1551,6 +1563,7 @@ Table caja_chica_vales {
 
   indexes {
     (branch_id, idempotency_key) [unique, name: "uq_cc_vales_branch_idempotency", note: 'Índice único parcial WHERE idempotency_key IS NOT NULL (R113, R200)']
+    (branch_id, correlativo) [unique, name: "uq_cc_vales_branch_correlativo", note: 'Unicidad de correlativo de vale por sucursal (R200)']
     (caja_chica_sesion_id, estado) [name: "idx_cc_vales_sesion_estado"]
   }
 }
@@ -1563,8 +1576,9 @@ Table caja_chica_sesiones {
   fecha_apertura timestamp [not null, default: `now()`]
   fecha_cierre timestamp
   monto_inicial bigint [not null, default: 0]
+  saldos_apertura jsonb [not null, default: `'{}'`, note: 'Snapshot de sub-saldos por metodo_pago_id al aperturar sesión (R89, R93)']
   monto_gastado bigint [not null, default: 0]
-  monto_reembolsado bigint [not null, default: 0]
+  monto_reembolsado bigint [not null, default: 0, note: 'Acumulado exclusivo de REEMBOLSO (reposiciones del fondo) escalado por tipo_factores.PRECIO; no mezcla INGRESO ni DEVOLUCION (R91)']
   estado varchar(20) [not null, default: `'ABIERTA'`]
   observacion text
   sincronizado boolean [default: false]
@@ -1596,7 +1610,7 @@ Table caja_chica_movimientos {
   branch_id uuid [not null]
   caja_chica_sesion_id uuid [not null]
   usuario_id uuid [not null]
-  tipo_movimiento varchar(20) [not null, note: 'CHECK chk_cc_mov_tipo: EGRESO | REEMBOLSO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE (R196)']
+  tipo_movimiento varchar(20) [not null, note: 'CHECK chk_cc_mov_tipo: EGRESO | REEMBOLSO | INGRESO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE (R91, R196)']
   comprobante_id uuid
   tipo_comprobante_id varchar(2)
   serie varchar(10)
@@ -1657,7 +1671,7 @@ Table auditoria_caja_chica {
   caja_chica_sesion_id uuid [ref: > caja_chica_sesiones.id]
   movimiento_id uuid [ref: > caja_chica_movimientos.id]
   usuario_id uuid [not null]
-  accion varchar(40) [not null, note: 'CREACION_CAJA | AJUSTE_FONDO | APERTURA_SESION | EGRESO | REEMBOLSO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE | ANULACION_MOVIMIENTO | REVISION_MOVIMIENTO | ENVIAR_A_COMPRAS | ENTREGA_VALE | RENDICION_VALE | ANULACION_VALE | CIERRE_SESION']
+  accion varchar(40) [not null, note: 'CREACION_CAJA | AJUSTE_FONDO | APERTURA_SESION | EGRESO | REEMBOLSO | INGRESO | DEVOLUCION | EXTORNO | AJUSTE_FALTANTE | AJUSTE_SOBRANTE | ANULACION_MOVIMIENTO | REVISION_MOVIMIENTO | ENVIO_A_COMPRAS | ENTREGA_VALE | RENDICION_VALE | ANULACION_VALE | CIERRE_SESION']
   saldo_anterior bigint [not null, default: 0, note: 'Saldo escalado por tipo_factores.PRECIO antes de la operación']
   monto_afectado bigint [not null, default: 0, note: 'Monto operado escalado por tipo_factores.PRECIO']
   saldo_nuevo bigint [not null, default: 0, note: 'Saldo escalado por tipo_factores.PRECIO después de la operación']

@@ -58,7 +58,7 @@ export default function AnularGuiaModal({ isOpen, onClose, guia, onSuccess }) {
         <div className="space-y-3 text-left">
           <p className="text-xs text-slate-600 dark:text-slate-300 text-center">
             ¿Está seguro de anular la guía{' '}
-            <span className="font-mono font-bold text-slate-900 dark:text-white">
+            <span className=" font-bold text-slate-900 dark:text-white">
               {guia.serie}-{String(guia.correlativo || '').padStart(6, '0')}
             </span>
             ? Esta operación realiza baja lógica y conserva el kárdex intacto (R185, R186).

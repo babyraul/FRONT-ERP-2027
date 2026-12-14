@@ -190,7 +190,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
                           prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
                         )
                       }
-                      className={`${inputCls} text-right font-mono py-1`}
+                      className={`${inputCls} text-right  py-1`}
                     />
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -205,10 +205,10 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
                           prev.map((row, i) => (i === idx ? { ...row, precio_unitario: e.target.value } : row))
                         )
                       }
-                      className={`${inputCls} text-right font-mono py-1`}
+                      className={`${inputCls} text-right  py-1`}
                     />
                   </td>
-                  <td className="px-3 py-2 text-right font-mono font-bold">
+                  <td className="px-3 py-2 text-right  font-bold">
                     {(it.incluir ? Number(it.cantidad || 0) * Number(it.precio_unitario || 0) : 0).toFixed(2)}
                   </td>
                 </tr>
@@ -221,7 +221,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
           <span className="font-semibold text-slate-600 dark:text-slate-300">
             Total Nota de Crédito (IGV: {totales.igv.toFixed(2)})
           </span>
-          <span className={`text-sm font-black font-mono ${excedeSaldo ? 'text-rose-600' : 'text-[#01a59c]'}`}>
+          <span className={`text-sm font-black  ${excedeSaldo ? 'text-rose-600' : 'text-[#01a59c]'}`}>
             {compra.id_moneda || 'PEN'} {totales.total.toFixed(2)}
           </span>
         </div>

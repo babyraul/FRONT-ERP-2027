@@ -237,10 +237,10 @@ export function CajasChicas() {
           const symbol = c.moneda_id === 'USD' ? '$' : 'S/'
           return (
             <div className="space-y-0.5">
-              <div className="text-xs font-mono font-bold text-[#01a59c]">
+              <div className="text-xs  font-bold text-[#01a59c]">
                 Saldo: {symbol} {Number(c.monto_actual || 0).toFixed(2)}
               </div>
-              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <div className="text-[11px]  text-slate-500 dark:text-slate-400">
                 Fondo fijo: {symbol} {Number(c.monto_fondo_fijo || 0).toFixed(2)}
               </div>
             </div>
@@ -257,7 +257,7 @@ export function CajasChicas() {
             <div className="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
               <div>
                 Tope máx.:{' '}
-                <span className="font-mono font-medium">
+                <span className=" font-medium">
                   {Number(c.monto_maximo_gasto || 0) > 0 ? `${symbol} ${Number(c.monto_maximo_gasto).toFixed(2)}` : 'Libre'}
                 </span>
               </div>
@@ -333,7 +333,7 @@ export function CajasChicas() {
         header: 'Orden',
         size: 80,
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <span className=" text-xs font-semibold text-slate-600 dark:text-slate-300">
             {row.original.orden ?? 0}
           </span>
         )
@@ -363,8 +363,8 @@ export function CajasChicas() {
         cell: ({ row }) => (
           <span
             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${row.original.requiere_sustento
-                ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+              ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
               }`}
           >
             {row.original.requiere_sustento ? 'Obligatorio' : 'Opcional'}
@@ -506,8 +506,8 @@ export function CajasChicas() {
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${tab === t.id
-                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                     }`}
                 >
                   {t.label}
@@ -527,10 +527,10 @@ export function CajasChicas() {
                   type="button"
                   onClick={() => setEstadoFiltro(f.id)}
                   className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
-                      ? f.id === 'inactivos'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                    ? f.id === 'inactivos'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                     }`}
                 >
                   {f.label}
@@ -545,8 +545,8 @@ export function CajasChicas() {
                   type="button"
                   onClick={() => setViewMode('cards')}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'cards'
-                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   title="Vista de Fondos en Tarjetas"
                 >
@@ -557,8 +557,8 @@ export function CajasChicas() {
                   type="button"
                   onClick={() => setViewMode('table')}
                   className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'table'
-                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   title="Vista en Tabla"
                 >
@@ -668,8 +668,8 @@ export function CajasChicas() {
               <div
                 key={c.id}
                 className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden ${isActive
-                    ? 'border-slate-200/70 dark:border-slate-800/70'
-                    : 'border-slate-200/60 dark:border-slate-800/50 opacity-85'
+                  ? 'border-slate-200/70 dark:border-slate-800/70'
+                  : 'border-slate-200/60 dark:border-slate-800/50 opacity-85'
                   }`}
               >
                 {/* Cabecera de la Tarjeta */}
@@ -687,8 +687,8 @@ export function CajasChicas() {
                           </span>
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${isActive
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
-                                : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'
+                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
+                              : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-400'
                               }`}
                           >
                             {isActive ? 'Activa' : 'Inactiva'}
@@ -739,14 +739,14 @@ export function CajasChicas() {
                   <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
                     <div>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Fondo Fijo</span>
-                      <span className="font-mono text-sm font-bold text-slate-800 dark:text-slate-100">
+                      <span className=" text-sm font-bold text-slate-800 dark:text-slate-100">
                         {symbol} {fondo.toFixed(2)}
                       </span>
                     </div>
                     <div className="text-right">
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 block">Saldo Actual</span>
                       <span
-                        className={`font-mono text-sm font-bold ${enAlerta ? 'text-amber-600 dark:text-amber-400' : 'text-[#01a59c]'
+                        className={` text-sm font-bold ${enAlerta ? 'text-amber-600 dark:text-amber-400' : 'text-[#01a59c]'
                           }`}
                       >
                         {symbol} {actual.toFixed(2)}
@@ -774,7 +774,7 @@ export function CajasChicas() {
                     </div>
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                       <span>Tope máx. por gasto</span>
-                      <span className="font-mono font-medium">
+                      <span className=" font-medium">
                         {Number(c.monto_maximo_gasto || 0) > 0
                           ? `${symbol} ${Number(c.monto_maximo_gasto).toFixed(2)}`
                           : 'Libre'}
@@ -782,7 +782,7 @@ export function CajasChicas() {
                     </div>
                     <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                       <span>Mín. sustento obligatorio</span>
-                      <span className="font-mono font-medium">
+                      <span className=" font-medium">
                         {Number(c.monto_minimo_sustento || 0) > 0
                           ? `${symbol} ${Number(c.monto_minimo_sustento).toFixed(2)}`
                           : 'Opcional'}
@@ -803,7 +803,7 @@ export function CajasChicas() {
                     </span>
                   </div>
                   <span>
-                    ID: <code className="font-mono text-slate-500 dark:text-slate-400">{c.identificador_caja || '-'}</code>
+                    ID: <code className=" text-slate-500 dark:text-slate-400">{c.identificador_caja || '-'}</code>
                   </span>
                 </div>
               </div>

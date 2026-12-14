@@ -226,7 +226,7 @@ export default function Combos() {
                 {c.nombre || c.Nombre}
               </span>
               {c.codigo && (
-                <span className="ml-2 text-xs text-slate-400 font-mono">({c.codigo})</span>
+                <span className="ml-2 text-xs text-slate-400 ">({c.codigo})</span>
               )}
             </div>
           )
@@ -239,7 +239,7 @@ export default function Combos() {
         cell: ({ row }) => {
           const cod = row.original.codigo_barra || row.original.CodigoBarras
           return cod ? (
-            <span className="font-mono text-xs text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200/80 dark:border-slate-700 inline-block">
+            <span className=" text-xs text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded border border-slate-200/80 dark:border-slate-700 inline-block">
               {cod}
             </span>
           ) : (
@@ -261,7 +261,7 @@ export default function Combos() {
           return (
             <div className="text-center" title="Total de combos vendidos registrados en el Kárdex">
               <span
-                className={`font-mono text-xs font-bold px-2.5 py-0.5 rounded-full border inline-block ${ventas > 0
+                className={` text-xs font-bold px-2.5 py-0.5 rounded-full border inline-block ${ventas > 0
                   ? 'text-teal-700 bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800/60'
                   : 'text-slate-600 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 dark:text-slate-400'
                   }`}
@@ -279,7 +279,7 @@ export default function Combos() {
         cell: ({ row }) => {
           const precio = Number(row.original.precio ?? row.original.Precio ?? 0)
           return (
-            <div className="text-right font-mono font-bold text-slate-900 dark:text-white">
+            <div className="text-right  font-bold text-slate-900 dark:text-white">
               S/ {precio.toFixed(2)}
             </div>
           )

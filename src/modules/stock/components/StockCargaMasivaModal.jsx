@@ -438,10 +438,10 @@ export default function StockCargaMasivaModal({
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                         }`}
                     >
-                      <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
+                      <td className="py-2 px-3  text-slate-500 dark:text-slate-400 font-medium whitespace-nowrap">
                         {prod.codigo}
                       </td>
-                      <td className="py-2 px-3 font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <td className="py-2 px-3  text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {prod.codigo_barra}
                       </td>
                       <td className="py-2 px-3">
@@ -533,7 +533,7 @@ export default function StockCargaMasivaModal({
         confirmVariant="primary"
         extraHeader={
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-slate-500">
+            <span className="text-xs  font-bold text-slate-500">
               Total Catálogo: {productosPrincipales.length}
             </span>
           </div>

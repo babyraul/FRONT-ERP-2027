@@ -31,6 +31,7 @@ import { useAuthStore } from '../../../store/useAuthStore.js'
 import { usePermission } from '../../../hooks/usePermission'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { imprimirTicketMovimiento, imprimirTicketCierre } from '../../../utils/ticketPrint.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 export default function Caja() {
   const { hasPermission } = usePermission()
@@ -327,7 +328,7 @@ export default function Caja() {
                     <span className="badge-green text-xs">Abierto</span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
-                    <span>Apertura: {new Date(turnoActivo.fecha_apertura).toLocaleString()}</span>
+                    <span>Apertura: {formatearFechaHora(turnoActivo.fecha_apertura)}</span>
                     <span>•</span>
                     <span>Cajero: <strong>{turnoActivo.usuario_nombre || user?.nombre || 'Usuario'}</strong></span>
                   </p>
@@ -438,14 +439,14 @@ export default function Caja() {
                                     <div>
                                       <p className="font-bold text-slate-900 dark:text-white">{m.concepto}</p>
                                       <p className="text-[11px] text-slate-600 mt-0.5">
-                                        {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Registrado por: {m.usuario_nombre || 'Usuario'}
+                                        {formatearFechaHora(m.created_at)} • Registrado por: {m.usuario_nombre || 'Usuario'}
                                       </p>
                                       {m.observacion && <p className="text-[11px] text-slate-500 mt-0.5">{m.observacion}</p>}
                                     </div>
                                   </div>
 
                                   <div className="flex items-center gap-3">
-                                    <div className={`font-mono text-sm font-black ${m.tipo_movimiento === 'INGRESO' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                                    <div className={` text-sm font-black ${m.tipo_movimiento === 'INGRESO' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                                       {m.tipo_movimiento === 'INGRESO' ? '+' : '-'} S/ {Number(m.monto_total || 0).toFixed(2)}
                                     </div>
 
@@ -604,18 +605,18 @@ export default function Caja() {
                           {ventasTurno.map((v) => (
                             <div key={v.id} className="p-3.5 flex items-center justify-between text-xs hover:bg-slate-50 dark:hover:bg-slate-800/30">
                               <div className="flex items-center gap-3">
-                                <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                                <span className=" font-bold text-blue-600 dark:text-blue-400">
                                   {v.serie}-{String(v.correlativo || 0).padStart(8, '0')}
                                 </span>
                                 <span className="px-2 py-0.5 text-[10px] rounded-md font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase">
                                   Tipo: {v.tipo_comprobante_id}
                                 </span>
                                 <span className="text-[11px] text-slate-400">
-                                  {v.fecha_emision ? new Date(v.fecha_emision).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                                  {formatearFechaHora(v.fecha_emision, '')}
                                 </span>
                               </div>
 
-                              <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              <span className=" font-bold text-slate-900 dark:text-white">
                                 S/ {Number(v.total_venta || 0).toFixed(2)}
                               </span>
                             </div>

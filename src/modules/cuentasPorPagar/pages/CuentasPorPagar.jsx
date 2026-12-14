@@ -1,18 +1,19 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { PrinterIcon, BanknotesIcon } from '@heroicons/react/24/outline'
+import { BanknotesIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { ActionCell, ExportExcelButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
+import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaPagarModal from '../components/DetalleCuentaPagarModal.jsx'
 import PagoMasivoModal from '../components/PagoMasivoModal.jsx'
 import { cuentasPorPagarController } from '../controllers/cuentasPorPagarController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const getInicioMesStr = () => {
   const hoy = new Date()
@@ -127,8 +128,8 @@ export default function CuentasPorPagar() {
       'Origen': c.origen || '-',
       'Proveedor': c.proveedor_razon_social || '-',
       'RUC': c.proveedor_ruc || '-',
-      'Fecha Emisión': String(c.fecha_emision || '').slice(0, 10),
-      'Fecha Vencimiento': String(c.fecha_vencimiento || '').slice(0, 10),
+      'Fecha Emisión': formatearFechaHora(c.fecha_emision),
+      'Fecha Vencimiento': formatearFechaHora(c.fecha_vencimiento),
       'Cuotas': c.cant_cuotas,
       'Total': Number(c.monto_total_visual || 0).toFixed(2),
       'Pagado': Number(c.monto_pagado_visual || 0).toFixed(2),
@@ -153,8 +154,8 @@ export default function CuentasPorPagar() {
       'Proveedor': r.proveedor_razon_social || '-',
       'RUC': r.proveedor_ruc || '-',
       'Cuota': `${r.numero_cuota}${r.subcuota ? `.${r.subcuota}` : ''}`,
-      'Fecha Programada': String(r.fecha_programada || '').slice(0, 10),
-      'Fecha Pago': r.fecha_pago ? new Date(r.fecha_pago).toLocaleString('es-PE') : '-',
+      'Fecha Programada': formatearFechaHora(r.fecha_programada),
+      'Fecha Pago': formatearFechaHora(r.fecha_pago),
       'Origen Fondo': r.origen_fondo || '-',
       'Banco': r.banco_nombre || '-',
       'N° Operación': r.numero_operacion || '-',
@@ -196,97 +197,97 @@ export default function CuentasPorPagar() {
           enableColumnFilter: false,
           enableSorting: false
         },
-      {
-        accessorKey: 'origen',
-        header: 'Origen',
-        cell: ({ row }) => (
-          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-200">
-            {row.original.origen || '-'}
-          </span>
-        )
-      },
-      {
-        accessorKey: 'proveedor_razon_social',
-        header: 'Proveedor',
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">
-              {row.original.proveedor_razon_social || '-'}
-            </span>
-            <span className="text-[10px] text-slate-500">
-              {row.original.proveedor_ruc || ''}
-            </span>
-          </div>
-        )
-      },
-      {
-        accessorKey: 'fecha_emision',
-        header: 'Emisión / Venc.',
-        cell: ({ row }) => (
-          <div className="text-xs">
-            <div>{String(row.original.fecha_emision || '').slice(0, 10)}</div>
-            <div className="text-[10px] text-slate-500">
-              Vence: {String(row.original.fecha_vencimiento || '').slice(0, 10)}
-            </div>
-          </div>
-        )
-      },
-      {
-        accessorKey: 'cant_cuotas',
-        header: 'Cuotas',
-        cell: ({ row }) => (
-          <span className="text-xs font-mono">
-            {row.original.cant_cuotas} cta(s)
-          </span>
-        )
-      },
-      {
-        accessorKey: 'monto_total_visual',
-        header: 'Total',
-        cell: ({ row }) => (
-          <div className="text-right text-xs font-bold font-mono">
-            S/ {Number(row.original.monto_total_visual || 0).toFixed(2)}
-          </div>
-        )
-      },
-      {
-        accessorKey: 'monto_pagado_visual',
-        header: 'Pagado',
-        cell: ({ row }) => (
-          <div className="text-right text-xs font-bold font-mono text-emerald-600">
-            S/ {Number(row.original.monto_pagado_visual || 0).toFixed(2)}
-          </div>
-        )
-      },
-      {
-        accessorKey: 'saldo_pendiente_visual',
-        header: 'Saldo Pend.',
-        cell: ({ row }) => (
-          <div className="text-right text-xs font-black font-mono text-rose-600">
-            S/ {Number(row.original.saldo_pendiente_visual || 0).toFixed(2)}
-          </div>
-        )
-      },
-      {
-        accessorKey: 'estado',
-        header: 'Estado',
-        cell: ({ row }) => {
-          const est = row.original.estado
-          const badge =
-            est === 'PAGADO'
-              ? 'bg-emerald-100 text-emerald-700'
-              : est === 'PARCIAL'
-                ? 'bg-amber-100 text-amber-700'
-                : est === 'ANULADO'
-                  ? 'bg-slate-200 text-slate-600'
-                  : 'bg-rose-100 text-rose-700'
-          return (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}`}>
-              {est}
+        {
+          accessorKey: 'origen',
+          header: 'Origen',
+          cell: ({ row }) => (
+            <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+              {row.original.origen || '-'}
             </span>
           )
+        },
+        {
+          accessorKey: 'proveedor_razon_social',
+          header: 'Proveedor',
+          cell: ({ row }) => (
+            <div className="flex flex-col">
+              <span className="font-semibold text-xs text-slate-800 dark:text-slate-100">
+                {row.original.proveedor_razon_social || '-'}
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {row.original.proveedor_ruc || ''}
+              </span>
+            </div>
+          )
+        },
+        {
+          accessorKey: 'fecha_emision',
+          header: 'Emisión / Venc.',
+          cell: ({ row }) => (
+            <div className="text-xs">
+              <div>{formatearFechaHora(row.original.fecha_emision)}</div>
+              <div className="text-[10px] text-slate-500">
+                Vence: {formatearFechaHora(row.original.fecha_vencimiento)}
+              </div>
+            </div>
+          )
+        },
+        {
+          accessorKey: 'cant_cuotas',
+          header: 'Cuotas',
+          cell: ({ row }) => (
+            <span className="text-xs ">
+              {row.original.cant_cuotas} cta(s)
+            </span>
+          )
+        },
+        {
+          accessorKey: 'monto_total_visual',
+          header: 'Total',
+          cell: ({ row }) => (
+            <div className="text-right text-xs font-bold ">
+              S/ {Number(row.original.monto_total_visual || 0).toFixed(2)}
+            </div>
+          )
+        },
+        {
+          accessorKey: 'monto_pagado_visual',
+          header: 'Pagado',
+          cell: ({ row }) => (
+            <div className="text-right text-xs font-bold  text-emerald-600">
+              S/ {Number(row.original.monto_pagado_visual || 0).toFixed(2)}
+            </div>
+          )
+        },
+        {
+          accessorKey: 'saldo_pendiente_visual',
+          header: 'Saldo Pend.',
+          cell: ({ row }) => (
+            <div className="text-right text-xs font-black  text-rose-600">
+              S/ {Number(row.original.saldo_pendiente_visual || 0).toFixed(2)}
+            </div>
+          )
+        },
+        {
+          accessorKey: 'estado',
+          header: 'Estado',
+          cell: ({ row }) => {
+            const est = row.original.estado
+            const badge =
+              est === 'PAGADO'
+                ? 'bg-emerald-100 text-emerald-700'
+                : est === 'PARCIAL'
+                  ? 'bg-amber-100 text-amber-700'
+                  : est === 'ANULADO'
+                    ? 'bg-slate-200 text-slate-600'
+                    : 'bg-rose-100 text-rose-700'
+            return (
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}`}>
+                {est}
+              </span>
+            )
+          }
         }
-      }
       ]
       return cols
     },
@@ -320,15 +321,7 @@ export default function CuentasPorPagar() {
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar obligaciones" />
             <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading || filteredCuentas.length === 0} label="Excel" />
             <ExportExcelButton onClick={handleExportDetallado} disabled={isLoading} label="Excel Detallado" />
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-              title="Imprimir o guardar como PDF (R84)"
-            >
-              <PrinterIcon className="h-4 w-4" />
-              PDF
-            </button>
+            <ExportPdfButton onClick={() => window.print()} title="Imprimir o guardar como PDF (R84)" />
           </>
         }
       />
@@ -449,11 +442,11 @@ export default function CuentasPorPagar() {
                       <div className="font-bold">{a.proveedor_razon_social}</div>
                       <div className="text-[10px] text-slate-400">{a.proveedor_ruc}</div>
                     </td>
-                    <td className="p-2.5 text-right font-mono">S/ {Number(a.por_vencer_visual || 0).toFixed(2)}</td>
-                    <td className="p-2.5 text-right font-mono text-amber-600">S/ {Number(a.vencido_1_15_visual || 0).toFixed(2)}</td>
-                    <td className="p-2.5 text-right font-mono text-orange-600">S/ {Number(a.vencido_16_30_visual || 0).toFixed(2)}</td>
-                    <td className="p-2.5 text-right font-mono text-rose-600 font-bold">S/ {Number(a.vencido_mas_30_visual || 0).toFixed(2)}</td>
-                    <td className="p-2.5 text-right font-mono font-black">S/ {Number(a.total_pendiente_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right ">S/ {Number(a.por_vencer_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-amber-600">S/ {Number(a.vencido_1_15_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-orange-600">S/ {Number(a.vencido_16_30_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  text-rose-600 font-bold">S/ {Number(a.vencido_mas_30_visual || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right  font-black">S/ {Number(a.total_pendiente_visual || 0).toFixed(2)}</td>
                   </tr>
                 ))
               )}

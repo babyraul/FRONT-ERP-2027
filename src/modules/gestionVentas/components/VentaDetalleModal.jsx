@@ -32,7 +32,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
           </div>
           <div>
             <span className="text-slate-400 block font-medium">Documento:</span>
-            <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+            <span className=" font-bold text-slate-800 dark:text-slate-100">
               {venta.cliente_numero_documento || '-'}
             </span>
           </div>
@@ -49,7 +49,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
               {esCredito && venta.cant_cuotas ? ` (${venta.cant_cuotas} cuotas / ${venta.cant_dias_credito || 0} d)` : ''}
             </span>
             {esCredito && venta.saldo_pendiente !== undefined && (
-              <span className="block text-[11px] text-rose-600 dark:text-rose-400 font-mono">
+              <span className="block text-[11px] text-rose-600 dark:text-rose-400 ">
                 Saldo pend.: S/ {Number(venta.saldo_pendiente || 0).toFixed(2)}
               </span>
             )}
@@ -58,20 +58,18 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
             <span className="text-slate-400 block font-medium">Estado Comercial / SUNAT:</span>
             <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
               <span
-                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  isAnulado
+                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${isAnulado
                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
                     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400'
-                }`}
+                  }`}
               >
                 {venta.estado || 'EMITIDO'}
               </span>
               {!esVale && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                  venta.facturado
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${venta.facturado
                     ? 'bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300'
                     : 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                }`}>
+                  }`}>
                   {venta.facturado ? 'SUNAT Aceptado' : 'SUNAT Pendiente'}
                 </span>
               )}
@@ -79,7 +77,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
           </div>
           <div>
             <span className="text-slate-400 block font-medium">Total Venta:</span>
-            <span className="font-mono font-black text-sm text-slate-900 dark:text-white">
+            <span className=" font-black text-sm text-slate-900 dark:text-white">
               S/ {Number(venta.total || venta.total_venta || 0).toFixed(2)}
             </span>
           </div>
@@ -110,7 +108,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
               {pagos.map((p, idx) => (
                 <div key={p.id || idx} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs shadow-2xs">
                   <span className="font-bold text-slate-700 dark:text-slate-300 block">{p.metodo_nombre || 'Pago'}</span>
-                  <span className="font-mono font-bold text-[#01a59c] text-sm">S/ {Number(p.monto || 0).toFixed(2)}</span>
+                  <span className=" font-bold text-[#01a59c] text-sm">S/ {Number(p.monto || 0).toFixed(2)}</span>
                 </div>
               ))}
             </div>
@@ -157,9 +155,9 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
                               )}
                             </div>
                           </td>
-                          <td className="p-2.5 text-center font-mono font-medium">{Number(it.cantidad || 1).toFixed(2)}</td>
-                          <td className="p-2.5 text-right font-mono">S/ {Number(it.precio_unitario || 0).toFixed(2)}</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          <td className="p-2.5 text-center  font-medium">{Number(it.cantidad || 1).toFixed(2)}</td>
+                          <td className="p-2.5 text-right ">S/ {Number(it.precio_unitario || 0).toFixed(2)}</td>
+                          <td className="p-2.5 text-right  font-bold text-slate-900 dark:text-white">
                             S/ {totalItem.toFixed(2)}
                             {Number(it.descuento || 0) > 0 && (
                               <span className="block text-[10px] text-rose-500 font-normal">
@@ -173,7 +171,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
                             <td colSpan={4} className="px-4 py-1.5 text-[11px] text-slate-600 dark:text-slate-400">
                               <span className="font-semibold text-amber-700 dark:text-amber-400 mr-1.5">Componentes:</span>
                               {componentes.map((c, ci) => (
-                                <span key={c.id || ci} className="inline-block mr-3 font-mono">
+                                <span key={c.id || ci} className="inline-block mr-3 ">
                                   • {c.producto_nombre} ({c.presentacion_nombre || 'PRINCIPAL'}) × {Number(c.cantidad_base || 0)}
                                 </span>
                               ))}
@@ -197,7 +195,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
 
         {/* Subtotales Tributarios */}
         <div className="flex justify-end pt-2">
-          <div className="w-full sm:w-64 space-y-1.5 text-xs bg-slate-50 dark:bg-slate-850 p-3 rounded-xl border border-slate-200/60 dark:border-slate-800 font-mono">
+          <div className="w-full sm:w-64 space-y-1.5 text-xs bg-slate-50 dark:bg-slate-850 p-3 rounded-xl border border-slate-200/60 dark:border-slate-800 ">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Op. Gravadas:</span>
               <span>S/ {Number(venta.gravadas || 0).toFixed(2)}</span>

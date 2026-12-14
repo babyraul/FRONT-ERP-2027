@@ -21,6 +21,7 @@ import AnularGuiaModal from '../components/AnularGuiaModal.jsx'
 import { imprimirGuiaPdf } from '../utils/guiaPdfPrint.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const getInicioMesStr = () => {
   const hoy = new Date()
@@ -143,7 +144,7 @@ export default function GuiasRemision() {
         return
       }
       const rows = auditoriaRows.map((a) => ({
-        Fecha: new Date(a.created_at).toLocaleString('es-PE'),
+        Fecha: formatearFechaHora(a.created_at),
         Guía: a.serie ? `${a.serie}-${String(a.correlativo || '').padStart(6, '0')}` : '-',
         Acción: a.accion,
         Usuario: a.usuario_nombre || '-',
@@ -160,8 +161,8 @@ export default function GuiasRemision() {
       return
     }
     const rows = filteredGuias.map((g) => ({
-      Emisión: String(g.fecha_emision || '').slice(0, 10),
-      Traslado: String(g.fecha_traslado || '').slice(0, 10),
+      Emisión: formatearFechaHora(g.fecha_emision),
+      Traslado: formatearFechaHora(g.fecha_traslado),
       Tipo: g.tipo_comprobante_id === '31' ? '31 - Transportista' : '09 - Remitente',
       Comprobante: `${g.serie}-${String(g.correlativo || '').padStart(6, '0')}`,
       Destinatario: g.cliente_nombre || '-',
@@ -213,7 +214,7 @@ export default function GuiasRemision() {
           const g = row.original
           return (
             <div className="flex flex-col">
-              <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
+              <span className=" font-bold text-xs text-slate-900 dark:text-white">
                 {g.tipo_comprobante_id} · {g.serie}-{String(g.correlativo || '').padStart(6, '0')}
               </span>
               <span className="text-[10px] text-slate-500">
@@ -229,9 +230,9 @@ export default function GuiasRemision() {
         header: 'Emisión / Traslado',
         accessorFn: (r) => `${String(r.fecha_emision || '').slice(0, 10)} ${String(r.fecha_traslado || '').slice(0, 10)}`,
         cell: ({ row }) => (
-          <div className="flex flex-col font-mono text-xs">
-            <span>Em: {String(row.original.fecha_emision || '').slice(0, 10)}</span>
-            <span className="text-[10px] text-slate-500">Tr: {String(row.original.fecha_traslado || '').slice(0, 10)}</span>
+          <div className="flex flex-col  text-xs">
+            <span>Em: {formatearFechaHora(row.original.fecha_emision)}</span>
+            <span className="text-[10px] text-slate-500">Tr: {formatearFechaHora(row.original.fecha_traslado)}</span>
           </div>
         ),
       },
@@ -243,7 +244,7 @@ export default function GuiasRemision() {
             <span className="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate">
               {row.original.cliente_nombre || '-'}
             </span>
-            <span className="text-[10px] font-mono text-slate-500">{row.original.cliente_documento || ''}</span>
+            <span className="text-[10px]  text-slate-500">{row.original.cliente_documento || ''}</span>
           </div>
         ),
       },
@@ -271,7 +272,7 @@ export default function GuiasRemision() {
         accessorFn: (r) => `${r.ubigeo_partida} ${r.ubigeo_llegada} ${r.direccion_llegada}`,
         cell: ({ row }) => (
           <div className="flex flex-col text-[11px] max-w-[200px]">
-            <span className="font-mono text-slate-600 dark:text-slate-300">
+            <span className=" text-slate-600 dark:text-slate-300">
               {row.original.ubigeo_partida} → {row.original.ubigeo_llegada}
             </span>
             <span className="text-[10px] text-slate-500 truncate">{row.original.direccion_llegada}</span>
@@ -283,7 +284,7 @@ export default function GuiasRemision() {
         header: 'Peso / Bultos',
         accessorFn: (r) => `${r.peso} ${r.num_bultos}`,
         cell: ({ row }) => (
-          <div className="text-right font-mono text-xs">
+          <div className="text-right  text-xs">
             <div className="font-bold">{row.original.peso || '0'} kg</div>
             <div className="text-[10px] text-slate-500">{row.original.num_bultos || 1} bulto(s)</div>
           </div>
@@ -333,14 +334,14 @@ export default function GuiasRemision() {
       {
         accessorKey: 'created_at',
         header: 'Fecha / Hora',
-        cell: ({ row }) => <span className="font-mono text-xs">{new Date(row.original.created_at).toLocaleString('es-PE')}</span>,
+        cell: ({ row }) => <span className=" text-xs">{formatearFechaHora(row.original.created_at)}</span>,
       },
       {
         id: 'guia',
         header: 'Guía',
         accessorFn: (r) => (r.serie ? `${r.serie}-${String(r.correlativo || '').padStart(6, '0')}` : '-'),
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-bold">
+          <span className=" text-xs font-bold">
             {row.original.serie ? `${row.original.serie}-${String(row.original.correlativo || '').padStart(6, '0')}` : '-'}
           </span>
         ),
@@ -448,11 +449,10 @@ export default function GuiasRemision() {
                 key={t.key}
                 type="button"
                 onClick={() => setTab(t.key)}
-                className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${
-                  tab === t.key
+                className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === t.key
                     ? 'bg-[#01a59c] text-white'
                     : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 {t.label}
               </button>

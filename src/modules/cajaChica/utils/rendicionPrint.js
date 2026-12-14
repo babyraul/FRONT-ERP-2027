@@ -7,7 +7,7 @@ function esc(val) {
 }
 
 function fmtMoney(val, moneda = 'PEN') {
-  const sym = String(moneda).toUpperCase() === 'USD' ? '$' : 'S/'
+  const sym = String(moneda).toUpperCase() === 'USD' ? 'US$' : 'S/'
   return `${sym} ${Number(val || 0).toFixed(2)}`
 }
 
@@ -33,11 +33,24 @@ export function imprimirHojaRendicion(data, formato = 'A4') {
       (m) => `
       <tr style="${m.estado === 'ANULADO' ? 'opacity:0.5;text-decoration:line-through;' : ''}">
         <td>${esc(m.fecha_comprobante || (m.created_at ? new Date(m.created_at).toLocaleDateString('es-PE') : '-'))}</td>
-        <td>${esc(m.tipo_movimiento)}</td>
+        <td>${esc(m.tipo_movimiento)}<br/><span class="muted">${esc(m.metodo_pago_nombre || (['1', '01'].includes(String(m.metodo_pago_id || '1')) ? 'EFECTIVO' : m.metodo_pago_id))}</span></td>
         <td>${esc(m.categoria_nombre || '-')}${m.area_destino ? ` / ${esc(m.area_destino)}` : ''}</td>
         <td>${esc(m.concepto)}</td>
         <td>${m.serie && m.correlativo ? `${esc(m.serie)}-${esc(m.correlativo)}` : '-'}</td>
         <td style="text-align:right">${fmtMoney(m.total, moneda)}</td>
+      </tr>`
+    )
+    .join('')
+
+  const totalesRows = totales
+    .map(
+      (t) => `
+      <tr>
+        <td>${esc(['1', '01'].includes(String(t.metodo_pago_id)) ? 'EFECTIVO' : t.metodo_pago_id)}</td>
+        <td style="text-align:right">${fmtMoney(t.monto_sistema, moneda)}</td>
+        <td style="text-align:right">${fmtMoney(t.monto_declarado, moneda)}</td>
+        <td style="text-align:right">${fmtMoney(t.diferencia, moneda)}</td>
+        <td>${esc(t.resolucion_diferencia || '-')}</td>
       </tr>`
     )
     .join('')
@@ -77,6 +90,7 @@ export function imprimirHojaRendicion(data, formato = 'A4') {
     <div><span class="muted">Fondo Fijo</span><br/><strong>${fmtMoney(caja?.monto_fondo_fijo, moneda)}</strong></div>
     <div><span class="muted">Inicial Sesión</span><br/><strong>${fmtMoney(sesion.monto_inicial, moneda)}</strong></div>
     <div><span class="muted">Reposiciones</span><br/><strong>${fmtMoney(sesion.monto_reembolsado, moneda)}</strong></div>
+    <div><span class="muted">Ingresos / Devol.</span><br/><strong>${fmtMoney(sesion.monto_otros_ingresos || 0, moneda)}</strong></div>
     <div><span class="muted">Gastos</span><br/><strong>${fmtMoney(sesion.monto_gastado, moneda)}</strong></div>
     <div><span class="muted">Vales Por Rendir</span><br/><strong>${fmtMoney(monto_vales_pendientes, moneda)}</strong></div>
     <div><span class="muted">Saldo Teórico</span><br/><strong>${sesion.monto_sistema !== null ? fmtMoney(sesion.monto_sistema, moneda) : 'RESERVADO'}</strong></div>
@@ -96,6 +110,13 @@ export function imprimirHojaRendicion(data, formato = 'A4') {
     <thead><tr><th>Fecha</th><th>Tipo</th><th>Cat./Área</th><th>Concepto</th><th>Doc.</th><th style="text-align:right">Monto</th></tr></thead>
     <tbody>${movRows || '<tr><td colspan="6" style="text-align:center">Sin movimientos</td></tr>'}</tbody>
   </table>
+
+  ${totales.length > 0 ? `
+  <h3>Conciliación de Cierre por Método de Pago</h3>
+  <table>
+    <thead><tr><th>Método</th><th style="text-align:right">Sistema</th><th style="text-align:right">Declarado</th><th style="text-align:right">Diferencia</th><th>Resolución</th></tr></thead>
+    <tbody>${totalesRows}</tbody>
+  </table>` : ''}
 
   ${vales.length > 0 ? `<div class="box"><strong>Vales Provisionales:</strong> ${vales.map((v) => `${esc(v.correlativo)} (${esc(v.beneficiario_nombre)}: ${fmtMoney(v.monto_entregado, moneda)} - ${esc(v.estado)})`).join(' · ')}</div>` : ''}
 

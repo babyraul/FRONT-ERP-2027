@@ -23,6 +23,7 @@ import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 export default function Preventas() {
   const navigate = useNavigate()
@@ -120,7 +121,7 @@ export default function Preventas() {
       const codigo = p.codigo || (p.id ? `PV-${String(p.id).slice(0, 4)}` : 'PV-0001')
       return {
         'Código / N°': codigo,
-        'Fecha Creación': p.created_at ? new Date(p.created_at).toLocaleString() : (p.fecha || ''),
+        'Fecha Creación': formatearFechaHora(p.created_at || p.fecha, ''),
         'Tipo Doc': (p.tipo_documento || 'BOLETA').toUpperCase(),
         'Cliente': p.cliente_nombre || p.nombre_razon_social || p.cliente || 'VARIOS',
         'Doc. Cliente': p.cliente_numero_documento || p.numero_documento || '99999999',
@@ -295,7 +296,7 @@ export default function Preventas() {
             >
               {tipo.includes('factura') ? 'FAC' : tipo.includes('boleta') ? 'BOL' : 'VAL'}
             </span>
-            <span className="font-mono text-xs font-black text-slate-800 dark:text-slate-100 tracking-tight">
+            <span className=" text-xs font-black text-slate-800 dark:text-slate-100 tracking-tight">
               {codigo}
             </span>
           </div>
@@ -310,19 +311,13 @@ export default function Preventas() {
         const p = row.original
         const fechaVal = p.created_at || p.fecha
         if (!fechaVal) return <span className="text-slate-400">-</span>
-        const d = new Date(fechaVal)
         return (
-          <div className="flex flex-col">
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              {d.toLocaleDateString()}
-            </span>
-            <span className="text-[10px] text-slate-400">
-              {d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
+          <span className="text-xs  text-slate-800 dark:text-slate-200 whitespace-nowrap">
+            {formatearFechaHora(fechaVal)}
+          </span>
         )
       },
-      size: 110
+      size: 165
     },
     {
       accessorKey: 'cliente_nombre',
@@ -338,7 +333,7 @@ export default function Preventas() {
               {nombre}
             </span>
             {doc && (
-              <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 font-medium">
+              <span className="text-[10px]  text-slate-400 dark:text-slate-500 font-medium">
                 {doc}
               </span>
             )}
@@ -353,7 +348,7 @@ export default function Preventas() {
       cell: ({ row }) => {
         const val = row.original.alias || row.original.placa
         return (
-          <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+          <span className=" text-xs font-bold text-slate-700 dark:text-slate-300">
             {val || '-'}
           </span>
         )
@@ -383,7 +378,7 @@ export default function Preventas() {
         const total = Number(row.original.total || row.original.total_preventa || 0)
         return (
           <div className="text-right">
-            <span className="font-mono text-xs font-black text-slate-900 dark:text-white">
+            <span className=" text-xs font-black text-slate-900 dark:text-white">
               S/ {total.toFixed(2)}
             </span>
           </div>

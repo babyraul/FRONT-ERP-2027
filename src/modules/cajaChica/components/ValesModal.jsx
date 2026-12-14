@@ -4,7 +4,16 @@ import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { cajaChicaController } from '../controllers/cajaChicaController.js'
 import { toast } from '../../../utils/toast.js'
 
-export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant = 'inline' }) {
+export default function ValesModal({
+  isOpen,
+  onClose,
+  sesion,
+  caja = null,
+  efectivoDisponible = null,
+  puedeVerTotales = true,
+  onSuccess,
+  variant = 'inline'
+}) {
   const [beneficiarioNombre, setBeneficiarioNombre] = useState('')
   const [montoEntregado, setMontoEntregado] = useState('')
   const [concepto, setConcepto] = useState('')
@@ -23,14 +32,26 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant
 
   if (!sesion) return null
 
+  const monedaCaja = String(caja?.moneda_id || sesion?.moneda_id || 'PEN').toUpperCase()
+  const simboloMoneda = monedaCaja === 'USD' ? 'US$' : 'S/'
+  const tieneControlEfectivo = puedeVerTotales && efectivoDisponible !== null && efectivoDisponible !== undefined
+  const montoNum = Number(montoEntregado || 0)
+  const excedeEfectivo = tieneControlEfectivo && montoNum > Number(efectivoDisponible)
+
   const handleConfirm = async () => {
-    const montoNum = Number(montoEntregado || 0)
     if (!beneficiarioNombre.trim()) {
       toast.error('Beneficiario obligatorio', 'Ingrese el nombre de quien recibe el dinero a rendir.')
       return
     }
     if (!Number.isFinite(montoNum) || montoNum <= 0) {
       toast.error('Monto inválido', 'El monto entregado debe ser mayor a 0.')
+      return
+    }
+    if (excedeEfectivo) {
+      toast.error(
+        'Efectivo insuficiente',
+        `Solo dispone de ${simboloMoneda} ${Number(efectivoDisponible).toFixed(2)} en efectivo físico.`
+      )
       return
     }
     if (!concepto.trim()) {
@@ -69,6 +90,14 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant
       isProcessing={isSubmitting}
     >
       <div className="space-y-3 text-xs">
+        {tieneControlEfectivo && (
+          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between ">
+            <span className="text-slate-500">Efectivo físico disponible (solo efectivo):</span>
+            <strong className={excedeEfectivo ? 'text-rose-600' : 'text-[#01a59c]'}>
+              {simboloMoneda} {Number(efectivoDisponible).toFixed(2)}
+            </strong>
+          </div>
+        )}
         <div>
           <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Beneficiario / Colaborador *</label>
           <input
@@ -81,7 +110,9 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Monto Entregado *</label>
+            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Monto Entregado ({simboloMoneda}) *
+            </label>
             <input
               type="number"
               step="0.01"
@@ -89,7 +120,7 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant
               value={montoEntregado}
               onChange={(e) => setMontoEntregado(e.target.value)}
               placeholder="0.00"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold"
             />
           </div>
           <div>
@@ -98,7 +129,7 @@ export default function ValesModal({ isOpen, onClose, sesion, onSuccess, variant
               type="date"
               value={fechaLimite}
               onChange={(e) => setFechaLimite(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
             />
           </div>
         </div>

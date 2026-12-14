@@ -105,8 +105,8 @@ export default function StockReinicioModal({
             ¡Atención: Acción Destructiva de Regularización de Inventario!
           </p>
           <p className="text-rose-700 dark:text-rose-400 leading-relaxed">
-            Se actualizarán los registros en <strong className="font-mono font-semibold">stock_actual</strong> a <strong>0.00</strong>.
-            Para cada producto regularizado con saldo distinto de 0, se registrará un movimiento compensatorio en la tabla histórica <strong className="font-mono font-semibold">stock</strong> (kárdex) garantizando consistencia, auditoría y trazabilidad contable.
+            Se actualizarán los registros en <strong className=" font-semibold">stock_actual</strong> a <strong>0.00</strong>.
+            Para cada producto regularizado con saldo distinto de 0, se registrará un movimiento compensatorio en la tabla histórica <strong className=" font-semibold">stock</strong> (kárdex) garantizando consistencia, auditoría y trazabilidad contable.
           </p>
         </div>
       </div>
@@ -255,7 +255,7 @@ export default function StockReinicioModal({
       {/* Input de confirmación estricta */}
       <div className="space-y-2 p-4 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl">
         <label className="block text-xs font-bold text-slate-900 dark:text-white">
-          Para confirmar la operación, escriba exactamente <span className="font-mono text-rose-600 dark:text-rose-400 font-black">REINICIAR</span>:
+          Para confirmar la operación, escriba exactamente <span className=" text-rose-600 dark:text-rose-400 font-black">REINICIAR</span>:
         </label>
         <input
           type="text"
@@ -263,7 +263,7 @@ export default function StockReinicioModal({
           onChange={(e) => setResetConfirmWord(e.target.value.toUpperCase())}
           placeholder="REINICIAR"
           disabled={isResetting}
-          className="w-full px-4 py-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-mono font-bold tracking-widest focus:ring-2 focus:ring-rose-500 focus:outline-none disabled:opacity-50"
+          className="w-full px-4 py-2.5 text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl  font-bold tracking-widest focus:ring-2 focus:ring-rose-500 focus:outline-none disabled:opacity-50"
         />
       </div>
 

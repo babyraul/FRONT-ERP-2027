@@ -28,7 +28,7 @@ export function GlobalErrorFallback({ error, onReload }) {
       </button>
 
       {/* Solo se muestra en desarrollo o si hay un error específico */}
-      <div className="mt-10 max-w-2xl overflow-auto rounded-lg bg-slate-200 p-4 text-left text-xs font-mono text-red-700 dark:bg-slate-900 dark:text-red-400">
+      <div className="mt-10 max-w-2xl overflow-auto rounded-lg bg-slate-200 p-4 text-left text-xs  text-red-700 dark:bg-slate-900 dark:text-red-400">
         <p className="font-bold uppercase mb-2 text-[10px]">Debug Info:</p>
         {errorMessage}
       </div>
@@ -43,7 +43,7 @@ export function GlobalErrorFallback({ error, onReload }) {
 export function RouteErrorBoundary() {
   const error = useRouteError();
   console.error('💥 RouteErrorBoundary detectó un error:', error);
-  
+
   return <GlobalErrorFallback error={error} onReload={() => window.location.href = '/'} />;
 }
 

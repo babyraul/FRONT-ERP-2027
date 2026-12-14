@@ -1,5 +1,5 @@
 import {
-  ArrowDownTrayIcon,
+  TableCellsIcon,
   DocumentArrowDownIcon,
   ArrowPathIcon,
   PlusIcon,
@@ -16,17 +16,31 @@ import Button from './Button.jsx'
 
 /* ───────────── Botones de cabecera / toolbar ───────────── */
 
-export function ExportExcelButton({ label = 'Excel', title = 'Exportar a Excel', ...props }) {
+export function ExportExcelButton({ label = 'Excel', title = 'Exportar a Excel', className = '', ...props }) {
   return (
-    <Button variant="secondary" icon={ArrowDownTrayIcon} iconClassName="text-white" title={title} {...props}>
+    <Button
+      variant="secondary"
+      icon={TableCellsIcon}
+      iconClassName="text-white"
+      title={title}
+      className={`!bg-emerald-600 hover:!bg-emerald-700 dark:!bg-emerald-600 dark:hover:!bg-emerald-700 !border-transparent text-white shadow-2xs ${className}`}
+      {...props}
+    >
       {label}
     </Button>
   )
 }
 
-export function ExportPdfButton({ label = 'Exportar PDF', title = 'Exportar a PDF', ...props }) {
+export function ExportPdfButton({ label = 'PDF', title = 'Exportar a PDF', className = '', ...props }) {
   return (
-    <Button variant="secondary" icon={DocumentArrowDownIcon} iconClassName="text-rose-600" title={title} {...props}>
+    <Button
+      variant="danger"
+      icon={DocumentArrowDownIcon}
+      iconClassName="text-white"
+      title={title}
+      className={`!bg-[#d32f2f] hover:!bg-[#b71c1c] dark:!bg-[#c62828] dark:hover:!bg-[#b71c1c] text-white shadow-2xs ${className}`}
+      {...props}
+    >
       {label}
     </Button>
   )

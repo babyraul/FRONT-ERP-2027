@@ -138,12 +138,12 @@ export default function DetalleGuiaModal({ isOpen, onClose, guiaId, onChanged })
               <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-1">
                 <div className="font-bold text-[#01a59c] uppercase text-[11px]">Destinatario y Origen</div>
                 <div><span className="text-slate-500">Cliente:</span> <strong>{guia.cliente_nombre}</strong></div>
-                <div><span className="text-slate-500">Documento:</span> <span className="font-mono">{guia.cliente_documento}</span></div>
+                <div><span className="text-slate-500">Documento:</span> <span className="">{guia.cliente_documento}</span></div>
                 <div><span className="text-slate-500">Almacén:</span> {guia.almacen_nombre}</div>
                 {guia.venta_serie && (
                   <div>
                     <span className="text-slate-500">Venta Ref.:</span>{' '}
-                    <span className="font-mono font-bold">{guia.venta_serie}-{guia.venta_correlativo}</span>
+                    <span className=" font-bold">{guia.venta_serie}-{guia.venta_correlativo}</span>
                   </div>
                 )}
               </div>
@@ -161,14 +161,14 @@ export default function DetalleGuiaModal({ isOpen, onClose, guiaId, onChanged })
                 {guia.modalidad_transporte === '01' ? (
                   <>
                     <div><span className="text-slate-500">Transportista:</span> <strong>{guia.transportista_razon_social || '-'}</strong></div>
-                    <div><span className="text-slate-500">RUC:</span> <span className="font-mono">{guia.transportista_ruc || '-'}</span></div>
+                    <div><span className="text-slate-500">RUC:</span> <span className="">{guia.transportista_ruc || '-'}</span></div>
                     <div><span className="text-slate-500">MTC:</span> {guia.transportista_mtc || '-'}</div>
                   </>
                 ) : (
                   <>
                     <div><span className="text-slate-500">Conductor:</span> <strong>{guia.conductor_nombre || '-'}</strong></div>
-                    <div><span className="text-slate-500">Licencia:</span> <span className="font-mono">{guia.conductor_licencia || '-'}</span></div>
-                    <div><span className="text-slate-500">Placa:</span> <span className="font-mono font-bold">{guia.vehiculo_placa || '-'}</span></div>
+                    <div><span className="text-slate-500">Licencia:</span> <span className="">{guia.conductor_licencia || '-'}</span></div>
+                    <div><span className="text-slate-500">Placa:</span> <span className=" font-bold">{guia.vehiculo_placa || '-'}</span></div>
                   </>
                 )}
                 <div><span className="text-slate-500">Peso / Bultos:</span> <strong>{guia.peso} kg</strong> · {guia.num_bultos} bulto(s)</div>
@@ -226,18 +226,16 @@ export default function DetalleGuiaModal({ isOpen, onClose, guiaId, onChanged })
               <button
                 type="button"
                 onClick={() => setTab('items')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  tab === 'items' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'items' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
               >
                 Bienes Transportados ({guia.items?.length || 0})
               </button>
               <button
                 type="button"
                 onClick={() => setTab('auditoria')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  tab === 'auditoria' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${tab === 'auditoria' ? 'bg-[#01a59c] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
               >
                 Auditoría ({guia.auditoria?.length || 0})
               </button>
@@ -261,12 +259,12 @@ export default function DetalleGuiaModal({ isOpen, onClose, guiaId, onChanged })
                     {(guia.items || []).map((it, idx) => (
                       <tr key={it.id || idx}>
                         <td className="px-3 py-2">{idx + 1}</td>
-                        <td className="px-3 py-2 font-mono">{it.producto_codigo || '-'}</td>
+                        <td className="px-3 py-2 ">{it.producto_codigo || '-'}</td>
                         <td className="px-3 py-2 font-semibold">{it.producto_nombre}</td>
                         <td className="px-3 py-2">{it.presentacion_nombre || 'PRINCIPAL'}</td>
-                        <td className="px-3 py-2 font-mono">{it.codigo_lote || '-'}</td>
-                        <td className="px-3 py-2 text-right font-mono font-bold">{Number(it.cantidad || 0).toFixed(2)}</td>
-                        <td className="px-3 py-2 text-right font-mono">{Number(it.peso_total || 0).toFixed(2)}</td>
+                        <td className="px-3 py-2 ">{it.codigo_lote || '-'}</td>
+                        <td className="px-3 py-2 text-right  font-bold">{Number(it.cantidad || 0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right ">{Number(it.peso_total || 0).toFixed(2)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -288,7 +286,7 @@ export default function DetalleGuiaModal({ isOpen, onClose, guiaId, onChanged })
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {(guia.auditoria || []).map((a) => (
                       <tr key={a.id}>
-                        <td className="px-3 py-2 font-mono">{new Date(a.created_at).toLocaleString('es-PE')}</td>
+                        <td className="px-3 py-2 ">{new Date(a.created_at).toLocaleString('es-PE')}</td>
                         <td className="px-3 py-2 font-bold">{a.accion}</td>
                         <td className="px-3 py-2">{a.usuario_nombre || '-'}</td>
                         <td className="px-3 py-2">{a.estado_anterior || '-'} → {a.estado_nuevo || '-'}</td>

@@ -63,7 +63,7 @@ export default function DetallePagosList({
                   {/* Input de Monto */}
                   <div className="flex-1 min-w-[100px]">
                     <div className="relative">
-                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-slate-400">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs  font-bold text-slate-400">
                         S/.
                       </span>
                       <input
@@ -74,7 +74,7 @@ export default function DetallePagosList({
                         value={pago.monto}
                         onChange={(e) => onUpdateMontoPago(index, parseFloat(e.target.value) || 0)}
                         placeholder="0.00"
-                        className="w-full pl-9 pr-3 py-1.5 text-right bg-slate-50 dark:bg-slate-900 border-b-2 border-slate-300 dark:border-slate-600 focus:border-[#01a59c] outline-none font-mono font-black text-sm text-slate-900 dark:text-white disabled:opacity-75"
+                        className="w-full pl-9 pr-3 py-1.5 text-right bg-slate-50 dark:bg-slate-900 border-b-2 border-slate-300 dark:border-slate-600 focus:border-[#01a59c] outline-none  font-black text-sm text-slate-900 dark:text-white disabled:opacity-75"
                       />
                     </div>
                   </div>

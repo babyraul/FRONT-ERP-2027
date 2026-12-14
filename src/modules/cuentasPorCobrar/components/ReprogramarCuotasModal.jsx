@@ -95,7 +95,7 @@ export default function ReprogramarCuotasModal({ isOpen, onClose, cuenta, onSucc
                         const val = e.target.value
                         setCuotas((prev) => prev.map((it, i) => (i === idx ? { ...it, fecha_programada: val } : it)))
                       }}
-                      className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                      className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                     />
                   </td>
                   <td className="p-2 text-right">
@@ -108,7 +108,7 @@ export default function ReprogramarCuotasModal({ isOpen, onClose, cuenta, onSucc
                         const val = e.target.value
                         setCuotas((prev) => prev.map((it, i) => (i === idx ? { ...it, monto: val } : it)))
                       }}
-                      className="w-28 px-2 py-1 text-right rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold"
+                      className="w-28 px-2 py-1 text-right rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold"
                     />
                   </td>
                 </tr>
@@ -117,7 +117,7 @@ export default function ReprogramarCuotasModal({ isOpen, onClose, cuenta, onSucc
           </table>
         </div>
 
-        <div className="flex justify-between font-mono font-bold px-2">
+        <div className="flex justify-between  font-bold px-2">
           <span>Suma programada:</span>
           <span className={Math.round(sumaActual * 100) === Math.round(saldoPendiente * 100) ? 'text-emerald-600' : 'text-rose-600'}>
             S/ {sumaActual.toFixed(2)} / S/ {saldoPendiente.toFixed(2)}

@@ -355,11 +355,10 @@ export default function ComunicacionConfigModal({
             <button
               type="button"
               onClick={() => setActiveTab('conexion')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                activeTab === 'conexion'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'conexion'
                   ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
             >
               <ChatBubbleLeftRightIcon className="h-4 w-4" />
               <span>1. Conexión Evolution API</span>
@@ -371,20 +370,18 @@ export default function ComunicacionConfigModal({
             <button
               type="button"
               onClick={() => setActiveTab('plantillas')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                activeTab === 'plantillas'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'plantillas'
                   ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
+                }`}
             >
               <DocumentTextIcon className="h-4 w-4" />
               <span>2. Plantillas de Mensajes</span>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                  activeTab === 'plantillas'
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'plantillas'
                     ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                     : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 {configuredTemplatesCount}
               </span>
@@ -515,7 +512,7 @@ export default function ComunicacionConfigModal({
                     value={formData.apikey}
                     onChange={handleChange}
                     autoComplete="new-password"
-                    className={`${INPUT_CLASS} pr-10 font-mono`}
+                    className={`${INPUT_CLASS} pr-10 `}
                     placeholder={config?.apikey_enmascarada ? `Actual: ${config.apikey_enmascarada} (dejar vacío para conservar)` : 'Ingresa tu apikey de Evolution'}
                   />
                   <button
@@ -528,7 +525,7 @@ export default function ComunicacionConfigModal({
                   </button>
                 </div>
                 {config?.apikey_enmascarada && (
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 ">
                     Clave guardada: {config.apikey_enmascarada} · Déjalo vacío para mantenerla intacta.
                   </p>
                 )}
@@ -602,19 +599,17 @@ export default function ComunicacionConfigModal({
                     key={def.key}
                     type="button"
                     onClick={() => setSelectedTplKey(def.key)}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 cursor-pointer ${
-                      isSelected
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-xs transition-all flex items-center justify-between gap-2 cursor-pointer ${isSelected
                         ? 'bg-teal-50 dark:bg-teal-950/40 border-[#01a59c] text-[#01a59c] dark:text-teal-300 font-bold'
                         : 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
+                      }`}
                   >
                     <span className="truncate">{def.label}</span>
                     <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono shrink-0 ${
-                        hasContent
+                      className={`px-1.5 py-0.5 rounded-md text-[10px]  shrink-0 ${hasContent
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                           : 'bg-slate-200/80 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
-                      }`}
+                        }`}
                     >
                       {hasContent ? 'Personalizada' : 'Default'}
                     </span>
@@ -628,7 +623,7 @@ export default function ComunicacionConfigModal({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-800 dark:text-white">{activeTplDef.label}</h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 ">
                     Clave JSONB: {activeTplDef.key}
                   </p>
                 </div>
@@ -670,7 +665,7 @@ export default function ComunicacionConfigModal({
                       key={v}
                       type="button"
                       onClick={() => handleInsertVariable(v)}
-                      className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 text-xs font-mono hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 text-xs  hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors cursor-pointer"
                     >
                       + {v}
                     </button>

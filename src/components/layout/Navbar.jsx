@@ -248,7 +248,7 @@ export default function Navbar({ onMenuClick }) {
             <span className="text-white/90 truncate xl:hidden">Buscar...</span>
             <span className="hidden xl:inline text-white/90 truncate">Buscar módulo o pantalla...</span>
           </span>
-          <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-black/20 rounded text-white/90 shrink-0">
+          <kbd className="hidden lg:inline-block px-1.5 py-0.5 text-[10px]  bg-black/20 rounded text-white/90 shrink-0">
             Ctrl+K
           </kbd>
         </button>
@@ -399,7 +399,7 @@ export default function Navbar({ onMenuClick }) {
               >
                 <XMarkIcon className="h-5 w-5" />
               </button>
-              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-500 rounded shrink-0">
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px]  bg-slate-100 dark:bg-slate-800 text-slate-500 rounded shrink-0">
                 ESC
               </kbd>
             </div>
@@ -432,8 +432,8 @@ export default function Navbar({ onMenuClick }) {
                             }}
                             onMouseEnter={() => setActiveIdx(idx)}
                             className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${isActive
-                                ? 'bg-teal-50 dark:bg-teal-950/50 text-[#01a59c]'
-                                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                              ? 'bg-teal-50 dark:bg-teal-950/50 text-[#01a59c]'
+                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
                               }`}
                           >
                             <Icon className="h-4 w-4 shrink-0" />
@@ -445,7 +445,7 @@ export default function Navbar({ onMenuClick }) {
                               </div>
                               <div className="text-[10px] text-slate-400 truncate">{item.sectionTitle}</div>
                             </div>
-                            <span className="hidden sm:inline text-[10px] font-mono text-slate-400 shrink-0">
+                            <span className="hidden sm:inline text-[10px]  text-slate-400 shrink-0">
                               {item.to}
                             </span>
                           </button>

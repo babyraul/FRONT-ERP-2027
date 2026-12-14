@@ -307,9 +307,9 @@ export default function CompraFormModal({
     if (base.length > 0) return base
     return esFormal
       ? [
-          { value: '01', label: '01 - Factura' },
-          { value: '03', label: '03 - Boleta de Venta' },
-        ]
+        { value: '01', label: '01 - Factura' },
+        { value: '03', label: '03 - Boleta de Venta' },
+      ]
       : [{ value: '00', label: '00 - Nota / Ticket Informal' }]
   }, [tiposComprobante, esFormal])
 
@@ -594,10 +594,10 @@ export default function CompraFormModal({
       nuevo_banco:
         crearNuevoBanco && nuevoBancoNombre.trim() && nuevoBancoCuenta.trim()
           ? {
-              banco: nuevoBancoNombre.trim(),
-              numero_cuenta: nuevoBancoCuenta.trim(),
-              tipo_moneda: idMoneda,
-            }
+            banco: nuevoBancoNombre.trim(),
+            numero_cuenta: nuevoBancoCuenta.trim(),
+            tipo_moneda: idMoneda,
+          }
           : null,
       numero_operacion: numeroOperacion.trim() || null,
       cant_cuotas: Number(cantCuotas || 1),
@@ -676,11 +676,10 @@ export default function CompraFormModal({
                   setEsFormal(true)
                   setTipoComprobanteId('01')
                 }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  esFormal
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${esFormal
                     ? 'bg-[#01a59c] text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 Compra Formal SUNAT
               </button>
@@ -690,11 +689,10 @@ export default function CompraFormModal({
                   setEsFormal(false)
                   setTipoComprobanteId('00')
                 }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  !esFormal
+                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${!esFormal
                     ? 'bg-amber-600 text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 Compra Informal / Ticket
               </button>
@@ -907,12 +905,12 @@ export default function CompraFormModal({
                                     prev.map((row, i) =>
                                       i === idx
                                         ? {
-                                            ...row,
-                                            producto_id: f.producto.id,
-                                            presentacion_id: f.presentacion?.id || null,
-                                            nombre: f.producto.nombre,
-                                            presentacion_nombre: f.presentacion?.nombre || '',
-                                          }
+                                          ...row,
+                                          producto_id: f.producto.id,
+                                          presentacion_id: f.presentacion?.id || null,
+                                          nombre: f.producto.nombre,
+                                          presentacion_nombre: f.presentacion?.nombre || '',
+                                        }
                                         : row
                                     )
                                   )
@@ -962,7 +960,7 @@ export default function CompraFormModal({
                                 prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
                               )
                             }
-                            className={`${inputCls} text-right font-mono py-1.5`}
+                            className={`${inputCls} text-right  py-1.5`}
                           />
                         </td>
                         <td className="px-3 py-2 text-right">
@@ -979,10 +977,10 @@ export default function CompraFormModal({
                                 )
                               )
                             }
-                            className={`${inputCls} text-right font-mono py-1.5 disabled:opacity-50`}
+                            className={`${inputCls} text-right  py-1.5 disabled:opacity-50`}
                           />
                         </td>
-                        <td className="px-3 py-2 text-right font-mono font-bold">
+                        <td className="px-3 py-2 text-right  font-bold">
                           {lineTotal.toFixed(2)}
                         </td>
                         <td className="px-3 py-2 text-center">
@@ -1019,7 +1017,7 @@ export default function CompraFormModal({
                 Aplica Detracción SPOT Perú (R70)
               </label>
               {aplicaDetraccion && (
-                <span className="text-xs font-mono font-bold text-amber-600">
+                <span className="text-xs  font-bold text-amber-600">
                   Detracción: {idMoneda} {montoDetraccion.toFixed(2)}
                 </span>
               )}
@@ -1157,7 +1155,7 @@ export default function CompraFormModal({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {previewCredito.cuotas.slice(0, 4).map((q) => (
-                    <span key={q.numero_cuota} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono">
+                    <span key={q.numero_cuota} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ">
                       #{q.numero_cuota}: {q.fecha_programada} ({idMoneda} {q.monto.toFixed(2)})
                     </span>
                   ))}
@@ -1178,7 +1176,7 @@ export default function CompraFormModal({
                   step="0.01"
                   value={totalDeclarado}
                   onChange={(e) => setTotalDeclarado(e.target.value)}
-                  className={`${inputCls} font-mono`}
+                  className={`${inputCls} `}
                   placeholder={totales.total.toFixed(2)}
                 />
               </div>
@@ -1207,7 +1205,7 @@ export default function CompraFormModal({
               />
             </div>
 
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5 font-mono">
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5 ">
               <div className="flex justify-between text-slate-500">
                 <span>Op. Gravada:</span>
                 <span>{idMoneda} {totales.gravado.toFixed(2)}</span>

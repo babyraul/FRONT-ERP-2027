@@ -73,7 +73,7 @@ export default function SearchableSelect({
             <span className="text-slate-900 dark:text-white font-medium">
               {selectedOption.label || selectedOption.nombre || selectedOption.descripcion}
               {selectedOption.sublabel && (
-                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5 font-mono">
+                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5 ">
                   ({selectedOption.sublabel})
                 </span>
               )}
@@ -133,7 +133,7 @@ export default function SearchableSelect({
                     <span className="truncate">
                       {opt.label || opt.nombre || opt.descripcion}
                       {opt.sublabel && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5 font-mono">
+                        <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5 ">
                           [{opt.sublabel}]
                         </span>
                       )}

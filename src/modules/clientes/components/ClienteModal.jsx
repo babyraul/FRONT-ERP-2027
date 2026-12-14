@@ -119,11 +119,11 @@ export default function ClienteModal({
 
       if (data && !data.error) {
         // Soporta todas las variantes de nombres según la fuente (name, razonSocial, nombre_completo, etc.)
-        const nombreEncontrado = 
-          data.name || 
-          data.razonSocial || 
-          data.nombre_completo || 
-          data.nombreCompleto || 
+        const nombreEncontrado =
+          data.name ||
+          data.razonSocial ||
+          data.nombre_completo ||
+          data.nombreCompleto ||
           (data.nombres ? `${data.nombres} ${data.apellidoPaterno || data.apellido_paterno || ''} ${data.apellidoMaterno || data.apellido_materno || ''}`.trim() : '')
 
         const direccionEncontrada = data.address || data.direccion || ''
@@ -172,7 +172,7 @@ export default function ClienteModal({
       maxWidth="max-w-2xl"
     >
       <form id="cliente-form" onSubmit={handleSubmit} className="space-y-5">
-        
+
         {/* Identificación */}
         <div className="space-y-4">
           <h3 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
@@ -204,7 +204,7 @@ export default function ClienteModal({
                   value={formData.numero_documento}
                   onChange={handleChange}
                   placeholder="Número de DNI / RUC"
-                  className="input-field flex-1 font-mono text-sm"
+                  className="input-field flex-1  text-sm"
                 />
                 {(formData.tipo_documento_id === '1' || formData.tipo_documento_id === '6') && (
                   <button
@@ -308,7 +308,7 @@ export default function ClienteModal({
                 value={formData.limite_credito}
                 onChange={handleChange}
                 placeholder="0.00"
-                className="input-field text-sm font-mono"
+                className="input-field text-sm "
               />
             </div>
 
@@ -323,7 +323,7 @@ export default function ClienteModal({
                 value={formData.dias_credito_pactado}
                 onChange={handleChange}
                 placeholder="30"
-                className="input-field text-sm font-mono"
+                className="input-field text-sm "
               />
             </div>
 
@@ -338,7 +338,7 @@ export default function ClienteModal({
                 value={formData.cantidad_cuotas}
                 onChange={handleChange}
                 placeholder="1"
-                className="input-field text-sm font-mono"
+                className="input-field text-sm "
               />
             </div>
 
