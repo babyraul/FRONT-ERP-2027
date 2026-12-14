@@ -177,5 +177,132 @@ export const cajaChicaController = {
     } catch {
       return { success: false, data: [] }
     }
+  },
+
+  listarCategorias: async (params = {}) => {
+    try {
+      const response = await api.get('/caja-chica/categorias', { params })
+      return { success: true, data: response.data?.data || [] }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message, data: [] }
+    }
+  },
+
+  crearCategoria: async (payload) => {
+    try {
+      const response = await api.post('/caja-chica/categorias', payload)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al crear categoría' }
+    }
+  },
+
+  actualizarCategoria: async (id, payload) => {
+    try {
+      const response = await api.put(`/caja-chica/categorias/${id}`, payload)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al actualizar categoría' }
+    }
+  },
+
+  inactivarCategoria: async (id) => {
+    try {
+      const response = await api.delete(`/caja-chica/categorias/${id}`)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al inactivar categoría' }
+    }
+  },
+
+  listarVales: async (params = {}) => {
+    try {
+      const response = await api.get('/caja-chica/vales', { params })
+      return { success: true, data: response.data?.data || [] }
+    } catch {
+      return { success: false, data: [] }
+    }
+  },
+
+  entregarVale: async (sesionId, payload) => {
+    try {
+      const response = await api.post(`/caja-chica/sesiones/${sesionId}/vales`, payload, {
+        headers: { 'Idempotency-Key': genIdemKey() }
+      })
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al entregar vale' }
+    }
+  },
+
+  rendirVale: async (valeId, payload) => {
+    try {
+      const response = await api.post(`/caja-chica/vales/${valeId}/rendir`, payload, {
+        headers: { 'Idempotency-Key': genIdemKey() }
+      })
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al rendir vale' }
+    }
+  },
+
+  anularVale: async (valeId, payload) => {
+    try {
+      const response = await api.post(`/caja-chica/vales/${valeId}/anular`, payload, {
+        headers: { 'Idempotency-Key': genIdemKey() }
+      })
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al anular vale' }
+    }
+  },
+
+  revisarMovimiento: async (movimientoId, payload) => {
+    try {
+      const response = await api.patch(`/caja-chica/movimientos/${movimientoId}/revision`, payload)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al revisar movimiento' }
+    }
+  },
+
+  enviarACompras: async (movimientoId) => {
+    try {
+      const response = await api.post(
+        `/caja-chica/movimientos/${movimientoId}/enviar-a-compras`,
+        {},
+        { headers: { 'Idempotency-Key': genIdemKey() } }
+      )
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al enviar a Compras' }
+    }
+  },
+
+  obtenerHojaRendicion: async (sesionId) => {
+    try {
+      const response = await api.get(`/caja-chica/sesiones/${sesionId}/rendicion`)
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'Error al obtener rendición' }
+    }
+  },
+
+  listarBancos: async () => {
+    try {
+      const response = await api.get('/cuepagar/bancos')
+      return { success: true, data: response.data?.data || [] }
+    } catch {
+      return { success: false, data: [] }
+    }
+  },
+
+  consultarRuc: async (ruc) => {
+    try {
+      const response = await api.get(`/utils/consulta-documento/ruc/${ruc}`)
+      return { success: true, data: response.data?.data || response.data }
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || error.message || 'No se pudo consultar RUC' }
+    }
   }
 }

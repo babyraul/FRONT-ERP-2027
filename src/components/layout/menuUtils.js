@@ -90,6 +90,7 @@ export function formatNavLabel(raw = '') {
 export function getIconForModule(codigoOrName = '') {
   const code = String(codigoOrName).toUpperCase()
   if (code.includes('FACTURACION') || code.includes('SUNAT')) return DocumentTextIcon
+  if (code.includes('GUIA')) return TruckIcon
   if (code.includes('PREVENTA')) return ClipboardDocumentListIcon
   if (code.includes('VALE')) return ReceiptPercentIcon
   if (code.includes('VENTAS') || code.includes('VENDER')) return ShoppingCartIcon

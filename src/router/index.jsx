@@ -19,7 +19,8 @@ import { CuentasPorCobrar } from '../modules/cuentasPorCobrar'
 import { CuentasPorPagar } from '../modules/cuentasPorPagar'
 import { CajaChica } from '../modules/cajaChica'
 import { Compras } from '../modules/compras'
-import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, Comunicaciones } from '../modules/manager'
+import { GuiasRemision } from '../modules/guias'
+import { Usuarios, Configuracion, Empresas, Sucursales, Almacenes, Modulos, Roles, PermisosEspeciales, Cajas, CajasChicas, Comunicaciones } from '../modules/manager'
 
 export const router = createBrowserRouter([
   {
@@ -53,6 +54,8 @@ export const router = createBrowserRouter([
       { path: 'listventas', element: <Ventas /> },
       { path: 'facturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
       { path: 'listfacturacion', element: <ProtectedRoute><Facturacion /></ProtectedRoute> },
+      { path: 'guias', element: <ProtectedRoute requirePermission="guias.ver"><GuiasRemision /></ProtectedRoute> },
+      { path: 'guias-remision', element: <ProtectedRoute requirePermission="guias.ver"><GuiasRemision /></ProtectedRoute> },
       { path: 'vales', element: <Vales /> },
       { path: 'listvales', element: <Vales /> },
       { path: 'gespreventas', element: <Preventas /> },
@@ -70,6 +73,7 @@ export const router = createBrowserRouter([
       { path: 'sucursales', element: <ProtectedRoute><Sucursales /></ProtectedRoute> },
       { path: 'almacenes', element: <ProtectedRoute><Almacenes /></ProtectedRoute> },
       { path: 'caja', element: <ProtectedRoute requirePermission="caja.ver"><Cajas /></ProtectedRoute> },
+      { path: 'cajas-chicas', element: <ProtectedRoute requirePermission="caja_chica.administrar"><CajasChicas /></ProtectedRoute> },
       { path: 'modulos', element: <ProtectedRoute><Modulos /></ProtectedRoute> },
       { path: 'roles', element: <ProtectedRoute><Roles /></ProtectedRoute> },
       { path: 'permisos', element: <ProtectedRoute requirePermission="roles.ver"><PermisosEspeciales /></ProtectedRoute> },

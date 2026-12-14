@@ -903,6 +903,7 @@
 //      y `metadata`.
 //      - **Bloqueo:** Ningún endpoint puede modificar o eliminar filas de
 //        `auditoria_caja_chica` (solo inserción y consulta de auditoría).
+//      *(Ver blindaje, correcciones de integridad y escalamiento operativo en `R189`–`R204`.)*
 //
 //
 // KÁRDEX DUAL: OPERATIVO VS TRIBUTARIO VALORIZADO (FORMATO 13.1 SUNAT — ALTA ESCALA)
@@ -2351,6 +2352,348 @@
 //         impuestos), tarjetas resumen (`KpiSummary`), exportación a Excel y
 //         acciones operativas (reimprimir, ver detalle, duplicar y anular en
 //         comprobantes no anulados) permanecen habilitadas de forma general.
+// ============================================================================
+// GUÍAS DE REMISIÓN ELECTRÓNICA (GRE — R181 a R188)
+// ============================================================================
+
+// R181. Alcance de Guías de Remisión Electrónica (`guias_remision`), Tipos y RLS:
+//       - **Aislamiento Multi-Tenant (`R01`, `R12`):** Toda consulta, emisión,
+//         sincronización o anulación sobre `guias_remision` y
+//         `detalle_guias_remision` debe derivar `branch_id` y `usuario_id`
+//         exclusivamente de `req.user` (token JWT), ignorando cualquier
+//         `branch_id` enviado en el body.
+//       - **Tipos de Comprobante GRE:** Soportar explícitamente Guía de Remisión
+//         Remitente (`tipo_comprobante_id = '09'`) y Guía de Remisión
+//         Transportista (`tipo_comprobante_id = '31'`).
+//       - **Referencias Obligatorias:** Toda GRE requiere `almacen_origen_id`,
+//         `cliente_id`, `usuario_id`, `caja_turno_id` (turno activo o caja de
+//         emisión) y al menos un ítem en `detalle_guias_remision`; `venta_id`
+//         es opcional para soportar traslados sin venta previa (traslado entre
+//         establecimientos, consignación o devolución).
+//
+// R182. Numeración Atómica por Serie de Caja (`caja_serie_correlativo`) e Idempotencia:
+//       - **Incremento Atómico en Transacción (`R45`):** Al emitir una GRE
+//         seleccionando caja/serie, el backend debe incrementar atómicamente
+//         `correlativo = correlativo + 1 ... RETURNING serie, correlativo`
+//         sobre `caja_serie_correlativo` filtrando por `branch_id`,
+//         `tipo_comprobante_id` (`'09'` o `'31'`) y `activo = true` dentro de
+//         `db.transaction`. Si no existe serie activa, rechazar con `HTTP 400`.
+//       - **Unicidad de Comprobante:** Se prohíbe duplicar
+//         `(branch_id, tipo_comprobante_id, serie, correlativo)`; ante colisión
+//         (`23505`) retornar `HTTP 409`.
+//       - **Idempotencia HTTP (`R133`):** `POST /api/guias` debe soportar
+//         `Idempotency-Key` para evitar doble consumo de correlativos ante
+//         reintentos de red.
+//
+// R183. Validación Estricta de Modalidad de Transporte y Catálogos:
+//       - **Transporte Privado (`modalidad_transporte = 'PRIVADO'` / `'02'`):**
+//         Exige obligatoriamente `conductor_id` (con DNI/documento y licencia
+//         vigente) y `vehiculo_id` (con placa normalizada en mayúsculas y sin
+//         guiones). Está prohibido emitir una guía privada sin conductor o sin
+//         vehículo válido.
+//       - **Transporte Público (`modalidad_transporte = 'PUBLICO'` / `'01'`):**
+//         Exige obligatoriamente `transportista_id` (con RUC de 11 dígitos y
+//         razón social) y opcionalmente `transportista_mtc` (registro MTC).
+//       - **Integridad Referencial Previa:** Antes de insertar la guía, validar
+//         en BD la existencia y estado activo de `almacen_origen_id`,
+//         `cliente_id`, `vehiculo_id`, `conductor_id` y `transportista_id`
+//         (`HTTP 400`/`404`/`422`), evitando errores de llave foránea.
+//
+// R184. Validación de Ubigeos, Direcciones, Fechas, Pesos e Ítems:
+//       - **Ubigeos INEI de 6 Dígitos:** `ubigeo_partida` y `ubigeo_llegada`
+//         son obligatorios, de 6 dígitos y deben existir en la tabla catálogo
+//         `ubigeo`; se prohíbe ingresar texto libre como código de ubigeo.
+//       - **Direcciones y Fechas (`R132`):** `direccion_partida` y
+//         `direccion_llegada` no pueden estar vacías. `fecha_traslado` no puede
+//         ser anterior a `fecha_emision` evaluado en zona horaria `America/Lima`.
+//       - **Peso, Bultos y Detalle:** `peso` (> 0) y `num_bultos` (>= 1) son
+//         obligatorios para validez tributaria. Cada fila de
+//         `detalle_guias_remision` debe validar `producto_id` existente y
+//         `cantidad > 0`; si el producto maneja lotes, `lote_id` es obligatorio.
+//
+// R185. Vinculación con Ventas / Almacén sin Duplicar Descuento de Stock:
+//       - **Hidratación desde Venta (`venta_id`):** Si se emite una GRE a
+//         partir de una venta existente, el sistema puede pre-cargar cliente,
+//         productos y cantidades de la venta verificando que pertenezcan al
+//         mismo `branch_id` y no esté `'ANULADO'`.
+//       - **No Duplicidad de Kárdex (`R20`, `R21`):** La emisión o anulación de
+//         una GRE documenta el traslado físico de mercadería, pero **no** debe
+//         descontar ni reponer stock en `stock_actual` o `stock` cuando acompaña
+//         una venta o movimiento de almacén que ya registró su salida/entrada.
+//
+// R186. Separación de Estado Comercial vs. SUNAT (`R42`) y Conservación Histórica (`R46`):
+//       - **Estados Comerciales:** `estado` opera únicamente con `'EMITIDO'` y
+//         `'ANULADO'`. Está prohibido el borrado físico (`DELETE`) de guías o
+//         sus detalles.
+//       - **Estados Tributarios SUNAT:** `estado_sunat` controla el ciclo
+//         electrónico (`'REGISTRADO'`, `'PENDIENTE'`, `'ACEPTADO'`,
+//         `'RECHAZADO'`, `'ERROR'`) junto con `xml_url`, `cdr_url` y `pdf_url`.
+//       - **Restricción de Anulación:** Toda anulación exige motivo/observación
+//         obligatoria. Si `estado_sunat = 'ACEPTADO'`, no se permite anulación
+//         silenciosa sin registrar el motivo tributario correspondiente.
+//
+// R187. Seguridad y Matriz RBAC Estricta (`GUIAS`):
+//       - **Permisos Reales en BD:** Todas las rutas en
+//         `BACK/src/modules/guias/guias.routes.js` deben protegerse con
+//         `fastify.authorize` usando exclusivamente permisos sembrados en
+//         `public.permisos` bajo el módulo `GUIAS`:
+//         - `guias.ver`: Listar guías, consultar detalle (`GET /api/guias`,
+//           `GET /api/guias/:id`), consultar catálogos auxiliares (ubigeos,
+//           vehículos, conductores, transportistas, series) y generar PDF/Excel.
+//         - `guias.crear`: Emitir nuevas GRE (`POST /api/guias`) y registrar
+//           catálogos operativos de transporte asociados al flujo de emisión.
+//         - `guias.editar`: Actualizar observaciones o sincronizar/reintentar
+//           estado SUNAT (`PUT`/`PATCH /api/guias/:id/estado`).
+//         - `guias.eliminar`: Anular lógicamente una guía (`POST /api/guias/:id/anular`)
+//           con motivo obligatorio y registro en auditoría.
+//       - **Control en Frontend (`R03`):** La ruta `/guias` debe protegerse con
+//         `ProtectedRoute requirePermission="guias.ver"` y los botones de
+//         emisión, edición/reintento y anulación deben ocultarse o bloquearse
+//         según `hasPermission('guias.crear' | 'guias.editar' | 'guias.eliminar')`.
+//
+// R188. Auditoría, Contrato UI (`R48`) y Reportes Exactos (`R179`):
+//       - **Auditoría Obligatoria:** Toda emisión, cambio de estado SUNAT o
+//         anulación debe registrar evento en auditoría indicando usuario,
+//         sucursal, `guia_remision_id` y snapshot de estado.
+//       - **Estándar Frontend:** El listado principal usará `<DataTable />` con
+//         filtros por rango de fechas (`America/Lima`), tipo (`09`/`31`) y
+//         estado comercial/SUNAT; `KpiSummary` y exportaciones (Excel/PDF)
+//         operarán estrictamente sobre las filas filtradas (`0` fallbacks al
+//         listado completo si el filtro devuelve vacío).
+// ============================================================================
+// CAJA CHICA — BLINDAJE, CORRECCIONES DE INTEGRIDAD Y PARIDAD (R189 a R196)
+// ============================================================================
+//
+// R189. Aislamiento Estricto JWT, Idempotencia Obligatoria y Estandarización RBAC en Caja Chica (`R02`, `R94`, `R113`):
+//       - **Aislamiento Multi-Tenant (`R02`):** `branch_id` y `usuario_id` deben
+//         extraerse exclusivamente desde `request.user` (JWT firmado),
+//         prohibiendo hacer fallback a `headers['x-branch-id']`, `query.branch_id`
+//         o `body.branch_id` en `cajaChica.controller.js`.
+//       - **Idempotencia Obligatoria (`R113`):** Los endpoints transaccionales
+//         (`aperturar`, `egresos`, `ingresos`, `anular`, `cerrar`) deben exigir
+//         cabecera `Idempotency-Key` (`required: true`) respaldada por índice
+//         único parcial `(branch_id, idempotency_key)` en `caja_chica_movimientos`.
+//       - **Estandarización RBAC (`R10B`):** Unificar exclusivamente códigos con
+//         guion bajo (`caja_chica.ver`, `caja_chica.aperturar`, `caja_chica.gastar`,
+//         `caja_chica.reembolsar`, `caja_chica.cerrar`, `caja_chica.anular`,
+//         `caja_chica.administrar` y `caja_chica.ver_totales_cierre`) en Backend,
+//         Frontend y documentación (`backend_index.md`), eliminando alias
+//         `caja-chica.*`.
+//
+// R190. Normalización Homologada de `metodo_pago_id` (Efectivo vs. Bancos) en Caja Chica (`R90`, `R91`):
+//       - **Homologación de Efectivo:** Tanto Backend (`cajaChica.service.js`)
+//         como Frontend (`EgresoIngresoModal.jsx`, `CierreSesionModal.jsx`) deben
+//         reconocer Efectivo de forma homologada contra `tipo_metodo_pago`
+//         (aceptando `'1'` / `'01'` o resolviendo el código oficial desde catálogo).
+//       - **Reposiciones Bancarias (`R91`):** Todo `REEMBOLSO` cuyo método de
+//         pago sea distinto a Efectivo exige obligatoriamente `banco_id` activo
+//         de `bancos` y `numero_operacion` no vacío en UI y Backend (`HTTP 400`).
+//
+// R191. Integración Determinística y Canónica entre Cuentas por Pagar (`CxP`) y Caja Chica (`R79`, `R85`, `R92`, `R96`):
+//       - **Selección Explícita de Fondo:** Al pagar cuotas de `cuentas_por_pagar`
+//         con `origen_fondo = 'CAJA_CHICA'`, exigir `caja_chica_id` explícito cuando
+//         exista más de una sesión `'ABIERTA'` en la sucursal (`HTTP 400`); queda
+//         prohibido seleccionar arbitrariamente con `.limit(1)`.
+//       - **Vínculo Trazable y Candado `R92`:** Todo egreso originado desde `CxP`
+//         debe persistir obligatoriamente `comprobante_id`, `proveedor_id`,
+//         `tipo_comprobante_id`, `serie`, `correlativo` y `estado = 'APROBADO'`,
+//         activando el bloqueo de anulación directa desde Caja Chica (`R92`).
+//       - **Auditoría Cruzada (`R96`):** Toda afectación de `CxP` sobre Caja Chica
+//         debe insertar atómicamente su registro inmutable en `auditoria_caja_chica`
+//         dentro de la misma `db.transaction`.
+//
+// R192. Invariante Contable de Extornos y Separación de Cobranzas (`CxC`) frente a Fondos Fijos (`R79`, `R91`, `R171`):
+//       - **Invariante Exacto en Extornos (`CxP`):** Al extornar un pago salido de
+//         `CAJA_CHICA`, el movimiento compensatorio debe registrarse con
+//         `tipo_movimiento = 'EXTORNO'`, `estado = 'APROBADO'`, `comprobante_id`
+//         referenciado y sumando el importe a `caja_chica_sesiones.monto_reembolsado`
+//         (prohibido restar de `monto_gastado` con `Math.max(0, ...)` para
+//         preservar siempre `monto_inicial + monto_reembolsado - monto_gastado ===
+//         caja_chica.monto_actual`).
+//       - **Separación Operativa de Fondo de Gastos vs. Recaudación (`CxC`):**
+//         Caja Chica está diseñada como fondo fijo para egresos menores y pagos
+//         operativos, no como caja recaudadora de cobranzas de clientes (`CxC`
+//         debe operar prioritariamente sobre `CAJA_TURNO` o `BANCO`). Si una
+//         empresa habilita explícitamente `CAJA_CHICA` en `CxC` vía
+//         `empresa_configuraciones` (`R04`), deberá exigir `caja_chica_id`
+//         explícito, `comprobante_id`, `estado = 'APROBADO'`, traza en
+//         `auditoria_caja_chica` e invariante exacto en extornos.
+//
+// R193. Sincronización de Saldo Físico Real y Resolución de Diferencias al Cierre (`R93`, `R96`):
+//       - **Cero Saldo Fantasma:** Queda prohibido conservar el saldo teórico en
+//         `caja_chica.monto_actual` cuando el cierre arroje `diferencia =
+//         monto_declarado - monto_sistema != 0`.
+//       - **Tratamiento y Ajuste Atómico:** Al cerrar sesión con `diferencia != 0`:
+//         exigir `observacion` justificatoria obligatoria, registrar movimiento de
+//         ajuste (`AJUSTE_FALTANTE` o `AJUSTE_SOBRANTE`, indicando su resolución:
+//         cargo/descuento al responsable vs. ajuste aprobado por administración),
+//         actualizar `caja_chica.monto_actual = monto_declarado` en la misma
+//         `db.transaction` y auditar `saldo_anterior` (teórico), `saldo_nuevo`
+//         (físico) y `diferencia` en `auditoria_caja_chica`.
+//
+// R194. Arqueo Físico Real por Denominaciones y Cierre a Ciegas en Caja Chica (`R36`, `R93`):
+//       - **Sin Pre-llenado Engañoso:** Queda prohibido pre-cargar
+//         `montoDeclarado = saldoTeorico` en `CierreSesionModal.jsx`; el formulario
+//         de arqueo debe iniciar en blanco/`0`.
+//       - **Arqueo por Billetes y Monedas:** El modal de cierre debe habilitar el
+//         conteo físico por denominaciones (`S/ 200..0.10`) enviando el array
+//         `arqueos` al backend para su persistencia en `caja_chica_arqueos`.
+//       - **Modo Cierre a Ciegas:** Protegido por el permiso especial
+//         `caja_chica.ver_totales_cierre` (o `caja_chica.administrar`): los usuarios
+//         sin este permiso declaran su conteo físico sin visualizar el saldo
+//         teórico del sistema ni la diferencia en vivo.
+//
+// R195. Paridad Funcional Frontend ↔ Backend en Movimientos, Catálogos y Reportes (`R57`, `R90`, `R91`, `R95`):
+//       - **Contrato UI ↔ API:** Corregir desajustes de campos entre Backend y
+//         Frontend (ej. mostrar `responsable_nombre` en Fondos Fijos de `CajaChica.jsx`).
+//       - **Completitud de `EgresoIngresoModal.jsx`:** En egresos incluir
+//         `fecha_comprobante`, desglose `subtotal`/`igv`/`total`, búsqueda de
+//         proveedor real (`proveedor_id` + RUC) y adjunto (`foto_comprobante`/
+//         `archivo_pdf`); en ingresos habilitar selector explícito `REEMBOLSO` /
+//         `DEVOLUCION` y selector de `banco_id` + `numero_operacion` cuando no sea
+//         efectivo, usando `<SearchableSelect />` (`R57`).
+//       - **Completitud de `DetalleSesionModal.jsx` y Reportes (`R95`):** Mostrar
+//         arqueos por denominación y totales conciliados en sesiones cerradas,
+//         bloquear/ocultar el botón Anular cuando `comprobante_id != null` (`R92`)
+//         y exponer exportación Excel y PDF de Reporte Resumen y Detallado.
+//
+// R196. Estándar Canónico de Estados, Tipos de Movimiento y Zonificación Horaria (`R132`):
+//       - **Estados Canónicos (`caja_chica_movimientos.estado`):** Admitir
+//         únicamente `'APROBADO'` y `'ANULADO'` (reservando `'BORRADOR'`,
+//         `'PENDIENTE_APROBACION'`, `'OBSERVADO'` y `'RENDIDO'` para escalamiento);
+//         prohibido insertar `'ACTIVO'` u otros valores ad-hoc.
+//       - **Tipos Canónicos (`caja_chica_movimientos.tipo_movimiento`):** Admitir
+//         únicamente `'EGRESO'`, `'REEMBOLSO'`, `'DEVOLUCION'`, `'EXTORNO'`,
+//         `'AJUSTE_FALTANTE'` y `'AJUSTE_SOBRANTE'` (prohibido insertar `'INGRESO'`
+//         genérico).
+//       - **Zonificación Horaria (`R132`):** Los filtros `fecha_desde` /
+//         `fecha_hasta` en `cajaChica.repository.js` (`listarSesiones`,
+//         `listarMovimientos`, `listarAuditoria`) deben evaluarse uniformemente en
+//         zona horaria `America/Lima`, eliminando mezclas de timestamps locales y
+//         sufijos `'Z'` UTC.
+// ============================================================================
+// CAJA CHICA OPERATIVA — ESCALAMIENTO ÁGIL ESTILO EFACT (R197 a R204)
+// ============================================================================
+//
+// R197. Categorías Operativas de Gasto y Etiqueta de Área/Destino (`caja_chica_categorias`):
+//       - **Catálogo Operativo Administrable (Sin Carga Contable):** Cada empresa
+//         gestiona sus categorías operativas de gasto (por defecto: `Movilidad`,
+//         `Limpieza`, `Útiles`, `Servicios`, `Mantenimiento`, `Flete/Envío`,
+//         `Compra menor`, `Otros`) con banderas simples (`requiere_sustento`,
+//         `activo`), sin requerir plan contable PCGE ni generación de asientos.
+//       - **Etiqueta de Área / Destino (`area_destino`):** Todo egreso admite un
+//         campo opcional de área/destino operativo (`Tienda`, `Almacén`,
+//         `Delivery`, `Administración`, etc.) para filtrar y resumir reportes de
+//         gasto por zona del negocio.
+//
+// R198. Ingesta Rápida XML UBL 2.1, Consulta RUC y Adjuntos Digitales en Gastos (`R90`):
+//       - **Carga Automática desde XML UBL 2.1:** Reutilizando el parser XML del
+//         módulo `compras`, permitir subir el XML de una Factura (`01`) o Boleta
+//         (`03`) electrónica para autocompletar RUC, razón social del proveedor,
+//         `tipo_comprobante_id`, `serie`, `correlativo`, `fecha_comprobante`,
+//         `subtotal`, `igv` y `total`.
+//       - **Registro Manual Asistido y Respaldo Digital:** Para boletas físicas,
+//         tickets o gastos informales, ofrecer consulta RUC en línea
+//         (`api_peru_service.js`) y adjunto digital (`foto_comprobante` /
+//         `archivo_pdf`, obligatorio cuando supere `monto_minimo_sustento`).
+//       - **Fecha Real del Gasto (`R132`):** Separar `fecha_comprobante` (fecha
+//         de emisión real del documento en `America/Lima`) de `created_at`
+//         (timestamp de registro en el sistema).
+//
+// R199. Validación Anti-Duplicidad Global de Comprobantes (Caja Chica ↔ Compras, `R68`, `R92`):
+//       - **Unicidad Cross-Módulo:** Para egresos formales no anulados
+//         (`tipo_comprobante_id IN ('01', '03')` con `proveedor_ruc`/`proveedor_id`,
+//         `serie` y `correlativo`), el backend debe validar unicidad en la empresa
+//         sobre `(empresa_id, proveedor_ruc, tipo_comprobante_id, UPPER(TRIM(serie)),
+//         TRIM(correlativo))` tanto contra `caja_chica_movimientos` (`estado !=
+//         'ANULADO'`) como contra `compra` (`estado != 'ANULADO'`).
+//       - **BLOQUEADO (`HTTP 409 Conflict`):** Registrar dos veces el mismo
+//         comprobante formal entre sesiones de Caja Chica o duplicar una factura
+//         ya ingresada en el módulo de Compras.
+//
+// R200. Entregas a Rendir / Vales Provisionales Livianos (`caja_chica_vales`):
+//       - **Ciclo Operativo Simple (`ENTREGADO` -> `RENDIDO` | `ANULADO`):**
+//         1) **Entrega (`ENTREGADO`):** Registra beneficiario/trabajador, monto
+//            entregado, concepto y fecha límite de rendición, reservando el monto
+//            sobre el efectivo disponible (prohibido saldo negativo).
+//         2) **Rendición (`RENDIDO`):** Liquida el vale asociando 1 o más
+//            egresos/comprobantes en `caja_chica_movimientos`, registrando
+//            automáticamente el vuelto (`DEVOLUCION` si gastó menos) o el egreso
+//            complementario si gastó más (validando saldo disponible).
+//         3) **Conciliación en Arqueo y Alertas (`R142`):** El arqueo operativo
+//            evalúa `Efectivo Físico Contado + Vales Por Rendir` frente al saldo
+//            esperado, y los vales vencidos sin rendir emiten notificación
+//            automática en `notificaciones`.
+//
+// R201. Topes Operativos, Alertas de Saldo Mínimo, Bancarización y Revisión Ligera:
+//       - **Políticas por Caja (`caja_chica`):** Soportar `monto_maximo_gasto`
+//         (bloqueo `HTTP 400` si un gasto individual lo supera sin permiso
+//         `caja_chica.administrar`), `monto_minimo_sustento` (exige comprobante o
+//         adjunto) y `porcentaje_alerta_reposicion` (ej. `20%`: dispara alerta
+//         automática in-app/WhatsApp cuando `monto_actual <= monto_fondo_fijo *
+//         porcentaje`).
+//       - **Aviso / Control de Bancarización:** Si un egreso en efectivo alcanza
+//         o supera `S/ 2,000` (o `US$ 500`), mostrar advertencia operativa clara y
+//         bloquear o permitir con confirmación según flag de
+//         `empresa_configuraciones` (`R04`).
+//       - **Revisión Ligera (`estado_revision`):** El responsable registra egresos
+//         al instante sin trabas; el administrador (`caja_chica.administrar`)
+//         puede marcar cada gasto como `'PENDIENTE_REVISION'`, `'REVISADO'` u
+//         `'OBSERVADO'` (con nota de corrección) antes de aprobar la reposición.
+//
+// R202. Reposición en 1 Clic Conectada a Caja POS (`caja_turnos`) o Bancos (`R34`, `R91`):
+//       - **Monto Sugerido y Origen Trazable:** Al registrar una reposición, la UI
+//         precarga `MAX(0, monto_fondo_fijo - monto_actual)` y solicita
+//         `origen_reposicion`:
+//         1) **`CAJA_TURNO` (Caja POS abierta):** Dentro de una única
+//            `db.transaction`, valida turno `'ABIERTA'` y efectivo disponible en
+//            gaveta (`R34`/`R35`), inserta atómicamente el `EGRESO` en
+//            `caja_movimientos` y el `REEMBOLSO` enlazado en `caja_chica_movimientos`.
+//         2) **`BANCO`:** Exige `banco_id` activo y `numero_operacion` obligatorio (`R190`).
+//         3) **`EXTERNO` / Gerencia:** Ingreso externo con observación obligatoria.
+//
+// R203. Puente Opcional "Enviar a Compras" y Hoja de Rendición Imprimible (`R64`, `R95`):
+//       - **Puente Opcional hacia `compra`:** Sobre un egreso formal (`01`
+//         Factura o `03` Boleta con proveedor/RUC y sin `compra_id` asociado),
+//         habilitar acción **"Enviar a Compras"** que dentro de `db.transaction`
+//         cree la compra (`es_formal = true`, `estado_pago = 'PAGADO'`) y su
+//         `cuentas_por_pagar` ya liquidada con `origen_fondo = 'CAJA_CHICA'`
+//         vinculada al mismo `caja_chica_movimientos.id` (sin descontar saldo dos
+//         veces ni colisionar con `R199`), dejándola lista para conciliación
+//         `SIRE` (`R69`).
+//       - **Hoja de Rendición (PDF A4 / Ticket 80mm / Excel):** Exponer
+//         exportación e impresión consolidada por sesión o rango de fechas con
+//         saldo inicial, gastos agrupados por categoría operativa, vales por
+//         rendir, reposiciones, arqueo por denominaciones, diferencias y espacio
+//         de firmas (Responsable / Administrador).
+//
+// R204. Separación Estricta: Administración de Fondos Fijos en Manager vs. Operación Diaria en `/caja-chica` (`R09`, `R89`, `R189`):
+//       - **Vista Dedicada en Manager (Acceso Superior — Independiente de `/caja`):**
+//         La gestión administrativa de cajas chicas se implementa en una vista
+//         dedicada e independiente dentro de Manager
+//         (`FRONT/src/modules/manager/pages/CajasChicas.jsx`, ruta propia
+//         `/cajas-chicas` y entrada propia en `public.modulos` bajo Manager,
+//         separada de `manager/pages/Cajas.jsx` que administra Cajas POS/series).
+//         Centraliza exclusivamente la creación, identificación inicial, ajuste
+//         de fondo fijo, asignación de responsable, políticas operativas (`R201`),
+//         catálogo de categorías (`R197`) e inactivación/reactivación visual,
+//         restringida a perfiles con permiso `caja_chica.administrar` y nivel
+//         jerárquico autorizado (`R09`).
+//       - **Identificación Inicial Única:** Cada caja chica creada desde
+//         Manager exige un identificador único por sucursal
+//         (`identificador_caja` / `codigo`, ej. `CC-001`), nombre, sucursal
+//         (`branch_id`), responsable (`usuario_id`), `monto_fondo_fijo`,
+//         saldo/fondeo inicial auditado y políticas operativas; impide inactivar
+//         (`HTTP 409`) mientras tenga una sesión `'ABIERTA'`.
+//       - **Alcance 100% Operativo de `/caja-chica` (`CajaChica.jsx`):** Queda
+//         prohibido crear, editar o inactivar cajas chicas o modificar topes de
+//         fondo fijo desde `CajaChica.jsx`. La pantalla operativa se limita
+//         estrictamente a: aperturar sesión sobre una caja chica activa asignada,
+//         registrar egresos/gastos, vales provisionales, reposiciones/devoluciones,
+//         anulaciones lógicas en sesión abierta, arqueo por denominaciones y
+//         cierre de sesión, además de consultar sesiones, movimientos, Hoja de
+//         Rendición y auditoría. Si no hay cajas chicas activas asignadas,
+//         muestra estado vacío indicando solicitar su alta en Manager.
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

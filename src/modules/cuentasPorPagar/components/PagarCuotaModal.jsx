@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { cuentasPorPagarController } from '../controllers/cuentasPorPagarController.js'
+import { cajaChicaController } from '../../cajaChica/controllers/cajaChicaController.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { toast } from '../../../utils/toast.js'
@@ -17,10 +19,12 @@ export default function PagarCuotaModal({
 
   const [metodos, setMetodos] = useState([])
   const [bancos, setBancos] = useState([])
+  const [cajasChicasAbiertas, setCajasChicasAbiertas] = useState([])
 
   const [monto, setMonto] = useState('')
   const [metodoPagoId, setMetodoPagoId] = useState('1')
   const [origenFondo, setOrigenFondo] = useState('BANCO')
+  const [cajaChicaId, setCajaChicaId] = useState('')
   const [bancoId, setBancoId] = useState('')
   const [nuevoBancoNombre, setNuevoBancoNombre] = useState('')
   const [nuevoBancoCuenta, setNuevoBancoCuenta] = useState('')
@@ -36,6 +40,7 @@ export default function PagarCuotaModal({
     setMonto(saldoCuota.toFixed(2))
     setMetodoPagoId('1')
     setOrigenFondo(canCajaTurno ? 'CAJA_TURNO' : 'BANCO')
+    setCajaChicaId('')
     setBancoId('')
     setNuevoBancoNombre('')
     setNuevoBancoCuenta('')
@@ -54,7 +59,24 @@ export default function PagarCuotaModal({
     cuentasPorPagarController.listarBancos().then((res) => {
       if (res.success) setBancos(res.data || [])
     })
+    cajaChicaController.listarCajas({ solo_activas: true }).then((res) => {
+      if (res.success) {
+        const abiertas = (res.data || []).filter((c) => Boolean(c.sesion_abierta))
+        setCajasChicasAbiertas(abiertas)
+        if (abiertas.length === 1) setCajaChicaId(abiertas[0].id)
+      }
+    })
   }, [isOpen, detalle, canCajaTurno])
+
+  const cajasChicasOptions = useMemo(
+    () =>
+      cajasChicasAbiertas.map((c) => ({
+        value: c.id,
+        label: `${c.identificador_caja || ''} · ${c.nombre}`,
+        sublabel: `Saldo S/ ${Number(c.monto_actual || 0).toFixed(2)}`
+      })),
+    [cajasChicasAbiertas]
+  )
 
   if (!detalle) return null
 
@@ -80,6 +102,10 @@ export default function PagarCuotaModal({
         return
       }
     }
+    if (origenFondo === 'CAJA_CHICA' && !cajaChicaId) {
+      toast.error('Caja Chica requerida', 'Seleccione una caja chica con sesión ABIERTA (R191).')
+      return
+    }
     if (origenFondo === 'OTRO' && !observacion.trim()) {
       toast.error('Sustento obligatorio', 'Ingrese una observación para origen OTRO.')
       return
@@ -90,6 +116,7 @@ export default function PagarCuotaModal({
       monto: montoNum,
       metodo_pago_id: metodoPagoId,
       origen_fondo: origenFondo,
+      caja_chica_id: origenFondo === 'CAJA_CHICA' ? cajaChicaId : null,
       banco_id: bancoId || null,
       nuevo_banco:
         !bancoId && nuevoBancoNombre.trim() && nuevoBancoCuenta.trim()
@@ -196,7 +223,25 @@ export default function PagarCuotaModal({
             </select>
           </div>
 
-          {origenFondo === 'BANCO' && (
+          {origenFondo === 'CAJA_CHICA' && (
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <SearchableSelect
+              label="Caja Chica (Sesión Abierta) *"
+              options={cajasChicasOptions}
+              value={cajaChicaId}
+              onChange={setCajaChicaId}
+              placeholder={cajasChicasOptions.length ? 'Seleccione caja chica...' : 'Sin sesiones abiertas'}
+              allowEmpty={false}
+            />
+            {cajasChicasOptions.length === 0 && (
+              <p className="text-[11px] text-rose-600 font-semibold">
+                No hay sesiones ABIERTAS de Caja Chica en esta sucursal. Aperture una en /caja-chica.
+              </p>
+            )}
+          </div>
+        )}
+
+        {origenFondo === 'BANCO' && (
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                 N° Operación / Voucher *
@@ -211,6 +256,24 @@ export default function PagarCuotaModal({
             </div>
           )}
         </div>
+
+        {origenFondo === 'CAJA_CHICA' && (
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1.5">
+            <SearchableSelect
+              label="Caja Chica (Sesión Abierta) *"
+              options={cajasChicasOptions}
+              value={cajaChicaId}
+              onChange={setCajaChicaId}
+              placeholder={cajasChicasOptions.length ? 'Seleccione caja chica...' : 'Sin sesiones abiertas'}
+              allowEmpty={false}
+            />
+            {cajasChicasOptions.length === 0 && (
+              <p className="text-[11px] text-rose-600 font-semibold">
+                No hay sesiones ABIERTAS de Caja Chica en esta sucursal. Aperture una en /caja-chica.
+              </p>
+            )}
+          </div>
+        )}
 
         {origenFondo === 'BANCO' && (
           <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
