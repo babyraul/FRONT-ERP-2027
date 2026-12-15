@@ -311,6 +311,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
         cantidad_minima_mayor: '',
         precio_especial: '',
         cantidad_minima_especial: '',
+        precio_otros: '',
         relacion_precios: ''
       }
 
@@ -327,6 +328,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       const venta = Number(p.precio_venta || 0)
       const mayor = Number(p.precio_mayor || 0)
       const especial = Number(p.precio_especial || 0)
+      const otros = Number(p.precio_otros || 0)
       const minMayor = Number(p.cantidad_minima_mayor || 0)
       const minEspecial = Number(p.cantidad_minima_especial || 0)
 
@@ -345,9 +347,13 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       }
 
       if (mayor < 0) pErr.precio_mayor = 'No puede ser negativo.'
+      else if (mayor > 0 && mayor <= costo) pErr.precio_mayor = 'No puede ser menor al costo.'
       if (mayor > 0 && minMayor < 1) pErr.cantidad_minima_mayor = 'Requerido (>= 1)'
       if (especial < 0) pErr.precio_especial = 'No puede ser negativo.'
+      else if (especial > 0 && especial <= costo) pErr.precio_especial = 'No puede ser menor al costo.'
       if (especial > 0 && minEspecial < 1) pErr.cantidad_minima_especial = 'Requerido (>= 1)'
+      if (otros < 0) pErr.precio_otros = 'No puede ser negativo.'
+      else if (otros > 0 && otros <= costo) pErr.precio_otros = 'No puede ser menor al costo.'
 
       errs.presentaciones[idx] = pErr
     })
@@ -362,7 +368,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
   const hasPresentacionErrors = useMemo(() => {
     return errors.presentaciones.some(p =>
-      p.nombre || p.unidad || p.precio_costo || p.precio_venta || p.relacion_precios || p.precio_mayor || p.cantidad_minima_mayor || p.precio_especial || p.cantidad_minima_especial
+      p.nombre || p.unidad || p.precio_costo || p.precio_venta || p.relacion_precios || p.precio_mayor || p.cantidad_minima_mayor || p.precio_especial || p.cantidad_minima_especial || p.precio_otros
     )
   }, [errors])
 
@@ -381,6 +387,11 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       if (p.unidad) count++
       if (p.precio_venta) count++
       if (p.precio_costo) count++
+      if (p.precio_mayor) count++
+      if (p.cantidad_minima_mayor) count++
+      if (p.precio_especial) count++
+      if (p.cantidad_minima_especial) count++
+      if (p.precio_otros) count++
       if (p.relacion_precios) count++
     })
     return count
@@ -1287,8 +1298,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                          Precio x Mayor (S/.)
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
+                          <span>Precio x Mayor (S/.)</span>
+                          {pErr.precio_mayor && <span className="text-[11px] text-rose-500 font-semibold truncate">{pErr.precio_mayor}</span>}
                         </label>
                         <input
                           type="number"
@@ -1321,8 +1333,9 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                          Precio Especial (S/.)
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
+                          <span>Precio Especial (S/.)</span>
+                          {pErr.precio_especial && <span className="text-[11px] text-rose-500 font-semibold truncate">{pErr.precio_especial}</span>}
                         </label>
                         <input
                           type="number"

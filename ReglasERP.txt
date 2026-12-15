@@ -2958,6 +2958,13 @@
 //       compatibilidad de flags, validación de venta y resolución de tarifas se
 //       centraliza en `BACK/src/modules/productos/services/productos.domain.js`.
 //
+// R210. Validación en Tiempo Real de Precios vs Costo en `ProductoModal.jsx`:
+//       Ningún precio de venta configurado en `ProductoModal.jsx` (`precio_venta`,
+//       `precio_mayor`, `precio_especial` y `precio_otros`, cuando su valor sea `> 0`)
+//       puede ser inferior o igual al `precio_costo`. La validación debe ejecutarse en tiempo
+//       real al modificar el costo o cualquiera de las tarifas, mostrando alerta visual
+//       en el campo afectado y bloqueando el guardado mientras exista margen negativo.
+//
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

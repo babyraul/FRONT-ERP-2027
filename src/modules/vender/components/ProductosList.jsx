@@ -83,7 +83,7 @@ function flattenProductosPos(productos = []) {
   list.sort((a, b) => {
     if (a.es_combo && !b.es_combo) return -1
     if (!a.es_combo && b.es_combo) return 1
-    return a.nombre_completo.localeCompare(b.nombre_completo)
+    return 0
   })
 
   return list
