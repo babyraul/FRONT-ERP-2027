@@ -2725,7 +2725,8 @@
 //         y `'OBSERVADO'` -> `'REVISADO'` (con nota de subsanación). Queda
 //         prohibido: 1) regresar a `'PENDIENTE_REVISION'`; 2) auto-aprobar como
 //         `'REVISADO'` un movimiento creado por el mismo usuario (`SoD`, salvo
-//         `caja_chica.administrar` / `es_super_admin`); 3) anular o modificar un
+//         permiso especial `caja_chica.autoaprobar_revision`, `caja_chica.administrar`
+//         o `es_super_admin`); 3) anular o modificar un
 //         movimiento `'REVISADO'`. Únicamente `caja_chica.administrar` puede
 //         reabrir `'REVISADO'` -> `'OBSERVADO'` con nota obligatoria y sin
 //         `compra_id`/`comprobante_id`.

@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { cajaChicaController } from '../controllers/cajaChicaController.js'
+import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { toast } from '../../../utils/toast.js'
 
 const DENOMINACIONES_PEN = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.2, 0.1]
@@ -39,9 +39,11 @@ export default function CierreSesionModal({
   const [resolucionDiferencia, setResolucionDiferencia] = useState('AJUSTE_ADMIN')
   const [observacion, setObservacion] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const idempotencyKeyRef = useRef(createIdempotencyKey())
 
   useEffect(() => {
     if (!isOpen) return
+    idempotencyKeyRef.current = createIdempotencyKey()
     // R194: Prohibido prellenar saldoTeorico; siempre iniciar en blanco/0
     setConteos({})
     setModoDirecto(false)
@@ -171,10 +173,11 @@ export default function CierreSesionModal({
       resolucion_diferencia: resolucionDiferencia,
       observacion: observacion.trim() || null
     }
-    const res = await cajaChicaController.cerrarSesion(sesion.id, payload)
+    const res = await cajaChicaController.cerrarSesion(sesion.id, payload, idempotencyKeyRef.current)
     setIsSubmitting(false)
 
     if (res.success) {
+      idempotencyKeyRef.current = createIdempotencyKey()
       toast.success('Sesión cerrada', 'Se registró el arqueo físico, conciliación multi-método y cierre de caja chica.')
       onSuccess?.()
       onClose()

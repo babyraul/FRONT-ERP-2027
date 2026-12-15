@@ -1,6 +1,6 @@
 import api from '../../../utils/api.js'
 
-function genIdemKey() {
+export function createIdempotencyKey() {
   return typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -44,10 +44,10 @@ export const cajaChicaController = {
     }
   },
 
-  aperturarSesion: async (cajaId, payload = {}) => {
+  aperturarSesion: async (cajaId, payload = {}, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/${cajaId}/sesiones/aperturar`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -83,10 +83,10 @@ export const cajaChicaController = {
     }
   },
 
-  cerrarSesion: async (sesionId, payload) => {
+  cerrarSesion: async (sesionId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/sesiones/${sesionId}/cerrar`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -110,10 +110,10 @@ export const cajaChicaController = {
     }
   },
 
-  registrarEgreso: async (sesionId, payload) => {
+  registrarEgreso: async (sesionId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/sesiones/${sesionId}/egresos`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -124,10 +124,10 @@ export const cajaChicaController = {
     }
   },
 
-  registrarIngreso: async (sesionId, payload) => {
+  registrarIngreso: async (sesionId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/sesiones/${sesionId}/ingresos`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -138,10 +138,10 @@ export const cajaChicaController = {
     }
   },
 
-  anularMovimiento: async (movimientoId, payload) => {
+  anularMovimiento: async (movimientoId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/movimientos/${movimientoId}/anular`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -224,10 +224,10 @@ export const cajaChicaController = {
     }
   },
 
-  entregarVale: async (sesionId, payload) => {
+  entregarVale: async (sesionId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/sesiones/${sesionId}/vales`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -235,10 +235,10 @@ export const cajaChicaController = {
     }
   },
 
-  rendirVale: async (valeId, payload) => {
+  rendirVale: async (valeId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/vales/${valeId}/rendir`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -246,10 +246,10 @@ export const cajaChicaController = {
     }
   },
 
-  anularVale: async (valeId, payload) => {
+  anularVale: async (valeId, payload, idempotencyKey) => {
     try {
       const response = await api.post(`/caja-chica/vales/${valeId}/anular`, payload, {
-        headers: { 'Idempotency-Key': genIdemKey() }
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
       })
       return { success: true, data: response.data?.data }
     } catch (error) {
@@ -257,21 +257,23 @@ export const cajaChicaController = {
     }
   },
 
-  revisarMovimiento: async (movimientoId, payload) => {
+  revisarMovimiento: async (movimientoId, payload, idempotencyKey) => {
     try {
-      const response = await api.patch(`/caja-chica/movimientos/${movimientoId}/revision`, payload)
+      const response = await api.patch(`/caja-chica/movimientos/${movimientoId}/revision`, payload, {
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
+      })
       return { success: true, data: response.data?.data }
     } catch (error) {
       return { success: false, message: error.response?.data?.message || error.message || 'Error al revisar movimiento' }
     }
   },
 
-  enviarACompras: async (movimientoId) => {
+  enviarACompras: async (movimientoId, idempotencyKey) => {
     try {
       const response = await api.post(
         `/caja-chica/movimientos/${movimientoId}/enviar-a-compras`,
         {},
-        { headers: { 'Idempotency-Key': genIdemKey() } }
+        { headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() } }
       )
       return { success: true, data: response.data?.data }
     } catch (error) {

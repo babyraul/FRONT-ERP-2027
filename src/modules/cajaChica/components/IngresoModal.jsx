@@ -1,8 +1,8 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
-import { cajaChicaController } from '../controllers/cajaChicaController.js'
+import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { toast } from '../../../utils/toast.js'
 
@@ -60,6 +60,7 @@ export default function IngresoModal({
   const [archivoNombre, setArchivoNombre] = useState('')
   const [observacion, setObservacion] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const idempotencyKeyRef = useRef(createIdempotencyKey())
 
   const saldoActualSesion = useMemo(() => {
     if (!sesion) return 0
@@ -79,6 +80,7 @@ export default function IngresoModal({
 
   useEffect(() => {
     if (!isOpen) return
+    idempotencyKeyRef.current = createIdempotencyKey()
     setTipoIngreso('INGRESO')
     setOrigenReposicion('EXTERNO')
     setTotal('')
@@ -222,10 +224,11 @@ export default function IngresoModal({
       foto_comprobante: fotoComprobante || null,
       archivo_pdf: archivoPdf || null,
       observacion: observacion.trim() || null
-    })
+    }, idempotencyKeyRef.current)
     setIsSubmitting(false)
 
     if (res.success) {
+      idempotencyKeyRef.current = createIdempotencyKey()
       toast.success(
         tipoIngreso === 'REEMBOLSO' ? 'Reposición registrada' : 'Ingreso registrado',
         `Movimiento (${tipoIngreso}) por ${simboloMoneda} ${totalNum.toFixed(2)} guardado.`

@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
-import { cajaChicaController } from '../controllers/cajaChicaController.js'
+import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { toast } from '../../../utils/toast.js'
 
 export default function ValesModal({
@@ -20,9 +20,11 @@ export default function ValesModal({
   const [fechaLimite, setFechaLimite] = useState(getTodayStr)
   const [observacion, setObservacion] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const idempotencyKeyRef = useRef(createIdempotencyKey())
 
   useEffect(() => {
     if (!isOpen) return
+    idempotencyKeyRef.current = createIdempotencyKey()
     setBeneficiarioNombre('')
     setMontoEntregado('')
     setConcepto('')
@@ -66,10 +68,11 @@ export default function ValesModal({
       concepto: concepto.trim(),
       fecha_limite: fechaLimite || getTodayStr(),
       observacion: observacion.trim() || null
-    })
+    }, idempotencyKeyRef.current)
     setIsSubmitting(false)
 
     if (res.success) {
+      idempotencyKeyRef.current = createIdempotencyKey()
       toast.success('Vale entregado', `Vale ${res.data?.vale?.correlativo || ''} emitido correctamente.`)
       onSuccess?.()
       onClose()

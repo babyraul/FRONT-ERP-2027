@@ -670,7 +670,7 @@ export default function Vender() {
               <button
                 type="button"
                 onClick={() => navigate('/cajas')}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
+                className="px-5 py-2.5 bg-teal-700 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-teal-500/20 transition-all flex items-center gap-2"
               >
                 <span>Ir al Módulo Caja</span>
                 <span>→</span>

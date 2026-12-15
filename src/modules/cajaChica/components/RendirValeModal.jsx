@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { SearchButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
-import { cajaChicaController } from '../controllers/cajaChicaController.js'
+import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { proveedorController } from '../../proveedores/controllers/proveedor.js'
 import { toast } from '../../../utils/toast.js'
 
@@ -40,9 +40,11 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
   const [items, setItems] = useState([emptyItem()])
   const [observacion, setObservacion] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const idempotencyKeyRef = useRef(createIdempotencyKey())
 
   useEffect(() => {
     if (!isOpen) return
+    idempotencyKeyRef.current = createIdempotencyKey()
     setItems([{ ...emptyItem(), concepto: vale?.concepto || '' }])
     setObservacion('')
     cajaChicaController.listarCategorias({ solo_activas: true }).then((res) => {
@@ -207,10 +209,11 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
         archivo_pdf: it.archivo_pdf || null
       })),
       observacion: observacion.trim() || null
-    })
+    }, idempotencyKeyRef.current)
     setIsSubmitting(false)
 
     if (res.success) {
+      idempotencyKeyRef.current = createIdempotencyKey()
       toast.success('Vale rendido', `Se liquidó el vale ${vale.correlativo}.`)
       onSuccess?.()
       onClose()

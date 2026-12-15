@@ -15,7 +15,7 @@ import CategoriaCajaChicaModal from '../../../modules/manager/components/Categor
 import { usePermission } from '../../../hooks/usePermission.js'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { calcularTotalesVenta } from '../../../utils/Operaciones.js'
-import { cajaChicaController } from '../controllers/cajaChicaController.js'
+import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { proveedorController } from '../../proveedores/controllers/proveedor.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { parseSunatXmlUbl } from '../../../utils/xmlUblParser.js'
@@ -89,9 +89,11 @@ export default function EgresoModal({
   const lastSearchedRucRef = useRef('')
   const proveedorContainerRef = useRef(null)
   const xmlOverrideRef = useRef(false)
+  const idempotencyKeyRef = useRef(createIdempotencyKey())
 
   useEffect(() => {
     if (!isOpen) return
+    idempotencyKeyRef.current = createIdempotencyKey()
     setCategoriaId('')
     setAreaDestino('')
     setTotal('')
@@ -433,10 +435,11 @@ export default function EgresoModal({
     }
 
     setIsSubmitting(true)
-    const res = await cajaChicaController.registrarEgreso(sesion.id, payload)
+    const res = await cajaChicaController.registrarEgreso(sesion.id, payload, idempotencyKeyRef.current)
     setIsSubmitting(false)
 
     if (res.success) {
+      idempotencyKeyRef.current = createIdempotencyKey()
       toast.success('Gasto registrado', `Movimiento por ${simboloMoneda} ${totalNum.toFixed(2)} guardado.`)
       if (res.data?.alerta_bancarizacion) {
         toast.info('Aviso Bancarización', 'El gasto supera el umbral de bancarización (S/ 2,000 / $500).')
