@@ -22,7 +22,7 @@ Ejemplo:
 ### 4. ESTÁNDAR DE TABLAS
 - Para listados principales usa siempre `<DataTable />` (`src/components/ui/DataTable.jsx`).
 - Para tablas personalizadas (edición en lote, modales o resúmenes), usa siempre las clases globales `.table-container` y `.table-thead` definidas en `src/index.css` (estilo `glass-card` + cabecera `sticky` con `backdrop-blur-md`). Prohibido usar contenedores `bg-white` planos en tablas.
-- **Tabla directa sin contenedor extra:** Renderizar `<DataTable />` y `.table-container` directamente en la vista sin envolverlos en contenedores `<div className="bg-white dark:bg-slate-900 ...">` adicionales (estándar `Preventas.jsx` y `CuentasPorCobrar.jsx`).
+- **Tabla directa con fondo translúcido estándar (`glass-card`):** Renderizar `<DataTable />` y `.table-container` directamente en la vista sin envolverlos en contenedores opacos `<div className="bg-white dark:bg-slate-900 ...">` adicionales, preservando el fondo blanco semitransparente estándar (`glass-card`, como en `Ventas.jsx`, `Preventas.jsx` y `CuentasPorCobrar.jsx`).
 - **Ordenamiento DESC en listados de productos:** Toda vista y endpoint que liste productos debe ordenarlos de forma descendente determinista (`created_at DESC`, correlativo numérico `codigo DESC`, `id DESC`).
 
 ### 5. ESTÁNDAR DE MODALES Y BOTONES

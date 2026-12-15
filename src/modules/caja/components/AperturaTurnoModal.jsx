@@ -33,15 +33,6 @@ export default function AperturaTurnoModal({
 
   useEffect(() => {
     if (isOpen) {
-      // Auto-seleccionar la primera caja disponible
-      const primeraDisponible = cajasConfiguradas.find(c => c.disponible !== false)
-      if (primeraDisponible) {
-        setSelectedIden(primeraDisponible.identificador_caja)
-      } else if (cajasConfiguradas.length > 0) {
-        setSelectedIden(cajasConfiguradas[0].identificador_caja)
-      } else {
-        setSelectedIden('')
-      }
       setMontoApertura(0)
       setObservacion('Apertura con fondo de cambio en efectivo')
     }

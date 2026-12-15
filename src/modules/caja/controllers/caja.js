@@ -1,5 +1,11 @@
 import api from '../../../utils/api'
 
+export function createIdempotencyKey() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
 export const cajaController = {
   // ── 1. GESTIÓN DE TURNOS (caja_turnos) Y TOTALES (caja_totales) ──
 
@@ -37,9 +43,11 @@ export const cajaController = {
   },
 
   // Aperturar nuevo turno
-  aperturarTurno: async (data) => {
+  aperturarTurno: async (data, idempotencyKey) => {
     try {
-      const response = await api.post('/cajas/turnos/apertura', data)
+      const response = await api.post('/cajas/turnos/apertura', data, {
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
+      })
       return { success: true, data: response.data?.data, message: response.data?.message }
     } catch (error) {
       console.error('Error al aperturar turno:', error)
@@ -48,9 +56,11 @@ export const cajaController = {
   },
 
   // Cerrar turno
-  cerrarTurno: async (id, data) => {
+  cerrarTurno: async (id, data, idempotencyKey) => {
     try {
-      const response = await api.post(`/cajas/turnos/${id}/cierre`, data)
+      const response = await api.post(`/cajas/turnos/${id}/cierre`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
+      })
       return { success: true, data: response.data?.data, message: response.data?.message }
     } catch (error) {
       console.error(`Error al cerrar turno ${id}:`, error)
@@ -93,13 +103,37 @@ export const cajaController = {
     }
   },
 
-  createMovimiento: async (turnoId, data) => {
+  createMovimiento: async (turnoId, data, idempotencyKey) => {
     try {
-      const response = await api.post(`/cajas/turnos/${turnoId}/movimientos`, data)
+      const response = await api.post(`/cajas/turnos/${turnoId}/movimientos`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
+      })
       return { success: true, data: response.data?.data, message: response.data?.message }
     } catch (error) {
       console.error('Error al crear movimiento:', error)
       return { success: false, error: error.response?.data?.message || 'Error al registrar movimiento' }
+    }
+  },
+
+  anularMovimiento: async (movimientoId, data, idempotencyKey) => {
+    try {
+      const response = await api.post(`/cajas/movimientos/${movimientoId}/anular`, data, {
+        headers: { 'Idempotency-Key': idempotencyKey || createIdempotencyKey() }
+      })
+      return { success: true, data: response.data?.data, message: response.data?.message }
+    } catch (error) {
+      console.error('Error al anular movimiento:', error)
+      return { success: false, error: error.response?.data?.message || 'Error al anular movimiento' }
+    }
+  },
+
+  getAuditoriaTurno: async (turnoId) => {
+    try {
+      const response = await api.get(`/cajas/turnos/${turnoId}/auditoria`)
+      return { success: true, data: response.data?.data || [] }
+    } catch (error) {
+      console.error('Error al obtener auditoría de turno:', error)
+      return { success: false, data: [] }
     }
   },
 
@@ -121,16 +155,6 @@ export const cajaController = {
     } catch (error) {
       console.error('Error al obtener arqueo por movimiento:', error)
       return { success: false, error: error.response?.data?.message || 'Error al obtener arqueo' }
-    }
-  },
-
-  saveArqueo: async (turnoId, data) => {
-    try {
-      const response = await api.post(`/cajas/turnos/${turnoId}/arqueos`, data)
-      return { success: true, data: response.data?.data, message: response.data?.message }
-    } catch (error) {
-      console.error('Error al guardar arqueo:', error)
-      return { success: false, error: error.response?.data?.message || 'Error al guardar arqueo' }
     }
   },
 

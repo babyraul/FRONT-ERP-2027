@@ -1388,10 +1388,19 @@ Table caja_turnos {
   branch_id uuid [not null]
   fecha_apertura timestamp [default: `now()`]
   fecha_cierre_f timestamp
-  estado varchar(20) [default: `'ABIERTA'`]
+  estado varchar(20) [default: `'ABIERTA'`, note: 'ABIERTA | CERRADA']
+  observacion_apertura text
+  idempotency_key varchar(100)
   sincronizado boolean [default: false]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]
+
+  indexes {
+    (branch_id, estado) [name: "idx_caja_turnos_branch_estado"]
+    (branch_id, usuario_id) [unique, name: "uq_caja_turnos_usuario_abierta", note: "Índice parcial único WHERE estado = 'ABIERTA' (R32/R211)"]
+    (branch_id, identificador_caja) [unique, name: "uq_caja_turnos_caja_abierta", note: "Índice parcial único WHERE estado = 'ABIERTA' (R32/R211)"]
+    idempotency_key [unique, name: "uq_caja_turnos_idempotency"]
+  }
 }
 
 Table caja_turno_pagos {
@@ -1401,10 +1410,15 @@ Table caja_turno_pagos {
   monto_sistema bigint [not null, default: 0]
   monto_declarado bigint [not null, default: 0]
   diferencia bigint [not null, default: 0]
+  resolucion_diferencia varchar(30) [note: 'CARGO_RESPONSABLE | AJUSTE_ADMIN (R214)']
   observacion text
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (caja_turno_id, metodo_pago_id) [unique, name: "uq_caja_turno_pagos_turno_metodo"]
+  }
 
   Note: 'Alias de compatibilidad en Drizzle schema: caja_totales.'
 }
@@ -1465,21 +1479,33 @@ Table caja_turnos_resumen {
 Table caja_movimientos {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid [not null]
-  caja_turno_id uuid [not null]
+  caja_turno_id uuid [not null, ref: > caja_turnos.id]
   usuario_id uuid [not null]
-  tipo_movimiento varchar(20) [not null]
+  tipo_movimiento varchar(20) [not null, note: 'INGRESO | EGRESO']
+  metodo_pago_id varchar(5) [not null, default: `'01'`]
   concepto varchar(150) [not null]
   monto_total bigint [not null, default: 0]
   observacion text
+  estado varchar(20) [not null, default: `'APROBADO'`, note: 'APROBADO | ANULADO (R212)']
+  motivo_anulacion text
+  anulado_por uuid
+  anulado_at timestamptz
+  idempotency_key varchar(100)
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (caja_turno_id, created_at) [name: "idx_caja_mov_turno_fecha"]
+    (branch_id, tipo_movimiento, estado) [name: "idx_caja_mov_branch_tipo_estado"]
+    idempotency_key [unique, name: "uq_caja_mov_idempotency"]
+  }
 }
 
 Table caja_arqueos {
   id uuid [pk, not null, default: `gen_random_uuid()`]
-  caja_turno_id uuid
-  caja_movimiento_id uuid
+  caja_turno_id uuid [ref: > caja_turnos.id]
+  caja_movimiento_id uuid [ref: > caja_movimientos.id]
   subtotal bigint [not null, default: 0]
   billete_200 integer [not null, default: 0]
   billete_100 integer [not null, default: 0]
@@ -1495,6 +1521,34 @@ Table caja_arqueos {
   sincronizado boolean [default: false]
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+
+  indexes {
+    caja_turno_id [name: "idx_caja_arqueos_turno"]
+    caja_movimiento_id [name: "idx_caja_arqueos_movimiento"]
+  }
+}
+
+Table auditoria_caja_turnos {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null]
+  caja_turno_id uuid [not null, ref: > caja_turnos.id]
+  movimiento_id uuid [ref: > caja_movimientos.id]
+  usuario_id uuid [not null]
+  accion varchar(40) [not null, note: 'APERTURA_TURNO | INGRESO | EGRESO | ANULACION_MOVIMIENTO | REPOSICION_CAJA_CHICA | CIERRE_TURNO']
+  saldo_anterior bigint [not null, default: 0, note: 'Efectivo teórico en gaveta escalado por tipo_factores.PRECIO antes de la operación']
+  monto_afectado bigint [not null, default: 0, note: 'Monto operado escalado por tipo_factores.PRECIO']
+  saldo_nuevo bigint [not null, default: 0, note: 'Efectivo teórico en gaveta escalado por tipo_factores.PRECIO después de la operación']
+  estado_anterior varchar(30)
+  estado_nuevo varchar(30)
+  motivo text
+  metadata jsonb [note: 'Detalle extra: identificador_caja, metodo_pago_id, resolucion_diferencia, diferencia_arqueo, etc.']
+  ip_origen varchar(45)
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (caja_turno_id, created_at) [name: "idx_aud_caja_turnos_turno"]
+    (branch_id, accion, created_at) [name: "idx_aud_caja_turnos_branch_accion"]
+  }
 }
 
 Table caja_chica {

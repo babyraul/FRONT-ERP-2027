@@ -212,8 +212,10 @@
 
 // R32. Exclusividad Dual (Un Usuario = Un Turno / Una Caja = Un Cajero):
 //      Un usuario no puede tener más de un turno en estado `'ABIERTA'`
-//      simultáneamente en la sucursal. Asimismo, una caja física (`identificador_caja`)
-//      no puede ser operada por otro cajero mientras tenga un turno `'ABIERTA'`.
+//      simultáneamente en la sucursal (`uq_caja_turnos_usuario_abierta`).
+//      Asimismo, una caja física (`identificador_caja`) no puede ser operada por
+//      otro cajero mientras tenga un turno `'ABIERTA'` (`uq_caja_turnos_caja_abierta`),
+//      validado con bloqueo pesimista `FOR UPDATE` (`R211`).
 
 // R33. Inicialización Transaccional de Apertura (`db.transaction`):
 //      Al aperturar un turno, en una única transacción se inserta `caja_turnos`,
@@ -221,12 +223,13 @@
 //      registro inicial en `caja_turno_pagos` por cada método de pago activo
 //      en `tipo_metodo_pago`.
 
-// R34. Movimientos de Gaveta con Arqueo y Control de Saldo (`MovimientoModal`):
+// R34. Movimientos de Gaveta con Arqueo, Control de Saldo y Anulación Lógica (`MovimientoModal`):
 //      Todo `INGRESO` o `EGRESO` manual (`caja_movimientos`) requiere concepto claro
 //      y al menos una denominación > 0 (billetes S/ 200..10, monedas S/ 5..0.10)
 //      registrada en `caja_arqueos`. En `EGRESO`, el monto no puede superar el
-//      `efectivo_total_en_caja` disponible (prohibido saldo negativo) y dispara
-//      impresión térmica 80mm.
+//      `efectivo_total_en_caja` disponible (prohibido saldo negativo bajo `FOR UPDATE`),
+//      dispara impresión térmica 80mm y solo considera movimientos en estado `'APROBADO'`
+//      (`R212`).
 
 // R35. Cálculo de Efectivo en Gaveta y Ventas del Turno (`Caja.jsx`):
 //      El efectivo teórico en gaveta reúne `monto_apertura` + pagos en efectivo
@@ -235,12 +238,15 @@
 //      en estado `'ANULADO'`.
 
 // R36. Cierre de Turno, Validación `VAL-DUR-02` y Cierre a Ciegas:
-//      - Permiso `caja.ver_totales_cierre`: sin este permiso, `Caja.jsx` oculta
-//        las métricas monetarias (`••••••`) y `CierreTurnoModal` oculta los saldos
-//        teóricos del sistema y diferencias en vivo (modo Cierre a Ciegas).
+//      - Permiso `caja.ver_totales_cierre`: sin este permiso, tanto el **Backend**
+//        (`R213`, enmascarando `monto_sistema`, `diferencia` y totales teóricos en
+//        `GET /api/cajas/turnos/activo` y `GET /api/cajas/turnos/:id` mientras el
+//        turno esté `'ABIERTA'`) como el **Frontend** (`Caja.jsx` y
+//        `CierreTurnoModal`) ocultan las métricas monetarias (`••••••` / `null`)
+//        para garantizar Cierre a Ciegas real sin fuga por API.
 //      - Regla `VAL-DUR-02`: si el efectivo esperado calculado es `> 0`, el
 //        `monto_declarado` físico en efectivo al cerrar no puede ser `0`.
-//      - No se puede cerrar un turno que ya esté en estado `'CERRADA'`.
+//      - No se puede cerrar un turno que ya esté en estado `'CERRADA'` (`R211`).
 
 // R37. Consolidación Inmutable al Cierre e Impresión 80mm (`caja_turnos_resumen`):
 //      Al cerrar un turno, se persiste un resumen consolidado único por turno en
@@ -2965,6 +2971,77 @@
 //       puede ser inferior o igual al `precio_costo`. La validación debe ejecutarse en tiempo
 //       real al modificar el costo o cualquiera de las tarifas, mostrando alerta visual
 //       en el campo afectado y bloqueando el guardado mientras exista margen negativo.
+//
+// ============================================================================
+
+// ============================================================================
+// CAJA DE TURNO POS — CONSOLIDACIÓN ENTERPRISE, CONCURRENCIA, AUDITORÍA Y CIERRE SEGURO (R211 a R216)
+// ============================================================================
+//
+// R211. Concurrencia Pesimista (`FOR UPDATE`), Índices Parciales e Idempotencia en Caja de Turno:
+//       - Apertura (`POST /api/cajas/turnos/apertura`), movimientos manuales
+//         (`POST /api/cajas/turnos/:id/movimientos`), anulación de movimiento
+//         (`POST /api/cajas/movimientos/:movimientoId/anular`) y cierre de turno
+//         (`POST /api/cajas/turnos/:id/cierre`) deben protegerse con `idempotency`
+//         hook obligatorio (`Idempotency-Key` en header) y persistir
+//         `idempotency_key` único en `caja_turnos` y `caja_movimientos`.
+//       - En BD, `caja_turnos` mantiene los índices parciales únicos
+//         `uq_caja_turnos_usuario_abierta` y `uq_caja_turnos_caja_abierta`
+//         (`WHERE estado = 'ABIERTA'`) para impedir aperturas concurrentes.
+//       - Todo cálculo de saldo en `EGRESO`, anulación o `CIERRE` debe bloquear
+//         la fila del turno en `caja_turnos` con `FOR UPDATE` y ejecutar cierre
+//         condicional (`WHERE id = $1 AND estado = 'ABIERTA'`) para evitar doble cierre.
+//
+// R212. Anulación Lógica de Movimientos Manuales de Gaveta (`caja_movimientos.estado = 'ANULADO'`):
+//       - Solo se pueden anular movimientos manuales (`INGRESO`/`EGRESO`) mientras
+//         el turno permanezca `'ABIERTA'`, exigiendo `motivo_anulacion` obligatorio
+//         y permiso `cajas.editar` (o `cajas.crear` según política de caja).
+//       - **Prohibido anular desde Caja de Turno (`HTTP 409`):** Movimientos
+//         vinculados a reposiciones hacia Caja Chica (`caja_chica_movimientos.caja_movimiento_origen_id`,
+//         gestionados por `R202`) o cobros/pagos de `cuentas_por_cobrar` / `cuentas_por_pagar`.
+//       - Al anular un `INGRESO`, validar bajo `FOR UPDATE` que descontarlo no
+//         deje el efectivo teórico en gaveta `< 0`. Los cálculos de efectivo (`R35`)
+//         solo suman movimientos con `estado = 'APROBADO'`.
+//
+// R213. Cierre a Ciegas Real en Backend (`caja.ver_totales_cierre`):
+//       - Mientras el turno esté `'ABIERTA'`, si el usuario no posee el permiso
+//         `caja.ver_totales_cierre` (ni `es_super_admin`), `GET /api/cajas/turnos/activo`
+//         y `GET /api/cajas/turnos/:id` deben enmascarar (`null`) los campos
+//         `monto_sistema`, `efectivo_total_en_caja`, `total_ingresos`,
+//         `total_egresos` y los `monto_sistema` / `diferencia` por método de pago.
+//       - Una vez que el turno pasa a `'CERRADA'`, los totales consolidados de
+//         `caja_turnos_resumen` quedan visibles en el detalle/ticket de cierre.
+//
+// R214. Resolución Obligatoria de Diferencias al Cierre (`caja_turno_pagos.resolucion_diferencia`):
+//       - Al ejecutar `POST /api/cajas/turnos/:id/cierre`, si en efectivo o en
+//         cualquier método de pago existe `diferencia !== 0` (faltante o sobrante),
+//         el backend exige `observacion` justificatoria y `resolucion_diferencia`
+//         válida (`CARGO_RESPONSABLE | AJUSTE_ADMIN`), registrándola en
+//         `caja_turno_pagos` y en `auditoria_caja_turnos`.
+//
+// R215. Auditoría Inmutable de Caja de Turno (`auditoria_caja_turnos`):
+//       - Toda operación que altere el estado del turno o el efectivo en gaveta
+//         (`APERTURA_TURNO`, `INGRESO`, `EGRESO`, `ANULACION_MOVIMIENTO`,
+//         `REPOSICION_CAJA_CHICA`, `CIERRE_TURNO`) registra un evento inmutable en
+//         `auditoria_caja_turnos` con `saldo_anterior`, `monto_afectado`,
+//         `saldo_nuevo` (escalados por `tipo_factores.PRECIO`), `estado_anterior`,
+//         `estado_nuevo`, `motivo`, `metadata` y `ip_origen`.
+//       - Cuando `caja_turnos.estado = 'ABIERTA'` y el usuario no tenga
+//         `caja.ver_totales_cierre`, `GET /api/cajas/turnos/:id/auditoria`
+//         enmascara `saldo_anterior` y `saldo_nuevo` como `null` (`R213`).
+//
+// R216. Estándar de Rutas RBAC y Resiliencia Frontend de Caja de Turno (`Caja.jsx`):
+//       - En `cajas.routes.js`, las rutas CRUD estándar (`GET /turnos`,
+//         `GET /turnos/:id`, etc.) omiten `config: { permission: 'cajas.ver' }`
+//         para usar inferencia dinámica de `fastify.authorize`, reservando
+//         `config: { permission }` para permisos especiales/cruzados (`caja.*`,
+//         `vender.*`, `movalmacen.*`).
+//       - En Frontend, el módulo se modulariza mediante hook `useCajaTurno.js`
+//         (`requestIdRef` + `try/finally` en `loadData`), `Idempotency-Key` por
+//         ciclo de vida en `AperturaTurnoModal`, `MovimientoModal` y
+//         `CierreTurnoModal`, y uso obligatorio de `DataTable` + `ActionButtons`
+//         en `Caja.jsx` (`FRONT/AGENTS.md`), eliminando llamadas huérfanas como
+//         `saveArqueo`.
 //
 // ============================================================================
 

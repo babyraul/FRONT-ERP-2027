@@ -1,0 +1,345 @@
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { cajaController, createIdempotencyKey } from '../controllers/caja.js'
+import { toast } from '../../../utils/toast.js'
+import { useAuthStore } from '../../../store/useAuthStore.js'
+import { usePermission } from '../../../hooks/usePermission'
+import { useRefresh } from '../../../hooks/useRefresh.js'
+import { imprimirTicketMovimiento, imprimirTicketCierre } from '../../../utils/ticketPrint.js'
+
+export function useCajaTurno() {
+  const { hasPermission } = usePermission()
+  const puedeVerTotales = hasPermission('caja.ver_totales_cierre')
+  const canEditar = hasPermission('cajas.editar') || hasPermission('cajas.crear')
+  const { user } = useAuthStore()
+  const branchId = user?.active_acceso?.branch_id
+
+  const [turnoActivo, setTurnoActivo] = useState(null)
+  const [cajasConfiguradas, setCajasConfiguradas] = useState([])
+  const [metodosPago, setMetodosPago] = useState([])
+  const [movimientosTurno, setMovimientosTurno] = useState([])
+  const [ventasTurno, setVentasTurno] = useState([])
+  const [auditoriaTurno, setAuditoriaTurno] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [activeTab, setActiveTab] = useState('movimientos') // 'movimientos' | 'ventas' | 'auditoria'
+
+  const [isAperturaOpen, setAperturaOpen] = useState(false)
+  const [isCierreOpen, setCierreOpen] = useState(false)
+  const [isMovimientoOpen, setMovimientoOpen] = useState(false)
+  const [isProcessing, setIsProcessing] = useState(false)
+
+  const [anularTarget, setAnularTarget] = useState(null)
+  const [motivoAnulacion, setMotivoAnulacion] = useState('')
+  const [anulando, setAnulando] = useState(false)
+
+  const [expandedMovimientoId, setExpandedMovimientoId] = useState(null)
+  const [arqueosMap, setArqueosMap] = useState({})
+  const [loadingArqueoId, setLoadingArqueoId] = useState(null)
+
+  const requestIdRef = useRef(0)
+  const aperturaIdemRef = useRef(createIdempotencyKey())
+  const movimientoIdemRef = useRef(createIdempotencyKey())
+  const cierreIdemRef = useRef(createIdempotencyKey())
+  const anulacionIdemRef = useRef(createIdempotencyKey())
+
+  const toggleVerArqueo = useCallback(
+    async (movimientoId) => {
+      if (expandedMovimientoId === movimientoId) {
+        setExpandedMovimientoId(null)
+        return
+      }
+      setExpandedMovimientoId(movimientoId)
+      if (!arqueosMap[movimientoId]) {
+        setLoadingArqueoId(movimientoId)
+        try {
+          const res = await cajaController.getArqueoPorMovimiento(movimientoId)
+          if (res.success && res.data) {
+            setArqueosMap((prev) => ({ ...prev, [movimientoId]: res.data }))
+          }
+        } finally {
+          setLoadingArqueoId(null)
+        }
+      }
+    },
+    [expandedMovimientoId, arqueosMap]
+  )
+
+  const loadData = useCallback(async () => {
+    const reqId = ++requestIdRef.current
+    setLoading(true)
+    try {
+      const [resActivo, resConfig, resMetodos] = await Promise.all([
+        cajaController.getTurnoActivo(),
+        cajaController.getCajasConfiguradas(),
+        cajaController.getMetodosPago()
+      ])
+      if (reqId !== requestIdRef.current) return
+
+      if (resConfig.success) setCajasConfiguradas(resConfig.data)
+      if (resMetodos.success) setMetodosPago(resMetodos.data)
+
+      if (resActivo.success && resActivo.data?.id) {
+        const turnoId = resActivo.data.id
+        const [resDetalle, resMov, resAud] = await Promise.all([
+          cajaController.getTurnoDetalle(turnoId),
+          cajaController.getMovimientos(turnoId),
+          cajaController.getAuditoriaTurno(turnoId)
+        ])
+        if (reqId !== requestIdRef.current) return
+
+        if (resDetalle.success && resDetalle.data) {
+          setTurnoActivo(resDetalle.data)
+          setVentasTurno(resDetalle.data.ventas || [])
+        } else {
+          setTurnoActivo(resActivo.data)
+          setVentasTurno([])
+        }
+        if (resMov.success) setMovimientosTurno(resMov.data)
+        if (resAud.success) setAuditoriaTurno(resAud.data)
+      } else {
+        setTurnoActivo(null)
+        setMovimientosTurno([])
+        setVentasTurno([])
+        setAuditoriaTurno([])
+      }
+    } finally {
+      if (reqId === requestIdRef.current) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    setAperturaOpen(false)
+    setCierreOpen(false)
+    setMovimientoOpen(false)
+    setAnularTarget(null)
+    loadData()
+  }, [loadData, branchId])
+
+  const { isLoading, handleRefresh } = useRefresh(loadData, loading)
+
+  const abrirApertura = useCallback(() => {
+    aperturaIdemRef.current = createIdempotencyKey()
+    setAperturaOpen(true)
+  }, [])
+
+  const abrirMovimiento = useCallback(() => {
+    movimientoIdemRef.current = createIdempotencyKey()
+    setCierreOpen(false)
+    setMovimientoOpen(true)
+  }, [])
+
+  const abrirCierre = useCallback(() => {
+    cierreIdemRef.current = createIdempotencyKey()
+    setMovimientoOpen(false)
+    setCierreOpen(true)
+  }, [])
+
+  const abrirModalAnular = useCallback((movimiento) => {
+    anulacionIdemRef.current = createIdempotencyKey()
+    setAnularTarget(movimiento)
+    setMotivoAnulacion('')
+  }, [])
+
+  const cerrarModalAnular = useCallback(() => {
+    setAnularTarget(null)
+  }, [])
+
+  const handleSaveApertura = async (formData) => {
+    setIsProcessing(true)
+    try {
+      const res = await cajaController.aperturarTurno(formData, aperturaIdemRef.current)
+      if (res.success) {
+        aperturaIdemRef.current = createIdempotencyKey()
+        toast.success(res.message || 'Turno aperturado exitosamente')
+        setAperturaOpen(false)
+        await loadData()
+      } else {
+        toast.error(res.error || res.message || 'Error al aperturar turno')
+      }
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleSaveCierre = async (formData) => {
+    if (!turnoActivo) return
+    setIsProcessing(true)
+    try {
+      const res = await cajaController.cerrarTurno(turnoActivo.id, formData, cierreIdemRef.current)
+      if (res.success) {
+        cierreIdemRef.current = createIdempotencyKey()
+        toast.success(res.message || 'Turno cerrado exitosamente')
+        setCierreOpen(false)
+
+        const infoEmpresa = {
+          razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
+          ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
+          direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || ''
+        }
+
+        const totalesBase =
+          Array.isArray(res.data?.totales) && res.data.totales.length > 0
+            ? res.data.totales
+            : formData.totales_cierre || turnoActivo.totales || []
+
+        const totalesTicket = totalesBase.map((t) => {
+          const mId = String(t.metodo_pago_id)
+          const metodoInfo = metodosPago.find((mp) => String(mp.id) === mId)
+          const turnoTot = Array.isArray(turnoActivo.totales)
+            ? turnoActivo.totales.find((tt) => String(tt.metodo_pago_id) === mId)
+            : null
+          const esEfectivo = mId === '1' || mId === '01'
+          const sistema =
+            t.monto_sistema !== undefined
+              ? Number(t.monto_sistema)
+              : esEfectivo
+                ? Number(turnoActivo.efectivo_total_en_caja ?? turnoTot?.monto_sistema ?? 0)
+                : Number(turnoTot?.monto_sistema ?? 0)
+          const declarado = Number(t.monto_declarado ?? 0)
+          const diferencia = t.diferencia !== undefined ? Number(t.diferencia) : declarado - sistema
+
+          return {
+            ...t,
+            metodo_pago_nombre:
+              t.metodo_pago_nombre || turnoTot?.metodo_pago_nombre || metodoInfo?.nombre || `Método ${mId}`,
+            monto_sistema: sistema,
+            monto_declarado: declarado,
+            diferencia
+          }
+        })
+
+        imprimirTicketCierre(
+          {
+            ...turnoActivo,
+            ...(res.data || {}),
+            observacion: res.data?.observacion ?? formData.observacion_general ?? '',
+            totales: totalesTicket
+          },
+          infoEmpresa
+        )
+
+        await loadData()
+      } else {
+        toast.error(res.error || res.message || 'Error al cerrar turno')
+      }
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleSaveMovimiento = async (formData) => {
+    if (!turnoActivo) return
+    setIsProcessing(true)
+    try {
+      const res = await cajaController.createMovimiento(turnoActivo.id, formData, movimientoIdemRef.current)
+      if (res.success) {
+        movimientoIdemRef.current = createIdempotencyKey()
+        toast.success(res.message || 'Movimiento registrado')
+        setMovimientoOpen(false)
+
+        const infoEmpresa = {
+          razon_social: user?.empresa_nombre || user?.active_acceso?.empresa_nombre || 'EMPRESA',
+          ruc: user?.empresa_ruc || user?.active_acceso?.empresa_ruc || '',
+          direccion: user?.sucursal_direccion || user?.active_acceso?.sucursal_nombre || '',
+          identificador_caja: turnoActivo.identificador_caja
+        }
+        imprimirTicketMovimiento(res.data, infoEmpresa)
+
+        await loadData()
+      } else {
+        toast.error(res.error || 'Error al registrar movimiento')
+      }
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const handleConfirmAnular = async () => {
+    if (!anularTarget) return
+    if (!motivoAnulacion.trim()) {
+      toast.error('Motivo requerido', 'Ingrese el motivo de anulación del movimiento.')
+      return
+    }
+    setAnulando(true)
+    try {
+      const res = await cajaController.anularMovimiento(
+        anularTarget.id,
+        { motivo: motivoAnulacion.trim() },
+        anulacionIdemRef.current
+      )
+      if (res.success) {
+        anulacionIdemRef.current = createIdempotencyKey()
+        toast.success('Movimiento anulado', 'El saldo en gaveta fue actualizado y auditado.')
+        setAnularTarget(null)
+        setMotivoAnulacion('')
+        await loadData()
+      } else {
+        toast.error('No se pudo anular', res.error || 'Error al anular movimiento')
+      }
+    } finally {
+      setAnulando(false)
+    }
+  }
+
+  const puedeVerTotalesEfectivo = turnoActivo?.puede_ver_totales_cierre ?? puedeVerTotales
+
+  const totalEfectivoSistema = useMemo(() => {
+    if (!turnoActivo || !puedeVerTotalesEfectivo) return 0
+    if (turnoActivo.efectivo_total_en_caja !== undefined && turnoActivo.efectivo_total_en_caja !== null) {
+      return Number(turnoActivo.efectivo_total_en_caja || 0)
+    }
+    if (!Array.isArray(turnoActivo.totales)) return 0
+    const totEfectivo = turnoActivo.totales.find(
+      (t) => String(t.metodo_pago_id) === '1' || String(t.metodo_pago_id) === '01'
+    )
+    return totEfectivo ? Number(totEfectivo.monto_apertura || 0) + Number(totEfectivo.monto_sistema || 0) : 0
+  }, [turnoActivo, puedeVerTotalesEfectivo])
+
+  const totalVentasMonto = useMemo(() => {
+    return ventasTurno
+      .filter((v) => String(v.estado || '').toUpperCase() !== 'ANULADO')
+      .reduce((acc, v) => acc + Number(v.total_venta || 0), 0)
+  }, [ventasTurno])
+
+  return {
+    user,
+    puedeVerTotales: puedeVerTotalesEfectivo,
+    canEditar,
+    turnoActivo,
+    cajasConfiguradas,
+    metodosPago,
+    movimientosTurno,
+    ventasTurno,
+    auditoriaTurno,
+    isLoading,
+    handleRefresh,
+    activeTab,
+    setActiveTab,
+    isAperturaOpen,
+    setAperturaOpen,
+    isCierreOpen,
+    setCierreOpen,
+    isMovimientoOpen,
+    setMovimientoOpen,
+    isProcessing,
+    anularTarget,
+    motivoAnulacion,
+    setMotivoAnulacion,
+    anulando,
+    abrirApertura,
+    abrirMovimiento,
+    abrirCierre,
+    abrirModalAnular,
+    cerrarModalAnular,
+    expandedMovimientoId,
+    arqueosMap,
+    loadingArqueoId,
+    toggleVerArqueo,
+    handleSaveApertura,
+    handleSaveCierre,
+    handleSaveMovimiento,
+    handleConfirmAnular,
+    totalEfectivoSistema,
+    totalVentasMonto
+  }
+}
