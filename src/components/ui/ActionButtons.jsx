@@ -71,6 +71,32 @@ export function NewButton({ label = 'Nuevo', ...props }) {
 }
 
 /**
+ * Botón estándar para acciones secundarias, masivas o críticas en cabeceras/toolbars
+ * (ej. Carga Masiva, Ingreso Masivo, Cobro Masivo, Categorías, Cerrar Turno, Reiniciar Stock).
+ */
+export function ToolbarActionButton({
+  label,
+  children,
+  variant = 'secondary',
+  size = 'md',
+  icon,
+  className = '',
+  ...props
+}) {
+  return (
+    <Button
+      variant={variant}
+      size={size}
+      icon={icon}
+      className={className}
+      {...props}
+    >
+      {children ?? label}
+    </Button>
+  )
+}
+
+/**
  * Botón estándar del sistema para búsquedas (SUNAT, RENIEC, filtros, etc.).
  * Usa siempre los colores primarios del sistema (#01a59c).
  */

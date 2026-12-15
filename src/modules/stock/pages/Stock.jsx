@@ -13,8 +13,7 @@ import {
   ArrowUpTrayIcon
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
-import { ExportExcelButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
-import Button from '../../../components/ui/Button.jsx'
+import { ExportExcelButton, RefreshButton, ToolbarActionButton } from '../../../components/ui/ActionButtons.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Can from '../../../components/ui/Can.jsx'
@@ -716,26 +715,21 @@ export default function Stock() {
             </Can>
             {canAdjustStock && (
               <>
-                <Button
-                  variant="secondary"
-                  size="md"
+                <ToolbarActionButton
                   icon={ArrowUpTrayIcon}
                   onClick={() => setIsCargaMasivaOpen(true)}
                   disabled={loading}
+                  label="Ingreso Masivo"
                   title="Carga o ajuste masivo de stock para presentaciones principales"
-                >
-                  Ingreso Masivo
-                </Button>
-                <Button
+                />
+                <ToolbarActionButton
                   variant="danger"
-                  size="md"
                   icon={ArrowPathRoundedSquareIcon}
                   onClick={handleAbrirReinicio}
                   disabled={loading}
+                  label="Reiniciar Stock"
                   title="Poner en 0 el stock actual y generar ajuste en kardex"
-                >
-                  Reiniciar Stock
-                </Button>
+                />
               </>
             )}
           </>

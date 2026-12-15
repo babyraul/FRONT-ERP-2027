@@ -6,7 +6,7 @@ import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
+import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ToolbarActionButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaCobrarModal from '../components/DetalleCuentaCobrarModal.jsx'
 import CobroMasivoModal from '../components/CobroMasivoModal.jsx'
@@ -306,14 +306,13 @@ export default function CuentasPorCobrar() {
         actions={
           <>
             {canCobrar && selectedIds.size > 0 && (
-              <button
-                type="button"
+              <ToolbarActionButton
+                variant="primary"
+                icon={BanknotesIcon}
                 onClick={() => setIsCobroMasivoOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#01a59c] text-white text-xs font-bold hover:bg-[#018e86] cursor-pointer shadow-sm"
-              >
-                <BanknotesIcon className="h-4 w-4" />
-                Cobro Masivo ({selectedIds.size})
-              </button>
+                label={`Cobro Masivo (${selectedIds.size})`}
+                title="Registrar cobro masivo de documentos seleccionados"
+              />
             )}
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar cartera" />
             <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading || filteredCuentas.length === 0} label="Excel" />

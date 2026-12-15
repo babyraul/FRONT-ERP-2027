@@ -8,6 +8,7 @@ import {
   ExportExcelButton,
   NewButton,
   RefreshButton,
+  ToolbarActionButton,
   ViewRowButton,
   EditRowButton,
   DeleteRowButton,
@@ -557,14 +558,12 @@ export default function Compras() {
             <RefreshButton loading={isLoading} onClick={handleRefresh} title="Actualizar compras" />
             <ExportExcelButton disabled={exportDisabled} onClick={handleExportExcel} label="Excel" />
             {tab === 'sire' && canSire && (
-              <button
-                type="button"
+              <ToolbarActionButton
+                icon={ArrowUpTrayIcon}
                 onClick={() => setIsImportSireOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#01a59c]/40 bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-xs font-bold hover:bg-teal-100/70 cursor-pointer"
-              >
-                <ArrowUpTrayIcon className="h-4 w-4" />
-                Importar SIRE
-              </button>
+                label="Importar SIRE"
+                title="Importar comprobantes desde SIRE"
+              />
             )}
             {canCrear && (
               <NewButton

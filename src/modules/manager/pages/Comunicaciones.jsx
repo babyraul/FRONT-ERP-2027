@@ -23,6 +23,7 @@ import {
   NewButton,
   ReactivateRowButton,
   RefreshButton,
+  ToolbarActionButton,
   ViewRowButton
 } from '../../../components/ui/ActionButtons.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
@@ -700,15 +701,14 @@ export function Comunicaciones() {
             />
 
             {canEnviar && (
-              <Button
+              <ToolbarActionButton
                 variant="outline"
                 size="sm"
                 icon={PaperAirplaneIcon}
                 onClick={() => setTestModalOpen(true)}
+                label="Probar Envío"
                 title="Enviar mensaje de prueba por WhatsApp"
-              >
-                Probar Envío
-              </Button>
+              />
             )}
 
             {canConfigurar && (

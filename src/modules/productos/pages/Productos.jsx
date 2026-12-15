@@ -2,7 +2,6 @@ import { useEffect, useState, useMemo } from 'react'
 import {
   MagnifyingGlassIcon,
   ArrowDownTrayIcon,
-  PlusIcon,
   PencilIcon,
   TrashIcon,
   ArchiveBoxIcon,
@@ -32,7 +31,8 @@ import {
   KardexRowButton,
   ExportExcelButton,
   RefreshButton,
-  NewButton
+  NewButton,
+  ToolbarActionButton
 } from '../../../components/ui/ActionButtons.jsx'
 import { toast } from '../../../utils/toast.js'
 
@@ -551,15 +551,12 @@ export default function Productos() {
             </Can>
 
             <Can I="carga_masiva" a="productos">
-              <button
-                type="button"
+              <ToolbarActionButton
+                icon={ArrowUpTrayIcon}
                 onClick={() => setCargaMasivaOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+                label="Carga Masiva"
                 title="Importación masiva de productos desde Excel"
-              >
-                <ArrowUpTrayIcon className="h-4 w-4" />
-                Carga Masiva
-              </button>
+              />
             </Can>
 
             <Can I="crear" a="productos">

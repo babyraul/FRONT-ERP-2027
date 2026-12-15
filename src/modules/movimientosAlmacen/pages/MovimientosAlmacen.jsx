@@ -21,7 +21,7 @@ import Can from '../../../components/ui/Can.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
-import { ExportExcelButton, NewButton, RefreshButton } from '../../../components/ui/ActionButtons.jsx'
+import { ExportExcelButton, NewButton, RefreshButton, ToolbarActionButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { usePermission } from '../../../hooks/usePermission'
 import { useRefresh } from '../../../hooks/useRefresh.js'
@@ -506,23 +506,19 @@ export default function MovimientosAlmacen() {
               />
             </Can>
             <Can I="crear" a="movalmacen">
-              <button
-                type="button"
+              <ToolbarActionButton
+                icon={ArrowsRightLeftIcon}
                 onClick={() => setTransferenciaPanel({ open: true, id: null })}
+                label="Transferir"
                 title="Registrar transferencia entre almacenes"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors cursor-pointer"
-              >
-                <ArrowsRightLeftIcon className="h-4 w-4" />
-                Transferir
-              </button>
-              <button
-                type="button"
+              />
+              <ToolbarActionButton
+                variant="warning"
+                icon={MinusCircleIcon}
                 onClick={() => validarCajaYAbrir(2)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors cursor-pointer"
-              >
-                <MinusCircleIcon className="h-4 w-4" />
-                Registrar salida
-              </button>
+                label="Registrar salida"
+                title="Registrar salida de inventario"
+              />
               <NewButton
                 onClick={() => validarCajaYAbrir(1)}
                 label="Registrar ingreso"

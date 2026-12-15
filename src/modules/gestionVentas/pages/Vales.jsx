@@ -16,6 +16,7 @@ import {
   ActionCell,
   ExportExcelButton,
   RefreshButton,
+  ToolbarActionButton,
   ViewRowButton,
   PrintRowButton,
   DuplicateRowButton,
@@ -673,16 +674,14 @@ export default function Vales() {
               />
             )}
             {hasEditPerm && (
-              <button
-                type="button"
+              <ToolbarActionButton
+                variant="primary"
+                icon={BoltIcon}
                 onClick={handleProcesarVales}
                 disabled={selectedIds.size === 0}
-                className="px-4 py-2 bg-[#01a59c] hover:bg-[#018e86] text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                label={`Procesar Vales (${selectedIds.size})`}
                 title="Procesar vales seleccionados para emitir Factura o Boleta"
-              >
-                <BoltIcon className="h-4 w-4 text-amber-300" />
-                <span>Procesar Vales ({selectedIds.size})</span>
-              </button>
+              />
             )}
           </>
         }

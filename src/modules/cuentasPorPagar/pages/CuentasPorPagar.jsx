@@ -6,7 +6,7 @@ import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
+import { ActionCell, ExportExcelButton, ExportPdfButton, RefreshButton, ToolbarActionButton, ViewRowButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import DetalleCuentaPagarModal from '../components/DetalleCuentaPagarModal.jsx'
 import PagoMasivoModal from '../components/PagoMasivoModal.jsx'
@@ -309,14 +309,13 @@ export default function CuentasPorPagar() {
         actions={
           <>
             {canPagar && selectedIds.size > 0 && (
-              <button
-                type="button"
+              <ToolbarActionButton
+                variant="primary"
+                icon={BanknotesIcon}
                 onClick={() => setIsPagoMasivoOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#01a59c] text-white text-xs font-bold hover:bg-[#018e86] cursor-pointer shadow-sm"
-              >
-                <BanknotesIcon className="h-4 w-4" />
-                Pago Masivo ({selectedIds.size})
-              </button>
+                label={`Pago Masivo (${selectedIds.size})`}
+                title="Registrar pago masivo de obligaciones seleccionadas"
+              />
             )}
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar obligaciones" />
             <ExportExcelButton onClick={handleExportGenerico} disabled={isLoading || filteredCuentas.length === 0} label="Excel" />

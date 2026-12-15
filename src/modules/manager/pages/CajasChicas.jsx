@@ -17,6 +17,7 @@ import Can from '../../../components/ui/Can.jsx'
 import {
   NewButton,
   RefreshButton,
+  ToolbarActionButton,
   ExportExcelButton,
   ActionCell,
   EditRowButton,
@@ -452,19 +453,17 @@ export function CajasChicas() {
             <Can I="administrar" a="caja_chica">
               {tab === 'fondos' ? (
                 <>
-                  <button
-                    type="button"
+                  <ToolbarActionButton
+                    variant="outline"
+                    icon={TagIcon}
                     onClick={() => {
                       setIsCajaModalOpen(false)
                       setIsCatModalOpen(false)
                       setTab('categorias')
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                    label={`Categorías (${categorias.length})`}
                     title="Ir a gestionar categorías de movimientos"
-                  >
-                    <TagIcon className="h-4 w-4 text-[#01a59c]" />
-                    Categorías ({categorias.length})
-                  </button>
+                  />
                   <NewButton
                     label="Nueva Caja Chica"
                     title="Registrar nueva Caja Chica"

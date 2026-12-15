@@ -16,8 +16,10 @@ import {
   EditRowButton,
   ExportExcelButton,
   ExportPdfButton,
+  NewButton,
   PayRowButton,
   RefreshButton,
+  ToolbarActionButton,
   ViewRowButton
 } from '../../../components/ui/ActionButtons.jsx'
 import EgresoModal from '../components/EgresoModal.jsx'
@@ -451,30 +453,28 @@ export default function CajaChica() {
               <>
                 {canGastar && (
                   <>
-                    <button
-                      type="button"
+                    <ToolbarActionButton
+                      variant="danger"
+                      icon={PlusIcon}
                       onClick={() => abrirFormulario('EGRESO')}
-                      className="px-3 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
-                    >
-                      + Gasto
-                    </button>
-                    <button
-                      type="button"
+                      label="Gasto"
+                      title="Registrar gasto o egreso"
+                    />
+                    <ToolbarActionButton
+                      variant="warning"
+                      icon={PlusIcon}
                       onClick={() => abrirFormulario('VALE')}
-                      className="px-3 py-2 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 cursor-pointer"
-                    >
-                      + Vale
-                    </button>
+                      label="Vale"
+                      title="Entregar vale provisional"
+                    />
                   </>
                 )}
                 {canReembolsar && (
-                  <button
-                    type="button"
+                  <NewButton
                     onClick={() => abrirFormulario('INGRESO')}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-800 text-white hover:bg-emerald-700 cursor-pointer"
-                  >
-                    + Ingreso
-                  </button>
+                    label="Ingreso"
+                    title="Registrar ingreso o reposición a caja chica"
+                  />
                 )}
                 <ExportExcelButton onClick={handleExportExcel} disabled={isLoading || exportando} label="Excel" />
                 <ExportPdfButton
@@ -483,13 +483,13 @@ export default function CajaChica() {
                   label="Rendición"
                 />
                 {canCerrar && (
-                  <button
-                    type="button"
+                  <ToolbarActionButton
+                    variant="danger"
+                    icon={LockClosedIcon}
                     onClick={() => abrirFormulario('CIERRE')}
-                    className="btn-danger text-xs flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl shadow-xs font-semibold cursor-pointer"
-                  >
-                    <LockClosedIcon className="h-4 w-4" /> Cerrar Turno
-                  </button>
+                    label="Cerrar Turno"
+                    title="Realizar arqueo y cierre de sesión"
+                  />
                 )}
               </>
             )}

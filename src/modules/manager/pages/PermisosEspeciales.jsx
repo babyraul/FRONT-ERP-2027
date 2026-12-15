@@ -14,12 +14,12 @@ import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import Can from '../../../components/ui/Can.jsx'
 import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
-import Button from '../../../components/ui/Button.jsx'
 import {
   NewButton,
   ExportExcelButton,
   RefreshButton,
   SearchButton,
+  ToolbarActionButton,
   ActionCell
 } from '../../../components/ui/ActionButtons.jsx'
 import { permisoController } from '../controllers/permiso.js'
@@ -422,17 +422,14 @@ export default function PermisosEspeciales() {
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar catálogo" />
 
             <Can I="editar" a="roles">
-              <Button
-                type="button"
-                variant="secondary"
+              <ToolbarActionButton
                 size="sm"
                 icon={SparklesIcon}
                 disabled={syncing}
                 onClick={handleSyncCatalogo}
+                label={syncing ? 'Sincronizando...' : 'Sincronizar Oficiales'}
                 title="Sembrar/sincronizar en BD todos los permisos especiales oficiales del ERP"
-              >
-                {syncing ? 'Sincronizando...' : 'Sincronizar Oficiales'}
-              </Button>
+              />
             </Can>
 
             <ExportExcelButton

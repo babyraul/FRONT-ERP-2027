@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ArrowDownTrayIcon, DocumentChartBarIcon } from '@heroicons/react/24/outline'
+import { DocumentChartBarIcon } from '@heroicons/react/24/outline'
 import { useVentasStore } from '../../../store/useVentasStore.js'
 import { useProductosStore } from '../../../store/useProductosStore.js'
 import { useClientesStore } from '../../../store/useClientesStore.js'
 import { exportToExcel, formatCurrency } from '../../../utils/exportExcel.js'
+import { ExportExcelButton } from '../../../components/ui/ActionButtons.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 
 const REPORTES = [
@@ -107,10 +108,7 @@ export default function Reportes() {
         />
       )}
 
-      <button onClick={handleExport} className="btn-primary text-base px-6 py-3">
-        <ArrowDownTrayIcon className="h-5 w-5" />
-        Exportar a Excel
-      </button>
+      <ExportExcelButton onClick={handleExport} label="Exportar a Excel" title="Exportar reporte seleccionado a Excel" />
     </div>
   )
 }

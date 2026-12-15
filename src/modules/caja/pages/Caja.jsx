@@ -18,8 +18,10 @@ import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
   ActionCell,
   DeleteRowButton,
+  NewButton,
   PrintRowButton,
   RefreshButton,
+  ToolbarActionButton,
   ViewRowButton
 } from '../../../components/ui/ActionButtons.jsx'
 import { imprimirTicketMovimiento } from '../../../utils/ticketPrint.js'
@@ -323,34 +325,30 @@ export default function Caja() {
 
             {turnoActivo ? (
               <>
-                <button
+                <NewButton
                   onClick={abrirMovimiento}
-                  className="btn-primary text-xs flex items-center gap-1.5 py-2 px-3.5 rounded-xl shadow-xs font-semibold cursor-pointer"
+                  label="Nuevo Movimiento"
                   title="Registrar entrada o retiro de dinero en gaveta"
-                >
-                  <PlusIcon className="h-4 w-4 text-white" /> Nuevo Movimiento
-                </button>
+                />
 
                 <Can I="editar" a="cajas">
-                  <button
+                  <ToolbarActionButton
+                    variant="danger"
+                    icon={LockClosedIcon}
                     onClick={abrirCierre}
-                    className="btn-danger text-xs flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 rounded-xl shadow-xs font-semibold cursor-pointer"
+                    label="Cerrar Turno"
                     title="Realizar arqueo y cierre de turno"
-                  >
-                    <LockClosedIcon className="h-4 w-4" /> Cerrar Turno
-                  </button>
+                  />
                 </Can>
               </>
             ) : (
               !isAperturaOpen && (
                 <Can I="crear" a="cajas">
-                  <button
+                  <NewButton
                     onClick={abrirApertura}
-                    className="btn-primary text-xs flex items-center gap-1.5 py-2 px-3.5 rounded-xl shadow-xs font-semibold cursor-pointer"
+                    label="Aperturar Turno"
                     title="Aperturar turno de caja"
-                  >
-                    <PlusIcon className="h-4 w-4 text-white" /> Aperturar Turno
-                  </button>
+                  />
                 </Can>
               )
             )}
