@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/useAuthStore.js'
+import { usePrintCacheStore } from '../../../store/usePrintCacheStore.js'
 import { productoController } from '../../productos/controllers/producto.js'
 import { useVentaActivaStore, calcularTarifaAutomatica } from '../store/useVentaActivaStore.js'
 import TipoDocumentoSelector from '../components/TipoDocumentoSelector.jsx'
@@ -21,7 +22,6 @@ export default function Vender() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user } = useAuthStore()
-  const store = useVentaActivaStore()
   const [productosPos, setProductosPos] = useState([])
   const [loadingProductos, setLoadingProductos] = useState(false)
   const [ultimaBusqueda, setUltimaBusqueda] = useState('')
@@ -75,30 +75,17 @@ export default function Vender() {
     mensaje: ''
   })
 
-  // 1. Estados Principales (inicializados desde navigation state o configuración de empresa o store)
-  const navState = location.state || {}
-  const [preventaId, setPreventaId] = useState(navState.preventaId || store.preventaId || null)
-  const [tipoDocumento, setTipoDocumento] = useState(() => {
-    if (navState.tipoDocumento) return navState.tipoDocumento
-    if (docDefectoConfig) return docDefectoConfig
-    return store.tipoDocumento || 'boleta'
-  })
-  const [cliente, setCliente] = useState(
-    navState.cliente || store.cliente || {
-      id: '00000000-0000-0000-0000-000000000000',
-      tipo_documento_id: '1',
-      numero_documento: '99999999',
-      nombre_razon_social: 'VARIOS'
-    }
-  )
-  const [placa, setPlaca] = useState(navState.placa || store.placa || '')
-  const [cartItems, setCartItems] = useState(
-    navState.cartItems && navState.cartItems.length > 0
-      ? navState.cartItems
-      : store.cartItems && store.cartItems.length > 0
-        ? store.cartItems
-        : []
-  )
+  // 1. Estados Principales (única fuente de verdad en useVentaActivaStore)
+  const preventaId = useVentaActivaStore((s) => s.preventaId)
+  const tipoDocumento = useVentaActivaStore((s) => s.tipoDocumento)
+  const cliente = useVentaActivaStore((s) => s.cliente)
+  const placa = useVentaActivaStore((s) => s.placa)
+  const cartItems = useVentaActivaStore((s) => s.cartItems)
+  const setPreventaId = useVentaActivaStore((s) => s.setPreventaId)
+  const setTipoDocumento = useVentaActivaStore((s) => s.setTipoDocumento)
+  const setCliente = useVentaActivaStore((s) => s.setCliente)
+  const setPlaca = useVentaActivaStore((s) => s.setPlaca)
+  const setCartItems = useVentaActivaStore((s) => s.setCartItems)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // 2. Modales
@@ -110,49 +97,35 @@ export default function Vender() {
 
   // Sincronizar estado cuando se navega con datos nuevos (ej. Duplicar venta desde Reporte de Ventas)
   useEffect(() => {
-    console.group('🔍 [Vender.jsx] Debug de Configuración e Inicialización de Documento')
-    console.log('🏢 Configuraciones de la empresa (user.configuraciones):', configsEmpresa)
-    console.log('📦 Permitir stock negativo (VENDER_CON_STOCK_NEGATIVO):', permitirStockNegativo)
-    console.log('⚙️ Documento resuelto por configuración (docDefectoConfig):', docDefectoConfig)
-    console.log('🧭 Documento en navegación (navState.tipoDocumento):', location.state?.tipoDocumento || 'ninguno')
-    console.log('📦 Documento en useVentaActivaStore:', store.tipoDocumento)
-    console.log('🎯 Estado activo inicial (tipoDocumento):', tipoDocumento)
-    console.groupEnd()
-
     if (location.state) {
       if (location.state.tipoDocumento) setTipoDocumento(location.state.tipoDocumento)
       if (location.state.cliente) setCliente(location.state.cliente)
       if (location.state.placa !== undefined) setPlaca(location.state.placa)
       if (Array.isArray(location.state.cartItems)) {
         setCartItems(location.state.cartItems)
-        store.setCartItems(location.state.cartItems)
       }
       if (location.state.preventaId !== undefined) {
         setPreventaId(location.state.preventaId)
       } else if (Array.isArray(location.state.cartItems)) {
         setPreventaId(null)
-        store.setPreventaId(null)
       }
     } else if (!userChangedDocRef.current && docDefectoConfig && tipoDocumento !== docDefectoConfig) {
-      // Si no viene de navegación con documento explícito ni fue cambiado manualmente, aplicar configuración activa
-      console.log(`🚀 [Vender.jsx] Aplicando documento predeterminado por configuración: ${docDefectoConfig}`)
       setTipoDocumento(docDefectoConfig)
-      store.setTipoDocumento(docDefectoConfig)
     }
-  }, [location.state, docDefectoConfig])
+  }, [location.state, docDefectoConfig, setTipoDocumento, setCliente, setPlaca, setCartItems, setPreventaId])
 
-  // Debug al cambiar manualmente el tipo de documento
+  // Cargar muestra inicial ligera de productos activos, precalentar caché de impresión y verificar turno de caja al montar
   useEffect(() => {
-    console.log(`📄 [Vender.jsx] Tipo de documento actualmente activo: ${tipoDocumento.toUpperCase()}`)
-  }, [tipoDocumento])
-
-  // Cargar muestra inicial ligera de productos activos y verificar turno de caja al montar
-  useEffect(() => {
+    let cancelled = false
     buscarProductosPos('')
+    if (user) {
+      usePrintCacheStore.getState().ensureContext(user).catch(() => {})
+    }
 
     const verificarCajaActiva = async () => {
       try {
         const res = await cajaController.getTurnoActivo()
+        if (cancelled) return
         if (!res.success || !res.data) {
           setCajaStatus({
             verificado: true,
@@ -164,6 +137,7 @@ export default function Vender() {
         }
 
         const turno = res.data
+        usePrintCacheStore.getState().setTurnoInfo(turno)
         if (turno.fecha_apertura) {
           const fechaApertura = new Date(turno.fecha_apertura)
           const ahora = new Date()
@@ -184,6 +158,7 @@ export default function Vender() {
 
         setCajaStatus({ verificado: true, bloqueado: false, motivo: null, mensaje: '' })
       } catch (err) {
+        if (cancelled) return
         console.error('Error al verificar turno de caja:', err)
         setCajaStatus({
           verificado: true,
@@ -195,6 +170,9 @@ export default function Vender() {
     }
 
     verificarCajaActiva()
+    return () => {
+      cancelled = true
+    }
   }, [buscarProductosPos, branchId])
 
   // Validación automática de tipo de comprobante vs cliente (referencia estable para no re-disparar sincronización en useClienteSmartSearch)
@@ -226,10 +204,32 @@ export default function Vender() {
   }
 
   // 3. Gestión del Carrito
+  const validarStockDisponible = (item, cantidadDeseada) => {
+    if (permitirStockNegativo) return true
+    const rawStock = item?.stock_actual ?? item?.stock
+    if (rawStock === null || rawStock === undefined || rawStock === '') return true
+    const stockDisp = Number(rawStock)
+    if (!Number.isFinite(stockDisp)) return true
+    if (cantidadDeseada > stockDisp) {
+      toast.warning(
+        'Stock insuficiente',
+        `"${item.nombre_completo || item.nombre}" solo tiene ${stockDisp} disponible(s).`
+      )
+      return false
+    }
+    return true
+  }
+
   const handleAgregarItem = (rawItem) => {
     const item = procesarItemBalanza(rawItem)
     const cantidadInicial = Number(item.cantidad || 1)
-    console.log('[Vender.jsx] handleAgregarItem invocado para:', item.nombre_completo, 'uniqueId:', item.uniqueId, 'cantInicial:', cantidadInicial)
+
+    const existingItem = cartItems.find((i) => i.uniqueId === item.uniqueId)
+    const cantProyectada = existingItem
+      ? Number((Number(existingItem.cantidad || 0) + cantidadInicial).toFixed(3))
+      : cantidadInicial
+
+    if (!validarStockDisponible(existingItem || item, cantProyectada)) return
 
     setCartItems((prevItems) => {
       const existingIndex = prevItems.findIndex((i) => i.uniqueId === item.uniqueId)
@@ -237,7 +237,6 @@ export default function Vender() {
         const updated = [...prevItems]
         const currentCant = Number(updated[existingIndex].cantidad || 0)
         const nuevaCant = Number((currentCant + cantidadInicial).toFixed(3))
-        console.log(`[Vender.jsx] Actualizando cantidad existente de ${currentCant} a ${nuevaCant}`)
         const auto = updated[existingIndex].tarifa_manual
           ? null
           : calcularTarifaAutomatica(updated[existingIndex], nuevaCant)
@@ -249,7 +248,6 @@ export default function Vender() {
         return updated
       } else {
         const auto = calcularTarifaAutomatica(item, cantidadInicial)
-        console.log(`[Vender.jsx] Insertando nuevo ítem con cantidad ${cantidadInicial}`)
         return [
           ...prevItems,
           {
@@ -271,6 +269,19 @@ export default function Vender() {
   }
 
   const handleUpdateCantidad = (uniqueId, nuevaCantidad) => {
+    const itemActual = cartItems.find((i) => i.uniqueId === uniqueId)
+    if (
+      itemActual &&
+      nuevaCantidad !== '' &&
+      nuevaCantidad !== null &&
+      nuevaCantidad !== undefined
+    ) {
+      const numCheck = Number(nuevaCantidad)
+      if (!isNaN(numCheck) && !validarStockDisponible(itemActual, numCheck)) {
+        return
+      }
+    }
+
     setCartItems((prev) =>
       prev.map((item) => {
         if (item.uniqueId !== uniqueId) return item
@@ -287,7 +298,6 @@ export default function Vender() {
         } else {
           if (finalCantidad < 0.001) finalCantidad = 0.001
         }
-        console.log(`[Vender.jsx] handleUpdateCantidad -> ${item.nombre_completo} nueva cant: ${finalCantidad}`)
         const auto = item.tarifa_manual ? null : calcularTarifaAutomatica(item, finalCantidad)
         return { ...item, cantidad: finalCantidad, ...(auto || {}) }
       })
@@ -304,7 +314,6 @@ export default function Vender() {
         const num = Number(nuevoPrecio)
         if (isNaN(num)) return item
         const finalPrecio = Math.max(0, num)
-        console.log(`[Vender.jsx] handleUpdatePrecio -> ${item.nombre_completo} nuevo precio: S/ ${finalPrecio}`)
         return { ...item, precio_unitario: finalPrecio }
       })
     )
@@ -346,52 +355,21 @@ export default function Vender() {
         } else if (nuevaTarifa === 'especial' && item.precio_especial > 0) {
           nuevoPrecio = item.precio_especial
         }
-        console.log(`[Vender.jsx] handleUpdateTarifa -> ${item.nombre_completo} tarifa: ${nuevaTarifa}, precio: S/ ${nuevoPrecio}`)
         return { ...item, tarifa: nuevaTarifa, tarifa_manual: true, precio_unitario: nuevoPrecio }
       })
     )
   }
 
   const handleRemoveItem = (uniqueId) => {
-    console.log(`[Vender.jsx] handleRemoveItem -> eliminando uniqueId: ${uniqueId}`)
     setCartItems((prev) => prev.filter((item) => item.uniqueId !== uniqueId))
   }
 
   const handleClearCart = () => {
-    console.log('[Vender.jsx] handleClearCart -> Carrito vaciado por completo')
     setCartItems([])
   }
 
   // 4. Cálculos Matemáticos Centralizados en Operaciones.js (sin redondeo floor, factor 1000)
-  const totales = useMemo(() => {
-    const res = calcularTotalesVenta(cartItems)
-    if (cartItems.length > 0) {
-      console.group(`🧮 [Vender.jsx] Recálculo de Totales de Venta (${cartItems.length} ítems)`)
-      console.table(
-        cartItems.map((it) => ({
-          Producto: it.nombre_completo,
-          Cantidad: it.cantidad,
-          PrecioU: it.precio_unitario,
-          Subtotal: Number((Number(it.cantidad || 0) * Number(it.precio_unitario || 0)).toFixed(2)),
-          Afectacion: it.tipo_afectacion_igv,
-          EsCombo: it.es_combo ? 'SÍ' : 'NO'
-        }))
-      )
-      console.log('📊 Desglose Fiscal:', {
-        'Gravado (Base)': res.gravado,
-        'IGV (18%)': res.igv,
-        'Exonerado': res.exonerado,
-        'Inafecto': res.inafecto,
-        'Gratuito': res.gratuito,
-        'ICBPER': res.icbper,
-        'TOTAL FINAL': res.total
-      })
-      console.groupEnd()
-    } else {
-      console.log('🧮 [Vender.jsx] Carrito vacío, totales en 0.00')
-    }
-    return res
-  }, [cartItems])
+  const totales = useMemo(() => calcularTotalesVenta(cartItems), [cartItems])
 
   // Navegar a la pantalla de Pago / Procesar Preventa en BD
   const handleIrAPagar = async () => {
@@ -444,7 +422,7 @@ export default function Vender() {
         )
         return
       }
-      if (costo > 0 && precio < costo) {
+      if (!isGratuito && costo > 0 && precio < costo) {
         toast.error(
           'Precio por debajo del costo',
           `El producto "${item.nombre_completo}" tiene un precio de S/ ${precio.toFixed(2)}, el cual no puede ser menor a su precio costo (S/ ${costo.toFixed(2)}).`
@@ -611,12 +589,9 @@ export default function Vender() {
       return
     }
 
-    // Guardar estado en el store global
-    store.setPreventaId(activePreventaId)
-    store.setTipoDocumento(tipoDocumento)
-    store.setCliente(clientePersistido)
-    store.setPlaca(placa)
-    store.setCartItems(cartItems)
+    // Sincronizar cliente persistido en store antes de navegar
+    setPreventaId(activePreventaId)
+    setCliente(clientePersistido)
 
     navigate('/vender/pagar', {
       state: {

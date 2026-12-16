@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import api from '../utils/api'
 import { useFactoresStore } from './useFactoresStore'
+import { usePrintCacheStore } from './usePrintCacheStore'
 
 export const useAuthStore = create(
   persist(
@@ -32,6 +33,7 @@ export const useAuthStore = create(
           const { access_token, user } = response.data
           // Re-hidratamos el usuario con el nuevo contexto y su nuevo array de permisos
           set({ user, token: access_token })
+          usePrintCacheStore.getState().invalidateCache()
           
           // Refrescamos el menú porque los módulos permitidos pueden haber cambiado para esta nueva sucursal
           await get().fetchMenu()
@@ -57,6 +59,7 @@ export const useAuthStore = create(
 
       logout: () => {
         // Opcional: podrías hacer un api.post('/auth/logout') aquí
+        usePrintCacheStore.getState().invalidateCache()
         set({ user: null, token: null, isAuthenticated: false, menu: [] })
       },
     }),

@@ -7,7 +7,9 @@ import {
   VALE,
   decimalAdjust,
   formatFechaPe,
+  loadLogoByRUC,
   loadLogoSafe,
+  fetchContextoImpresion,
   mapVentaParaImpresion
 } from './ventaPrintMapper.js'
 import { useAuthStore } from '../store/useAuthStore.js'
@@ -20,7 +22,7 @@ import { toast } from './toast.js'
  * @param {{ doPrint?: boolean, cuentasBancarias?: Array }} options
  */
 export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
-  const { doPrint = true, cuentasBancarias = [] } = options
+  const { doPrint = true, cuentasBancarias = [], extImg = 'png' } = options
 
   let extraConf = null
   try {
@@ -57,12 +59,16 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
   const pageWidth = doc.internal.pageSize.getWidth()
   const nombreArchivo = `${Venta.Serie || 'COMP'}-${Venta.NumeroComprobante || '00000001'}`
 
-  const logo = await loadLogoSafe(Venta.LogoUrl)
+  const logo = await loadLogoByRUC(Venta.Ruc, 'logo', extImg)
   if (logo) {
     try {
-      doc.addImage(logo, 'PNG', 10, 10, 30, 13)
+      doc.addImage(logo, 'JPEG', 10, 10, 30, 13)
     } catch {
-      // Continuar sin logo si no es compatible
+      try {
+        doc.addImage(logo, 'PNG', 10, 10, 30, 13)
+      } catch {
+        // Continuar sin logo si no es compatible
+      }
     }
   }
 
@@ -234,62 +240,13 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
     theme: 'plain'
   })
 
-  if (Venta.IdTipoDocumentoSunat !== VALE) {
-    try {
-      const qrPayload = [
-        Venta.Ruc || '00000000000',
-        Venta.CodigoTipoComprobante || '03',
-        Venta.Serie || 'B001',
-        Venta.NumeroComprobante || '00000001',
-        Number(Venta.IGV || 0).toFixed(2),
-        Number(Venta.Total || 0).toFixed(2),
-        formatFechaPe(Venta.FechaEmision, 'DD-MM-YYYY'),
-        Venta.CodigoDocumentoCliente || '1',
-        Venta.NroTipoDocumento || '99999999',
-        ''
-      ].join('|')
-      const QR = await QRCode.toDataURL(qrPayload, { width: 140, margin: 1 })
-      doc.addImage(QR, 'PNG', 10, pageHeight - 60, 35, 35)
-    } catch {
-      // Continuar sin QR si falla generación
-    }
-  }
+  // ── ZONA MEDIA-INFERIOR (y = 216..247): Izquierda (Letras + Observaciones) / Derecha (Totales) ──
+  const midStartY = Math.max((doc.lastAutoTable?.finalY || linea2Y + 20) + 6, 216)
 
-  // Números de cuentas
-  const numcuenStyle = new Style(6, 'normal')
-  const cuentStyle = new Style(10, 'normal')
-  const CuentasSection = new Section(doc, 105, 270, cuentStyle, 100, null, 3)
-
-  let cuentasBancariasEmpresa = ''
-  if (cuentasBancarias.length) {
-    cuentasBancariasEmpresa = cuentasBancarias.map(
-      (x) => `${x.Banco} ${x.Moneda} NRO.CTA: ${x.NumeroCTA} CCI: ${x.CCI}`
-    )
-  }
-  doc.setFont('helvetica', 'normal')
-  CuentasSection.write(cuentasBancariasEmpresa || ' ', numcuenStyle)
-  CuentasSection.drawBox(3)
-
-  // LINEA DE SEPARACION 3
-  const Linea3Style = new Style(8, 'bold', 1.5)
-  const Linea3Section = new DynamicSection(doc, 10, 268, Linea3Style, 195)
-  Linea3Section.drawLine(0, 0)
-
-  // OBSERVACIONES
-  const ObservacionesStyle = new Style(10, 'normal')
-  const ObservacionesSection = new Section(doc, 10, 248, ObservacionesStyle, 195, null, 8)
-  Venta.Observacion =
-    (Venta.Observacion ? Venta.Observacion : '') +
-    (hasRetencion ? `-RETENCIÓN EN CUOTAS DEL ${Venta.retencion} %` : '')
-
-  doc.setFont('helvetica', 'bold')
-  ObservacionesSection.write(`OBSERVACIONES : ${String(Venta.Observacion || '').toUpperCase()}`)
-  doc.setFont('helvetica', 'normal')
-  ObservacionesSection.drawBox(3)
-
-  // LETRAS / CONDICIÓN
-  const LetrasStyle = new Style(8, 'normal')
-  const LetrasSection = new Section(doc, 44, 244, LetrasStyle)
+  // LETRAS / CONDICIÓN (Columna Izquierda)
+  let leftY = midStartY
+  const LetrasStyle = new Style(8, 'normal', 1.2)
+  const LetrasSection = new Section(doc, 10, leftY, LetrasStyle, 128)
   let letras = ''
   if (Venta.Letras) {
     letras = `SON: ${Venta.Letras}`
@@ -302,11 +259,38 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
   }
   if (letras) {
     LetrasSection.write(letras, LetrasStyle)
+    leftY = LetrasSection.endY + 2
   }
 
-  // TOTALES
-  const totalesStyle = new Style(10, 'bold', 1.15, 'right')
-  const totalesTittleSection = new Section(doc, 150, 235, totalesStyle, 40)
+  // OBSERVACIONES (solo columna izquierda, sin invadir totales ni QR)
+  const ObservacionesStyle = new Style(8.5, 'normal', 1.2)
+  const ObservacionesSection = new Section(doc, 10, leftY, ObservacionesStyle, 128, null, 3, 2)
+  Venta.Observacion =
+    (Venta.Observacion ? Venta.Observacion : '') +
+    (hasRetencion ? `-RETENCIÓN EN CUOTAS DEL ${Venta.retencion} %` : '')
+
+  ObservacionesSection.write(
+    `OBSERVACIONES: ${String(Venta.Observacion || '-').toUpperCase()}`,
+    new Style(8, 'bold', 1.2)
+  )
+  ObservacionesSection.drawBox(2)
+  leftY = ObservacionesSection.endY + 2
+
+  // Cuentas bancarias (solo se dibuja si existen cuentas registradas)
+  if (cuentasBancarias.length > 0) {
+    const numcuenStyle = new Style(6.5, 'normal', 1.2)
+    const CuentasSection = new Section(doc, 10, leftY, numcuenStyle, 128, null, 2, 1.5)
+    const cuentasBancariasEmpresa = cuentasBancarias.map(
+      (x) => `${x.Banco} ${x.Moneda} NRO.CTA: ${x.NumeroCTA} CCI: ${x.CCI}`
+    )
+    CuentasSection.write(cuentasBancariasEmpresa, numcuenStyle)
+    CuentasSection.drawBox(2)
+    leftY = CuentasSection.endY + 2
+  }
+
+  // TOTALES (Columna Derecha)
+  const totalesStyle = new Style(9.5, 'bold', 1.15, 'right')
+  const totalesTittleSection = new Section(doc, 142, midStartY, totalesStyle, 34)
 
   let totalesTitle = [`TOTAL:  ${Venta.Simbolo}`]
   if (Venta.Redondeo > 0 && showExtraInfo) totalesTitle.push(`REDONDEO:  ${Venta.Simbolo}`)
@@ -347,7 +331,7 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
   const importeNeto = String(decimalAdjust('floor', _impNeto, -2))
   const descuento = String(Venta.DescuentoTotal)
 
-  const totalesMontoSection = new Section(doc, 165, 235, totalesStyle, 40)
+  const totalesMontoSection = new Section(doc, 176, midStartY, totalesStyle, 24)
 
   let totales = [`${total}`]
   if (Venta.Redondeo > 0 && showExtraInfo) totales.push(Redondeo)
@@ -372,6 +356,64 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
   totalesMontoSection.write(totales, totalesStyle)
   doc.setFont('helvetica', 'normal')
 
+  // ── LÍNEA SEPARADORA DEL FOOTER ──
+  const footerLineY = Math.max(leftY, totalesMontoSection.endY) + 3
+  const Linea3Style = new Style(8, 'bold', 1.2)
+  const Linea3Section = new DynamicSection(doc, 10, footerLineY, Linea3Style, 190)
+  Linea3Section.drawLine(0, 0)
+
+  const footerTopY = footerLineY + 3
+
+  // ── FOOTER: QR + LOGO MIFACTURAPERU + MENSAJES LEGALES ──
+  if (Venta.IdTipoDocumentoSunat !== VALE) {
+    try {
+      const qrPayload = [
+        Venta.Ruc || '00000000000',
+        Venta.CodigoTipoComprobante || '03',
+        Venta.Serie || 'B001',
+        Venta.NumeroComprobante || '00000001',
+        Number(Venta.IGV || 0).toFixed(2),
+        Number(Venta.Total || 0).toFixed(2),
+        formatFechaPe(Venta.FechaEmision, 'DD-MM-YYYY'),
+        Venta.CodigoDocumentoCliente || '1',
+        Venta.NroTipoDocumento || '99999999',
+        ''
+      ].join('|')
+      const QR = await QRCode.toDataURL(qrPayload, { width: 140, margin: 1 })
+      doc.addImage(QR, 'PNG', 10, footerTopY, 28, 28)
+    } catch {
+      // Continuar sin QR si falla generación
+    }
+
+    const logoMFP = await loadLogoSafe('/images/mifacturaperu.png')
+    if (logoMFP) {
+      try {
+        doc.addImage(logoMFP, 'PNG', 42, footerTopY + 3, 30, 21)
+      } catch {
+        // Ignorar si el logo auxiliar no carga
+      }
+    }
+
+    const FirmaStyle = new Style(7.5, 'normal', 1.35, 'center')
+    const firmaBoldStyle = new Style(8, 'bold', 1.35, 'center')
+    const FirmaSection = new Section(doc, 76, footerTopY + 2, FirmaStyle, 124)
+    FirmaSection.write(
+      `REPRESENTACIÓN IMPRESA DE LA ${String(Venta.TipoComprobante || '').toUpperCase()}.`,
+      FirmaStyle
+    )
+    FirmaSection.write('PARA CONSULTAR EL DOCUMENTO VISITA WWW.MIFACTURAPERU.COM', FirmaStyle)
+    FirmaSection.write('AUTORIZADO MEDIANTE R.S. Nº 155-2017-SUNAT', FirmaStyle)
+    if (Venta.IdModalidadPago !== 'ES UNA PREVENTA') {
+      FirmaSection.write(`ENCUÉNTRAME EN SUNAT CON EL MONTO: ${total}`, firmaBoldStyle)
+    }
+  } else {
+    const ValeFooterStyle = new Style(9, 'bold', 1.35, 'center')
+    const ValeFooterSubStyle = new Style(7.5, 'normal', 1.3, 'center')
+    const ValeFooterSection = new Section(doc, 10, footerTopY + 4, ValeFooterStyle, 190)
+    ValeFooterSection.write('NO ES UN COMPROBANTE DE PAGO', ValeFooterStyle)
+    ValeFooterSection.write('Documento de control interno sin valor tributario.', ValeFooterSubStyle)
+  }
+
   if (doPrint) {
     doc.autoPrint()
     printBlob(doc.output('bloburl'))
@@ -389,7 +431,20 @@ export async function printA4(dataVenta, options = {}) {
   if (!dataVenta) return null
   try {
     const authUser = useAuthStore.getState()?.user || null
-    const { DetallesVenta, Venta } = mapVentaParaImpresion(dataVenta, authUser, options.empresaInfo)
+    let { empresaInfo, sucursalInfo, turnoInfo } = options
+    if (!empresaInfo || !sucursalInfo || !turnoInfo) {
+      const ctx = await fetchContextoImpresion(authUser)
+      empresaInfo = empresaInfo || ctx.empresaInfo
+      sucursalInfo = sucursalInfo || ctx.sucursalInfo
+      turnoInfo = turnoInfo || ctx.turnoInfo
+    }
+    const { DetallesVenta, Venta } = mapVentaParaImpresion(
+      dataVenta,
+      authUser,
+      empresaInfo,
+      sucursalInfo,
+      turnoInfo
+    )
     return await crearDocPdfV2(DetallesVenta, Venta, options)
   } catch (err) {
     console.error('Error al generar Comprobante A4 PDF:', err)

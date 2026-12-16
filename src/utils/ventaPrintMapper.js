@@ -1,6 +1,8 @@
+import { usePrintCacheStore } from '../store/usePrintCacheStore.js'
+
 /**
- * Utilidades y mapeo unificado de datos de Venta / Empresa para los generadores PDF
- * con el diseño original de pCopiaErpAntiguo (Ticket.js y A4.js).
+ * Utilidades y mapeo unificado de datos de Venta / Empresa / Sucursal / Turno
+ * para los generadores PDF (Ticket térmico y A4).
  */
 
 export const VALE = 1
@@ -44,29 +46,40 @@ export function calculateVueltoToDisplay(venta) {
   return vuelto > 0 ? vuelto.toFixed(2) : '0.00'
 }
 
-export async function loadLogoSafe(logoUrl = '/images/logo.png') {
-  if (typeof window === 'undefined' || !logoUrl) return null
-  try {
-    const response = await fetch(logoUrl)
-    if (!response.ok) return null
-    const blob = await response.blob()
-    if (!blob.type.startsWith('image/')) return null
-    return await new Promise((resolve) => {
-      const reader = new FileReader()
-      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null)
-      reader.onerror = () => resolve(null)
-      reader.readAsDataURL(blob)
-    })
-  } catch {
-    return null
-  }
+export async function loadImagePublic(path) {
+  return usePrintCacheStore.getState().getStaticLogo(path)
+}
+
+/**
+ * Estrategia de 2 pasos (local + fallback remoto) respaldada por caché Zustand.
+ */
+export async function loadLogoByRUC(ruc, tipoImagen = 'logo', extImg = 'png') {
+  return usePrintCacheStore.getState().getLogoByRUC(ruc, tipoImagen, extImg)
+}
+
+export async function loadLogoSafe(logoUrl = '/images/mifacturaperu.png') {
+  return usePrintCacheStore.getState().getStaticLogo(logoUrl)
+}
+
+/**
+ * Obtiene información completa de empresa, sucursal y turno de caja activo
+ * desde la caché Zustand (una sola consulta por sede/sesión).
+ */
+export async function fetchContextoImpresion(authUser) {
+  return usePrintCacheStore.getState().ensureContext(authUser)
 }
 
 /**
  * Normaliza un registro de venta de pERP-2027 al formato { DetallesVenta, Venta }
  * esperado por `printTicket` y `crearDocPdfV2`.
  */
-export function mapVentaParaImpresion(dataVenta = {}, authUser = null, empresaInfo = null) {
+export function mapVentaParaImpresion(
+  dataVenta = {},
+  authUser = null,
+  empresaInfo = null,
+  sucursalInfo = null,
+  turnoInfo = null
+) {
   const rawItems = Array.isArray(dataVenta.items)
     ? dataVenta.items
     : Array.isArray(dataVenta.detalles)
@@ -112,20 +125,25 @@ export function mapVentaParaImpresion(dataVenta = {}, authUser = null, empresaIn
     if (!correlativo) correlativo = c
   }
 
-  const empresaNombre =
-    dataVenta.empresa_nombre ||
-    empresaInfo?.razon_social ||
-    empresaInfo?.nombre_comercial ||
-    authUser?.empresa_nombre ||
-    authUser?.empresa?.razon_social ||
-    'MIFACTURAPERU'
+  const acceso = authUser?.active_acceso || authUser?.accesos?.[0] || null
 
   const empresaRuc =
     dataVenta.empresa_ruc ||
     empresaInfo?.ruc ||
+    sucursalInfo?.ruc ||
     authUser?.empresa_ruc ||
     authUser?.empresa?.ruc ||
     ''
+
+  const empresaNombre =
+    dataVenta.empresa_nombre ||
+    empresaInfo?.razon_social ||
+    empresaInfo?.nombre_comercial ||
+    sucursalInfo?.razon_social ||
+    acceso?.empresa_nombre ||
+    authUser?.empresa_nombre ||
+    authUser?.empresa?.razon_social ||
+    'MIFACTURAPERU'
 
   const empresaDireccion =
     dataVenta.empresa_direccion ||
@@ -136,14 +154,40 @@ export function mapVentaParaImpresion(dataVenta = {}, authUser = null, empresaIn
 
   const sucursalNombre =
     dataVenta.sucursal_nombre ||
+    sucursalInfo?.nombre_comercial ||
+    sucursalInfo?.nombre ||
+    acceso?.sucursal_nombre ||
+    authUser?.sucursal_nombre ||
     authUser?.branch_nombre ||
     authUser?.sucursal?.nombre ||
     'Sucursal Principal'
 
   const sucursalDireccion =
     dataVenta.sucursal_direccion ||
+    sucursalInfo?.direccion ||
+    authUser?.sucursal_direccion ||
     authUser?.branch_direccion ||
     authUser?.sucursal?.direccion ||
+    ''
+
+  const tel1 =
+    dataVenta.telefono_uno ||
+    sucursalInfo?.telefono1 ||
+    empresaInfo?.telefono1 ||
+    empresaInfo?.telefono ||
+    0
+  const tel2 =
+    dataVenta.telefono_dos ||
+    sucursalInfo?.telefono2 ||
+    empresaInfo?.telefono2 ||
+    0
+
+  const nombreCaja =
+    dataVenta.caja_nombre ||
+    turnoInfo?.identificador_caja ||
+    turnoInfo?.caja_nombre ||
+    acceso?.rol_nombre ||
+    authUser?.rol_nombre ||
     ''
 
   const modalidadPago =
@@ -163,16 +207,16 @@ export function mapVentaParaImpresion(dataVenta = {}, authUser = null, empresaIn
     Direccion: empresaDireccion,
     Sucursal: sucursalNombre,
     DireccionSucursal: sucursalDireccion,
-    TelefonoDos: dataVenta.telefono_uno || empresaInfo?.telefono || 0,
-    TelefonoTres: dataVenta.telefono_dos || 0,
-    LogoUrl: dataVenta.logo_url || empresaInfo?.logo_url || '/images/logo.png',
+    TelefonoDos: tel1,
+    TelefonoTres: tel2,
+    LogoUrl: dataVenta.logo_url || empresaInfo?.logo_url || '',
     IdTipoDocumentoSunat,
     CodigoTipoComprobante,
     TipoComprobante,
     Serie: serie || 'S/N',
     NumeroComprobante: correlativo ? String(correlativo).padStart(8, '0') : '',
     FechaEmision: dataVenta.fecha_emision || new Date().toISOString(),
-    NombreCaja: dataVenta.caja_nombre || '',
+    NombreCaja: nombreCaja,
     NombreEmpleado: dataVenta.usuario_nombre || authUser?.nombres || authUser?.nombre || '',
     ApellidoEmpleado: authUser?.apellidos || '',
     RazonSocial: dataVenta.cliente_nombre || 'VARIOS',

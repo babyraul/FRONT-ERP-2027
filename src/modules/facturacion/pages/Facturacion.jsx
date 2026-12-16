@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  DocumentTextIcon,
   PaperAirplaneIcon,
   EyeIcon,
   PrinterIcon,
@@ -10,7 +9,11 @@ import {
   XCircleIcon,
   ArrowPathIcon,
   InformationCircleIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  MagnifyingGlassIcon,
+  DocumentTextIcon
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
@@ -19,31 +22,54 @@ import {
   ToolbarActionButton
 } from '../../../components/ui/ActionButtons.jsx'
 import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import VentaDetalleModal from '../../gestionVentas/components/VentaDetalleModal.jsx'
 import { ventaController } from '../../gestionVentas/controllers/ventaController.js'
 import { facturacionController } from '../controllers/facturacion.js'
 import ModalTransmitiendoSunat from '../components/ModalTransmitiendoSunat.jsx'
 import ModalComunicarBaja from '../components/ModalComunicarBaja.jsx'
+import Modal from '../../../components/ui/Modal.jsx'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
+import { printVentaA4 } from '../../../utils/A4VentaPrint.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const BADGE_SUNAT = {
-  ACEPTADO: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  PENDIENTE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  ANULACION_PENDIENTE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  EN_PROCESO: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
-  OBSERVADO: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
-  RECHAZADO: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
-  ERROR: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
-  ANULADO: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
-  NO_APLICA: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+  ACEPTADO: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+  PENDIENTE: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+  ANULACION_PENDIENTE: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+  EN_PROCESO: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300',
+  OBSERVADO: 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/60 dark:text-yellow-300',
+  RECHAZADO: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+  ERROR: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+  ANULADO: 'bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+  NO_APLICA: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+}
+
+const OPCIONES_ESTADO_COMERCIAL = [
+  { value: 'EMITIDO', label: 'EMITIDO' },
+  { value: 'ANULADO', label: 'ANULADO' }
+]
+
+const OPCIONES_ESTADO_SUNAT = [
+  { value: 'PENDIENTE', label: 'PENDIENTE' },
+  { value: 'EN_PROCESO', label: 'EN PROCESO' },
+  { value: 'ACEPTADO', label: 'ACEPTADO' },
+  { value: 'OBSERVADO', label: 'OBSERVADO' },
+  { value: 'RECHAZADO', label: 'RECHAZADO' },
+  { value: 'ERROR', label: 'ERROR' },
+  { value: 'ANULADO', label: 'ANULADO (BAJA)' }
+]
+
+const getFirstDayOfMonthStr = () => {
+  const now = new Date()
+  return toDateStr(new Date(now.getFullYear(), now.getMonth(), 1))
 }
 
 const PILL_TIPOS = [
@@ -94,16 +120,21 @@ export default function Facturacion() {
   const [resumenSunat, setResumenSunat] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  const [fechaInicio, setFechaInicio] = useState(getTodayStr)
+  const [fechaInicio, setFechaInicio] = useState(getFirstDayOfMonthStr)
   const [fechaFin, setFechaFin] = useState(getTodayStr)
   const [filtroTipo, setFiltroTipo] = useState('')
+  const [filtroEstadoComercial, setFiltroEstadoComercial] = useState('')
   const [filtroEstadoSunat, setFiltroEstadoSunat] = useState('')
+  const [busqueda, setBusqueda] = useState('')
 
   const [selectedVenta, setSelectedVenta] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  const [txModal, setTxModal] = useState({ open: false, current: 0, total: 1, label: '' })
+  const [inFlightDocId, setInFlightDocId] = useState(null)
+  const [sendingBulk, setSendingBulk] = useState(false)
+  const [txModal, setTxModal] = useState({ open: false, mode: 'individual', step: 0, current: 0, total: 1, label: '' })
   const [bajaModal, setBajaModal] = useState({ open: false, doc: null, loading: false })
+  const [reprintModal, setReprintModal] = useState({ open: false, doc: null, loading: false })
 
   const loadDocumentos = useCallback(async () => {
     setLoading(true)
@@ -149,23 +180,44 @@ export default function Facturacion() {
   const { isLoading, handleRefresh } = useRefresh(loadDocumentos, loading)
 
   const documentosVisibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase()
     return documentos.filter((doc) => {
       if (filtroTipo && String(doc.tipo_comprobante_id || '') !== filtroTipo) {
         return false
       }
+      if (filtroEstadoComercial) {
+        const estCom = String(doc.estado || 'EMITIDO').toUpperCase()
+        if (estCom !== filtroEstadoComercial) return false
+      }
       if (filtroEstadoSunat) {
         const est = getEstadoSunat(doc)
         if (filtroEstadoSunat === 'PENDIENTE') {
-          return est === 'PENDIENTE' || est === 'EN_PROCESO'
+          if (est !== 'PENDIENTE' && est !== 'EN_PROCESO') return false
+        } else if (filtroEstadoSunat === 'RECHAZADO') {
+          if (est !== 'RECHAZADO' && est !== 'ERROR') return false
+        } else if (est !== filtroEstadoSunat) {
+          return false
         }
-        if (filtroEstadoSunat === 'RECHAZADO') {
-          return est === 'RECHAZADO' || est === 'ERROR'
+      }
+      if (q) {
+        const serie = String(doc.serie || '').toLowerCase()
+        const corr = String(doc.correlativo || '').toLowerCase()
+        const numComp = `${serie}-${Number(doc.correlativo || 0)}`
+        const ruc = String(doc.cliente_numero_documento || '').toLowerCase()
+        const cliente = String(doc.cliente_nombre || '').toLowerCase()
+        if (
+          !serie.includes(q) &&
+          !corr.includes(q) &&
+          !numComp.includes(q) &&
+          !ruc.includes(q) &&
+          !cliente.includes(q)
+        ) {
+          return false
         }
-        return est === filtroEstadoSunat
       }
       return true
     })
-  }, [documentos, filtroTipo, filtroEstadoSunat])
+  }, [documentos, filtroTipo, filtroEstadoComercial, filtroEstadoSunat, busqueda])
 
   const pendingSunatDocs = useMemo(() => {
     return documentos.filter((doc) => {
@@ -210,12 +262,25 @@ export default function Facturacion() {
     setIsModalOpen(true)
   }
 
-  const handleReimprimir = async (venta) => {
+  const handleReimprimir = (venta) => {
+    setReprintModal({ open: true, doc: venta, loading: false })
+  }
+
+  const handleEjecutarReimpresion = async (formato) => {
+    if (!reprintModal.doc || reprintModal.loading) return
+    setReprintModal((prev) => ({ ...prev, loading: true }))
     try {
-      const res = await ventaController.getVentaById(venta.id)
-      printTicketVenta(res.success && res.data ? res.data : venta)
+      const res = await ventaController.getVentaById(reprintModal.doc.id)
+      const data = res?.success && res.data ? res.data : reprintModal.doc
+      if (formato === 'a4') {
+        await printVentaA4(data)
+      } else {
+        await printTicketVenta(data)
+      }
     } catch {
       toast.error('Error al preparar impresión del comprobante')
+    } finally {
+      setReprintModal({ open: false, doc: null, loading: false })
     }
   }
 
@@ -261,39 +326,59 @@ export default function Facturacion() {
     }
   }
 
-  const handleTransmitirIndividual = async (doc) => {
-    const label = `${doc.serie || ''}-${Number(doc.correlativo || 0)}`
-    setTxModal({ open: true, current: 1, total: 1, label })
+  const handleTransmitirIndividual = useCallback(async (doc) => {
+    if (inFlightDocId || sendingBulk) return
+    const corr8 = String(doc.correlativo || 0).padStart(8, '0')
+    const label = `${doc.serie || ''}-${corr8}`
+    setInFlightDocId(doc.id)
+    setTxModal({ open: true, mode: 'individual', step: 0, current: 1, total: 1, label })
+    await new Promise((r) => setTimeout(r, 450))
+    setTxModal((prev) => ({ ...prev, step: 1 }))
+    await new Promise((r) => setTimeout(r, 450))
+    setTxModal((prev) => ({ ...prev, step: 2 }))
+
     const res = await facturacionController.transmitirSunat(doc.id)
-    setTxModal({ open: false, current: 0, total: 1, label: '' })
+    const payload = res?.payload || res?.payload_preview || res?.detalles?.payload
+    if (payload) {
+      console.dir(payload)
+    }
 
     if (res?.modo === 'MODO_INACTIVO') {
+      setTxModal({ open: false, mode: 'individual', step: 0, current: 0, total: 1, label: '' })
+      setInFlightDocId(null)
       toast.info('Modo Configuración SUNAT', 'El envío al operador está desactivado. Payload generado en consola.')
-      console.info('[SUNAT MODO_INACTIVO payload]', res.payload_preview)
       return
     }
     if (res?.success) {
+      setTxModal((prev) => ({ ...prev, step: 3 }))
+      await new Promise((r) => setTimeout(r, 900))
+      setTxModal({ open: false, mode: 'individual', step: 0, current: 0, total: 1, label: '' })
+      setInFlightDocId(null)
       toast.success('Comprobante transmitido', `${label}: ${res.estado_sunat || 'ACEPTADO'}`)
       loadDocumentos()
     } else {
+      setTxModal({ open: false, mode: 'individual', step: 0, current: 0, total: 1, label: '' })
+      setInFlightDocId(null)
       toast.error('Error de transmisión SUNAT', res?.message || 'El operador rechazó o no pudo procesar el envío.')
       loadDocumentos()
     }
-  }
+  }, [inFlightDocId, sendingBulk, loadDocumentos])
 
   const handleEnviarMasivo = async () => {
-    if (pendingSunatDocs.length === 0) return
+    if (pendingSunatDocs.length === 0 || sendingBulk || txModal.open) return
     const total = pendingSunatDocs.length
+    setSendingBulk(true)
     for (let i = 0; i < total; i++) {
       const doc = pendingSunatDocs[i]
       const label = `${doc.serie || ''}-${Number(doc.correlativo || 0)}`
-      setTxModal({ open: true, current: i + 1, total, label })
+      setTxModal({ open: true, mode: 'bulk', step: 2, current: i + 1, total, label })
       await facturacionController.transmitirSunat(doc.id)
       if (i < total - 1) {
         await new Promise((resolve) => setTimeout(resolve, 300))
       }
     }
-    setTxModal({ open: false, current: 0, total: 1, label: '' })
+    setSendingBulk(false)
+    setTxModal({ open: false, mode: 'individual', step: 0, current: 0, total: 1, label: '' })
     toast.success('Envío masivo finalizado', `Se procesaron ${total} comprobantes.`)
     loadDocumentos()
   }
@@ -379,70 +464,93 @@ export default function Facturacion() {
         const estComercial = String(v.estado || '').toUpperCase()
         const estSunat = getEstadoSunat(v)
         const puedeEnviar = estComercial === 'EMITIDO' && !['ACEPTADO', 'ANULADO', 'ANULACION_PENDIENTE'].includes(estSunat)
+        const isSendingThis = inFlightDocId === v.id
+        const enviarLabel = isSendingThis
+          ? 'Enviando a operador...'
+          : sunatConfig?.envio_habilitado
+            ? 'Enviar a operador'
+            : 'Enviar a operador (Inactivo)'
+        const isExpanded = row.getIsExpanded()
 
         return (
-          <RowActionMenu
-            title="Opciones"
-            menuTitle={`${v.serie || ''}-${Number(v.correlativo || 0)}`}
-            items={[
-              {
-                label: 'Enviar a operador',
-                icon: PaperAirplaneIcon,
-                tone: 'teal',
-                visible: puedeEnviar,
-                onClick: () => handleTransmitirIndividual(v)
-              },
-              {
-                label: 'Ver detalle',
-                icon: EyeIcon,
-                tone: 'blue',
-                onClick: () => handleVerDetalle(v)
-              },
-              {
-                label: 'Reimprimir',
-                icon: PrinterIcon,
-                tone: 'blue',
-                onClick: () => handleReimprimir(v)
-              },
-              {
-                label: 'Duplicar a Pre-Venta',
-                icon: DocumentDuplicateIcon,
-                tone: 'amber',
-                onClick: () => handleDuplicar(v)
-              },
-              {
-                label: 'Descargar XML',
-                icon: ArrowDownTrayIcon,
-                tone: 'emerald',
-                visible: estSunat === 'ACEPTADO' && Boolean(v.xml_url),
-                onClick: () => window.open(v.xml_url, '_blank', 'noopener,noreferrer')
-              },
-              {
-                label: 'Descargar CDR',
-                icon: ArrowDownTrayIcon,
-                tone: 'emerald',
-                visible: estSunat === 'ACEPTADO' && Boolean(v.cdr_url),
-                onClick: () => window.open(v.cdr_url, '_blank', 'noopener,noreferrer')
-              },
-              {
-                label: 'Consultar CDR Baja',
-                icon: ArrowPathIcon,
-                tone: 'amber',
-                visible: Boolean(v.baja_ticket) && !v.baja_cdr_url,
-                onClick: () => handleConsultarBaja(v)
-              },
-              {
-                label: 'Comunicación de Baja',
-                icon: XCircleIcon,
-                tone: 'rose',
-                visible: canComunicarBajaPerm && puedeComunicarBaja(v),
-                onClick: () => setBajaModal({ open: true, doc: v, loading: false })
-              }
-            ]}
-          />
+          <div className="flex items-center justify-center gap-1">
+            <button
+              type="button"
+              onClick={row.getToggleExpandedHandler()}
+              className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isExpanded
+                  ? 'bg-[#01a59c]/10 text-[#01a59c]'
+                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+              title={isExpanded ? 'Ocultar respuesta SUNAT' : 'Ver respuesta SUNAT'}
+            >
+              {isExpanded ? <ChevronDownIcon className="w-3.5 h-3.5" /> : <ChevronRightIcon className="w-3.5 h-3.5" />}
+            </button>
+            <RowActionMenu
+              title="Opciones"
+              menuTitle={`Acciones (${v.serie || ''}-${Number(v.correlativo || 0)})`}
+              items={[
+                {
+                  label: enviarLabel,
+                  icon: PaperAirplaneIcon,
+                  tone: 'teal',
+                  visible: puedeEnviar,
+                  onClick: () => {
+                    if (isSendingThis || sendingBulk) return
+                    handleTransmitirIndividual(v)
+                  }
+                },
+                {
+                  label: 'Ver detalle',
+                  icon: EyeIcon,
+                  tone: 'blue',
+                  onClick: () => handleVerDetalle(v)
+                },
+                {
+                  label: 'Reimprimir',
+                  icon: PrinterIcon,
+                  tone: 'blue',
+                  onClick: () => handleReimprimir(v)
+                },
+                {
+                  label: 'Duplicar a Pre-Venta',
+                  icon: DocumentDuplicateIcon,
+                  tone: 'amber',
+                  onClick: () => handleDuplicar(v)
+                },
+                {
+                  label: 'Descargar XML',
+                  icon: ArrowDownTrayIcon,
+                  tone: 'emerald',
+                  visible: estSunat === 'ACEPTADO' && Boolean(v.xml_url),
+                  onClick: () => window.open(v.xml_url, '_blank', 'noopener,noreferrer')
+                },
+                {
+                  label: 'Descargar CDR',
+                  icon: ArrowDownTrayIcon,
+                  tone: 'emerald',
+                  visible: estSunat === 'ACEPTADO' && Boolean(v.cdr_url),
+                  onClick: () => window.open(v.cdr_url, '_blank', 'noopener,noreferrer')
+                },
+                {
+                  label: 'Consultar CDR Baja',
+                  icon: ArrowPathIcon,
+                  tone: 'amber',
+                  visible: Boolean(v.baja_ticket) && !v.baja_cdr_url,
+                  onClick: () => handleConsultarBaja(v)
+                },
+                {
+                  label: 'Comunicación de Baja',
+                  icon: XCircleIcon,
+                  tone: 'rose',
+                  visible: canComunicarBajaPerm && puedeComunicarBaja(v),
+                  onClick: () => setBajaModal({ open: true, doc: v, loading: false })
+                }
+              ]}
+            />
+          </div>
         )
       },
-      size: 70
+      size: 90
     },
     {
       id: 'estado_sunat',
@@ -556,9 +664,9 @@ export default function Facturacion() {
           const str = row.original.montos_pago
           const montos = str
             ? str
-                .split(',')
-                .map(m => parseFloat(m.trim()))
-                .filter(num => !isNaN(num))
+              .split(',')
+              .map(m => parseFloat(m.trim()))
+              .filter(num => !isNaN(num))
             : [Number(row.original.total || row.original.total_venta || 0)]
           return (
             <div className="flex flex-col items-center gap-0.5">
@@ -590,7 +698,85 @@ export default function Facturacion() {
       },
       size: 220
     }
-  ], [canSeeTotalColumnVentas, canShowPaymentInfo, canComunicarBajaPerm])
+  ], [canSeeTotalColumnVentas, canShowPaymentInfo, canComunicarBajaPerm, inFlightDocId, sendingBulk, sunatConfig, handleTransmitirIndividual])
+
+  const renderRespuestaSunatExpandida = useCallback(({ row }) => {
+    const doc = row.original
+    const estSunat = getEstadoSunat(doc)
+    const esAceptado = estSunat === 'ACEPTADO'
+    const esObservado = estSunat === 'OBSERVADO'
+    const esError = estSunat === 'RECHAZADO' || estSunat === 'ERROR'
+
+    const toneCls = esAceptado
+      ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+      : esObservado
+        ? 'bg-amber-50/80 dark:bg-amber-950/25 border-amber-300/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'
+        : esError
+          ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
+          : 'bg-slate-50/80 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+
+    const mensaje =
+      doc.mensaje_sunat ||
+      doc.observacion_sunat ||
+      (esAceptado
+        ? 'Aceptado por SUNAT/OSE sin observaciones.'
+        : esObservado
+          ? 'Aceptado con observaciones por SUNAT/OSE. Revise el código de observación.'
+          : 'Sin respuesta registrada aún (pendiente de envío).')
+
+    return (
+      <div className="px-4 py-2">
+        <div className={`px-3 py-2 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2 ${toneCls}`}>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-white/70 dark:bg-slate-900/60 border border-current/15">
+              Cód. {doc.codigo_respuesta_sunat || (esAceptado ? '0' : '—')}
+            </span>
+            <span className="font-medium break-words">{mensaje}</span>
+            {doc.baja_ticket && (
+              <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200">
+                Ticket Baja: {doc.baja_ticket}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[10px] font-semibold opacity-80">
+              Intentos: {doc.intentos_envio || 0}
+            </span>
+            {doc.xml_url && (
+              <a
+                href={doc.xml_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold hover:opacity-90"
+              >
+                XML
+              </a>
+            )}
+            {doc.cdr_url && (
+              <a
+                href={doc.cdr_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+              >
+                CDR
+              </a>
+            )}
+            {doc.baja_cdr_url && (
+              <a
+                href={doc.baja_cdr_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 font-bold hover:bg-amber-400"
+              >
+                CDR Baja
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }, [])
 
   const getRowClassName = useCallback((rowData) => {
     const est = String(rowData.estado || '').toUpperCase()
@@ -601,14 +787,14 @@ export default function Facturacion() {
   }, [])
 
   return (
-    <div className="space-y-5 p-6">
+    <div className="p-4 mx-auto space-y-5">
       <PageHeader
-        title="Facturación Electrónica"
-        subtitle="Transmisión, seguimiento y bajas de comprobantes ante SUNAT / OSE"
-        icon={DocumentTextIcon}
+        title="Facturación Electrónica (SUNAT)"
+        subtitle="Boletas, Facturas, Notas de Crédito y Notas de Débito con seguimiento fiscal SUNAT."
         dateRange={canCambiarFechas ? {
           from: fechaInicio,
           to: fechaFin,
+          showPresets: true,
           onChange: ({ from, to }) => {
             setFechaInicio(from)
             setFechaFin(to)
@@ -620,9 +806,9 @@ export default function Facturacion() {
               <ToolbarActionButton
                 onClick={handleEnviarMasivo}
                 icon={PaperAirplaneIcon}
-                label={`Enviar a operador (${pendingSunatDocs.length})`}
+                label={sendingBulk ? `Enviando ${txModal.current}/${txModal.total}` : `Enviar a operador (${pendingSunatDocs.length})`}
                 variant="secondary"
-                disabled={isLoading}
+                disabled={isLoading || sendingBulk || txModal.open}
               />
             )}
             <RefreshButton
@@ -643,24 +829,26 @@ export default function Facturacion() {
       />
 
       {sunatConfig?.modo_devops && sunatConfig?.envio_habilitado && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 dark:border-blue-800/60 dark:bg-blue-950/30 px-4 py-2.5 text-xs text-blue-800 dark:text-blue-200">
+        <div className="px-4 py-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 text-xs text-sky-800 dark:text-sky-300 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <InformationCircleIcon className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Puente DevOps SUNAT Activo</strong> — Emisor demo: {sunatConfig.perfil_devops?.ruc} ({sunatConfig.perfil_devops?.razon_social || 'DevOps'})
+              <strong>Puente DevOps SUNAT Activo:</strong> Los envíos al OSE usan el perfil emisor de pruebas{' '}
+              <span className="font-mono font-bold">{sunatConfig.perfil_devops?.ruc || '—'}</span>
+              {sunatConfig.perfil_devops?.razon_social ? ` · ${sunatConfig.perfil_devops.razon_social}` : ''} sin alterar los datos de la empresa.
             </span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 font-semibold">
+          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-sky-100 dark:bg-sky-900/50 border border-sky-200 dark:border-sky-700">
             {sunatConfig.envio_automatico_activo ? 'Envío Automático' : 'Envío Manual'}
           </span>
         </div>
       )}
 
       {sunatConfig && !sunatConfig.envio_habilitado && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-800/60 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+        <div className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-300">
           <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
           <span>
-            <strong>Modo Configuración SUNAT</strong> — El envío real al operador OSE está desactivado.
+            <strong>Modo Configuración SUNAT:</strong> El envío real de comprobantes y notas a SUNAT/OSE está desactivado.
           </span>
         </div>
       )}
@@ -700,19 +888,50 @@ export default function Facturacion() {
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        {PILL_TIPOS.map((pill) => {
-          const active = filtroTipo === pill.id
-          return (
-            <ToolbarActionButton
-              key={pill.label}
-              label={pill.label}
-              variant={active ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => setFiltroTipo(pill.id)}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-4 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {PILL_TIPOS.map((pill) => {
+              const active = filtroTipo === pill.id
+              return (
+                <ToolbarActionButton
+                  key={pill.label}
+                  label={pill.label}
+                  variant={active ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => setFiltroTipo(pill.id)}
+                />
+              )
+            })}
+          </div>
+          <div className="relative w-full sm:w-72">
+            <MagnifyingGlassIcon className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar serie, correlativo, RUC o cliente..."
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20"
             />
-          )
-        })}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <SearchableSelect
+            label="Estado Comercial"
+            options={OPCIONES_ESTADO_COMERCIAL}
+            value={filtroEstadoComercial}
+            onChange={setFiltroEstadoComercial}
+            emptyOptionLabel="Todos"
+          />
+          <SearchableSelect
+            label="Estado SUNAT"
+            options={OPCIONES_ESTADO_SUNAT}
+            value={filtroEstadoSunat}
+            onChange={setFiltroEstadoSunat}
+            emptyOptionLabel="Todos"
+          />
+        </div>
       </div>
 
       {isModalOpen ? (
@@ -732,13 +951,15 @@ export default function Facturacion() {
           pagination={true}
           loading={isLoading}
           getRowClassName={getRowClassName}
+          renderExpandedRow={renderRespuestaSunatExpandida}
           onFilteredData={setFilteredDocumentos}
         />
       )}
 
       <ModalTransmitiendoSunat
         isOpen={txModal.open}
-        onClose={() => {}}
+        mode={txModal.mode}
+        step={txModal.step}
         current={txModal.current}
         total={txModal.total}
         currentLabel={txModal.label}
@@ -751,6 +972,45 @@ export default function Facturacion() {
         onConfirm={handleConfirmBaja}
         isLoading={bajaModal.loading}
       />
+
+      <Modal
+        isOpen={reprintModal.open}
+        onClose={() => {
+          if (!reprintModal.loading) setReprintModal({ open: false, doc: null, loading: false })
+        }}
+        title="Seleccionar formato de impresión"
+        variant="modal"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
+            Elige el formato en el que deseas reimprimir el comprobante{' '}
+            <strong className="font-mono text-slate-800 dark:text-slate-100">
+              {reprintModal.doc ? `${reprintModal.doc.serie || ''}-${Number(reprintModal.doc.correlativo || 0)}` : ''}
+            </strong>:
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              disabled={reprintModal.loading}
+              onClick={() => handleEjecutarReimpresion('ticket')}
+              className="flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-[#01a59c] hover:bg-teal-50/40 dark:hover:bg-teal-950/30 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <PrinterIcon className="w-7 h-7 text-[#01a59c]" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Ticket (80mm)</span>
+            </button>
+            <button
+              type="button"
+              disabled={reprintModal.loading}
+              onClick={() => handleEjecutarReimpresion('a4')}
+              className="flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 hover:border-[#01a59c] hover:bg-teal-50/40 dark:hover:bg-teal-950/30 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <DocumentTextIcon className="w-7 h-7 text-[#01a59c]" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">Formato A4</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }

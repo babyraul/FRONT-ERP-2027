@@ -34,7 +34,10 @@ export const useVentaActivaStore = create((set, get) => ({
   setTipoDocumento: (tipoDocumento) => set({ tipoDocumento }),
   setCliente: (cliente) => set({ cliente }),
   setPlaca: (placa) => set({ placa }),
-  setCartItems: (cartItems) => set({ cartItems }),
+  setCartItems: (updater) =>
+    set((state) => ({
+      cartItems: typeof updater === 'function' ? updater(state.cartItems) : updater
+    })),
 
   agregarItem: (item) => {
     const current = get().cartItems

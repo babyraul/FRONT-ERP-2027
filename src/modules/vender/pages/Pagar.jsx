@@ -14,7 +14,7 @@ import { venderController } from '../controllers/venderController.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { calcularTotalesVenta, calcularCronogramaCredito, getFechaLimaIso } from '../../../utils/Operaciones.js'
 import { toast } from '../../../utils/toast.js'
-import api from '../../../utils/api.js'
+import { usePrintCacheStore } from '../../../store/usePrintCacheStore.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 import { printVentaA4 } from '../../../utils/A4VentaPrint.js'
 import { isValidUUID, buildClienteNuevoPayload, mergeClientePersistido } from '../utils/clienteHelper.js'
@@ -142,26 +142,22 @@ export default function Pagar() {
   const [isReserving, setIsReserving] = useState(false)
   const [ventaProcesada, setVentaProcesada] = useState(null)
   const [countdown, setCountdown] = useState(50)
-  const [empresaInfo, setEmpresaInfo] = useState(null)
+  const empresaInfo = usePrintCacheStore((s) => s.empresaInfo)
+  const sucursalInfo = usePrintCacheStore((s) => s.sucursalInfo)
+  const turnoInfo = usePrintCacheStore((s) => s.turnoInfo)
+  const ensurePrintContext = usePrintCacheStore((s) => s.ensureContext)
+  const cacheCliente = usePrintCacheStore((s) => s.cacheCliente)
 
   useEffect(() => {
-    const empresaId = authUser?.empresa_id || authUser?.empresa?.id
-    if (!empresaId) return
-    let active = true
-    api
-      .get(`/empresas/${empresaId}`)
-      .then((res) => {
-        if (active) {
-          setEmpresaInfo(res.data?.data || res.data || null)
-        }
-      })
-      .catch(() => {
-        // Fallback silencioso a los datos en authUser
-      })
-    return () => {
-      active = false
-    }
-  }, [authUser?.empresa_id, authUser?.empresa?.id])
+    if (!authUser) return
+    ensurePrintContext(authUser).catch(() => {})
+  }, [
+    authUser?.empresa_id,
+    authUser?.branch_id,
+    authUser?.active_acceso?.empresa_id,
+    authUser?.active_acceso?.branch_id,
+    ensurePrintContext
+  ])
 
   // Sincronizar en background con store global ante cualquier edición
   useEffect(() => {
@@ -630,22 +626,34 @@ export default function Pagar() {
           dataResp.numero ||
           (dataResp.serie ? `${dataResp.serie}-${String(dataResp.correlativo || '').padStart(8, '0')}` : ''),
         fecha_emision: dataResp.fecha_emision || new Date().toISOString(),
-        empresa_ruc: empresaInfo?.ruc || authUser?.empresa_ruc || authUser?.empresa?.ruc || '',
+        empresa_ruc: empresaInfo?.ruc || authUser?.empresa_ruc || authUser?.empresa?.ruc || undefined,
         empresa_nombre:
           empresaInfo?.razon_social ||
           empresaInfo?.nombre_comercial ||
           authUser?.empresa_nombre ||
           authUser?.empresa?.razon_social ||
-          'MIFACTURAPERU',
+          undefined,
         empresa_direccion:
           empresaInfo?.direccion ||
           empresaInfo?.direccion_fiscal ||
           authUser?.empresa_direccion ||
-          '',
-        telefono_uno: empresaInfo?.telefono || 0,
-        logo_url: empresaInfo?.logo_url || '/images/logo.png',
-        sucursal_nombre: authUser?.branch_nombre || authUser?.sucursal?.nombre || 'Sucursal Principal',
-        sucursal_direccion: authUser?.branch_direccion || authUser?.sucursal?.direccion || '',
+          undefined,
+        telefono_uno: empresaInfo?.telefono1 || empresaInfo?.telefono || undefined,
+        telefono_dos: empresaInfo?.telefono2 || undefined,
+        logo_url: empresaInfo?.logo_url || undefined,
+        sucursal_nombre:
+          sucursalInfo?.nombre_comercial ||
+          sucursalInfo?.nombre ||
+          authUser?.sucursal_nombre ||
+          authUser?.branch_nombre ||
+          authUser?.sucursal?.nombre ||
+          undefined,
+        sucursal_direccion:
+          sucursalInfo?.direccion ||
+          authUser?.sucursal_direccion ||
+          authUser?.branch_direccion ||
+          authUser?.sucursal?.direccion ||
+          undefined,
         cliente_nombre: clienteActual?.nombre_razon_social || clienteActual?.razonSocial || 'VARIOS',
         cliente_numero_documento: clienteActual?.numero_documento || '99999999',
         cliente_direccion: clienteActual?.direccion || '',
@@ -689,10 +697,11 @@ export default function Pagar() {
           : `Comprobante ${ventaImpresion.numero || ''} emitido correctamente por S/. ${totales.total.toFixed(2)}`
       )
 
+      cacheCliente(clienteActual)
       clearVenta()
       setVentaProcesada(ventaImpresion)
       setCountdown(50)
-      await printTicketVenta(ventaImpresion)
+      await printTicketVenta(ventaImpresion, { empresaInfo, sucursalInfo, turnoInfo })
     } else {
       toast.error('Error al procesar pago', res.message || 'No se pudo registrar la venta.')
     }

@@ -7,8 +7,10 @@ import {
   VALE,
   decimalAdjust,
   formatFechaPe,
+  loadLogoByRUC,
   loadLogoSafe,
   calculateVueltoToDisplay,
+  fetchContextoImpresion,
   mapVentaParaImpresion
 } from './ventaPrintMapper.js'
 import { useAuthStore } from '../store/useAuthStore.js'
@@ -42,7 +44,7 @@ function calcularAlturaTicket(DetallesVenta, Venta) {
  * @param {{ doPrint?: boolean, anchoMm?: number }} options
  */
 export async function printTicket(DetallesVenta, Venta, options = {}) {
-  const { doPrint = true, anchoMm = 80 } = options
+  const { doPrint = true, anchoMm = 80, extImg = 'png' } = options
   const permisos = { hideMontoVales: false }
   const config = { showDetailPayments: true, hideIgvGravadasEnVale: false }
   const hideIgvGravadas = Venta.IdTipoDocumentoSunat === VALE && config.hideIgvGravadasEnVale
@@ -91,12 +93,12 @@ export async function printTicket(DetallesVenta, Venta, options = {}) {
   const nombreArchivo = `${Venta.Serie || 'TKT'}-${Venta.NumeroComprobante || '00000001'}`
   const pageWidth = doc.internal.pageSize.getWidth()
 
-  // Logo corporativo (si existe)
-  const logo = await loadLogoSafe(Venta.LogoUrl)
+  // Logo de la empresa emisora (local public/logos_empresas/<RUC>.<ext> + fallback remoto)
+  const logo = await loadLogoByRUC(Venta.Ruc, 'logo', extImg)
   let topY = 2
   if (logo) {
     try {
-      doc.addImage(logo, 'PNG', (pageWidth - 30) / 2, 1, 30, 19)
+      doc.addImage(logo, 'PNG', 25, 1, 30, 19)
       topY = 20
     } catch {
       topY = 3
@@ -106,7 +108,7 @@ export async function printTicket(DetallesVenta, Venta, options = {}) {
   doc.setDrawColor(0, 0, 0)
   doc.line(4, topY, pageWidth - 4, topY)
 
-  const EmpresaTittleStyle = new Style(9, 'normal', 1, 'center')
+  const EmpresaTittleStyle = new Style(9, 'bold', 1.15, 'center')
   const EmpresaTittleSection = new Section(doc, 10, topY + 1, EmpresaTittleStyle, pageWidth - 20)
 
   if (Venta.Ruc) {
@@ -114,64 +116,66 @@ export async function printTicket(DetallesVenta, Venta, options = {}) {
   }
   EmpresaTittleSection.write(String(Venta.Empresa || 'MIFACTURAPERU').toUpperCase(), EmpresaTittleStyle)
 
-  const EmpresaDataStyle = new Style(7, 'normal', 1, 'center')
+  const EmpresaDataStyle = new Style(7, 'normal', 1.15, 'center')
   const EmpresaDataSection = new Section(
     doc,
     EmpresaTittleSection.x,
-    EmpresaTittleSection.y - 2,
+    EmpresaTittleSection.y + 0.5,
     EmpresaDataStyle,
     EmpresaTittleSection.width
   )
   if (Venta.Direccion) EmpresaDataSection.write(String(Venta.Direccion).toUpperCase())
-  if (Venta.Sucursal) EmpresaDataSection.write(String(Venta.Sucursal).toUpperCase())
-  if (Venta.DireccionSucursal) EmpresaDataSection.write(String(Venta.DireccionSucursal).toUpperCase())
-  if (Venta.TelefonoDos && Venta.TelefonoTres) {
+  if (Venta.DireccionSucursal) {
+    EmpresaDataSection.write(String(Venta.DireccionSucursal).toUpperCase())
+  } else if (Venta.Sucursal) {
+    EmpresaDataSection.write(String(Venta.Sucursal).toUpperCase())
+  }
+  if (Venta.TelefonoDos != 0 && Venta.TelefonoTres != 0) {
     EmpresaDataSection.write(`TELEFONOS: ${Venta.TelefonoDos} | ${Venta.TelefonoTres}`)
-  } else if (Venta.TelefonoDos) {
+  } else if (Venta.TelefonoDos != 0 && Venta.TelefonoTres == 0) {
     EmpresaDataSection.write(`TELEFONO: ${Venta.TelefonoDos}`)
-  } else if (Venta.TelefonoTres) {
+  } else if (Venta.TelefonoDos == 0 && Venta.TelefonoTres != 0) {
     EmpresaDataSection.write(`TELEFONO: ${Venta.TelefonoTres}`)
   }
 
-  doc.line(4, EmpresaDataSection.y - 2, pageWidth - 4, EmpresaDataSection.y - 2)
+  const afterEmpresaY = Math.max(EmpresaTittleSection.y, EmpresaDataSection.y) + 1
+  doc.line(4, afterEmpresaY, pageWidth - 4, afterEmpresaY)
 
   /** Comprobante Info **/
-  const ComprobanteStyle = new Style(10, 'bold', 1, 'center')
-  const ComprobanteSection = new Section(doc, 10, EmpresaDataSection.y - 1, ComprobanteStyle, pageWidth - 20)
+  const ComprobanteStyle = new Style(10, 'bold', 1.15, 'center')
+  const ComprobanteSection = new Section(doc, 10, afterEmpresaY + 1, ComprobanteStyle, pageWidth - 20)
+  ComprobanteSection.write(String(Venta.TipoComprobante || '').toUpperCase())
+
   const ComprobanteSection2 = new Section(
     doc,
     10,
-    ComprobanteSection.y + 3.5,
+    ComprobanteSection.y + 0.5,
     ComprobanteStyle,
     ComprobanteSection.width
   )
-
-  ComprobanteSection.write(String(Venta.TipoComprobante || '').toUpperCase())
   const guion = Venta.Serie === '' && Venta.NumeroComprobante === '' ? '' : ' - '
   ComprobanteSection2.write(
     `${String(Venta.Serie || '').toUpperCase()}${guion}${Venta.NumeroComprobante || ''}`
   )
 
+  const afterComprobanteY = ComprobanteSection2.y + 1
   doc.setDrawColor(0, 0, 0)
-  doc.line(4, ComprobanteSection.y + 0.5, pageWidth - 4, ComprobanteSection.y + 0.5)
+  doc.line(4, afterComprobanteY, pageWidth - 4, afterComprobanteY)
 
   /** Cliente **/
-  const negritaStyle = new Style(8, 'bold', 1)
+  const negritaStyle = new Style(8, 'bold', 1.1)
   const newLineStyle = new Style(4, 'bold')
-  const clienteStyle = new Style(8, 'normal', 1)
+  const clienteStyle = new Style(8, 'normal', 1.1)
   const clienteSection = new Section(
     doc,
     4,
-    ComprobanteSection2.y - 2,
+    afterComprobanteY + 1.5,
     clienteStyle,
     pageWidth - 6
   )
 
   if (Venta.NombreCaja) {
-    clienteSection.write(`${Venta.NombreCaja}`)
-  }
-  if (Venta.NombreEmpleado) {
-    clienteSection.write(`${Venta.NombreEmpleado} ${Venta.ApellidoEmpleado || ''}`.trim())
+    clienteSection.write(`CAJA - ${String(Venta.NombreCaja).toUpperCase()}`)
   }
   clienteSection.write(`FECHA DE EMISIÓN: ${formatFechaPe(Venta.FechaEmision, 'DD-MM-YYYY HH:mm')}`)
   clienteSection.write(' ', newLineStyle)
@@ -205,49 +209,49 @@ export async function printTicket(DetallesVenta, Venta, options = {}) {
   const tableConfig =
     Venta.IdTipoDocumentoSunat !== VALE || !permisos.hideMontoVales
       ? {
-          body: DetalleVentaFormateado,
-          bodyStyles: { fontSize: 8.5, fontStyle: 'normal', cellPadding: 1 },
-          headStyles: { fontSize: 6.9, fontStyle: 'bold', cellPadding: 1 },
-          startY: clienteSection.y - 2,
-          showHead: 'firstPage',
-          margin: { right: 3, left: 3 },
-          rowPageBreak: 'avoid',
-          columnStyles: {
-            NombreProductoUnidadPrecio: { cellWidth: 32 * scale, fontSize: 8 },
-            Cantidad: { cellWidth: 9 * scale, fontSize: 8, halign: 'right' },
-            Unidad: { cellWidth: 9 * scale, fontSize: 5.5, halign: 'center' },
-            Descuento: { cellWidth: 10 * scale, halign: 'right', fontSize: 7.5 },
-            Importe: { cellWidth: 13 * scale, halign: 'right', fontSize: 8 }
-          },
-          styles: { overflow: 'linebreak', halign: 'left' },
-          columns: [
-            { header: 'PROD', dataKey: 'NombreProductoUnidadPrecio' },
-            { header: 'CANT', dataKey: 'Cantidad' },
-            { header: 'UNIDAD', dataKey: 'Unidad' },
-            { header: 'DESC', dataKey: 'Descuento' },
-            { header: 'TOTAL', dataKey: 'Importe' }
-          ],
-          theme: 'plain'
-        }
+        body: DetalleVentaFormateado,
+        bodyStyles: { fontSize: 8.5, fontStyle: 'normal', cellPadding: 1 },
+        headStyles: { fontSize: 6.9, fontStyle: 'bold', cellPadding: 1 },
+        startY: clienteSection.y - 2,
+        showHead: 'firstPage',
+        margin: { right: 3, left: 3 },
+        rowPageBreak: 'avoid',
+        columnStyles: {
+          NombreProductoUnidadPrecio: { cellWidth: 32 * scale, fontSize: 8 },
+          Cantidad: { cellWidth: 9 * scale, fontSize: 8, halign: 'right' },
+          Unidad: { cellWidth: 9 * scale, fontSize: 5.5, halign: 'center' },
+          Descuento: { cellWidth: 10 * scale, halign: 'right', fontSize: 7.5 },
+          Importe: { cellWidth: 13 * scale, halign: 'right', fontSize: 8 }
+        },
+        styles: { overflow: 'linebreak', halign: 'left' },
+        columns: [
+          { header: 'PROD', dataKey: 'NombreProductoUnidadPrecio' },
+          { header: 'CANT', dataKey: 'Cantidad' },
+          { header: 'UNIDAD', dataKey: 'Unidad' },
+          { header: 'DESC', dataKey: 'Descuento' },
+          { header: 'TOTAL', dataKey: 'Importe' }
+        ],
+        theme: 'plain'
+      }
       : {
-          body: DetalleVentaFormateado,
-          bodyStyles: { fontSize: 9, fontStyle: 'normal', cellPadding: 1 },
-          headStyles: { fontSize: 6.9, fontStyle: 'bold', cellPadding: 1 },
-          startY: clienteSection.y - 2,
-          showHead: 'firstPage',
-          margin: { right: 3, left: 3 },
-          rowPageBreak: 'avoid',
-          columnStyles: {
-            NombreProductoUnidadSinPrecio: { cellWidth: 46 * scale, fontSize: 8 },
-            Cantidad: { cellWidth: 14 * scale, fontSize: 8, halign: 'right' }
-          },
-          styles: { overflow: 'linebreak', halign: 'left' },
-          columns: [
-            { header: 'PROD', dataKey: 'NombreProductoUnidadSinPrecio' },
-            { header: 'CANT', dataKey: 'Cantidad' }
-          ],
-          theme: 'plain'
-        }
+        body: DetalleVentaFormateado,
+        bodyStyles: { fontSize: 9, fontStyle: 'normal', cellPadding: 1 },
+        headStyles: { fontSize: 6.9, fontStyle: 'bold', cellPadding: 1 },
+        startY: clienteSection.y - 2,
+        showHead: 'firstPage',
+        margin: { right: 3, left: 3 },
+        rowPageBreak: 'avoid',
+        columnStyles: {
+          NombreProductoUnidadSinPrecio: { cellWidth: 46 * scale, fontSize: 8 },
+          Cantidad: { cellWidth: 14 * scale, fontSize: 8, halign: 'right' }
+        },
+        styles: { overflow: 'linebreak', halign: 'left' },
+        columns: [
+          { header: 'PROD', dataKey: 'NombreProductoUnidadSinPrecio' },
+          { header: 'CANT', dataKey: 'Cantidad' }
+        ],
+        theme: 'plain'
+      }
 
   autoTable(doc, tableConfig)
   doc.setFontSize(10)
@@ -448,7 +452,20 @@ export async function printTicketVenta(dataVenta, options = {}) {
   if (!dataVenta) return null
   try {
     const authUser = useAuthStore.getState()?.user || null
-    const { DetallesVenta, Venta } = mapVentaParaImpresion(dataVenta, authUser, options.empresaInfo)
+    let { empresaInfo, sucursalInfo, turnoInfo } = options
+    if (!empresaInfo || !sucursalInfo || !turnoInfo) {
+      const ctx = await fetchContextoImpresion(authUser)
+      empresaInfo = empresaInfo || ctx.empresaInfo
+      sucursalInfo = sucursalInfo || ctx.sucursalInfo
+      turnoInfo = turnoInfo || ctx.turnoInfo
+    }
+    const { DetallesVenta, Venta } = mapVentaParaImpresion(
+      dataVenta,
+      authUser,
+      empresaInfo,
+      sucursalInfo,
+      turnoInfo
+    )
     return await printTicket(DetallesVenta, Venta, options)
   } catch (err) {
     console.error('Error al generar Ticket PDF:', err)
