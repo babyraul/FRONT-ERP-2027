@@ -2,27 +2,31 @@ import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   DocumentTextIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  CurrencyDollarIcon,
+  PaperAirplaneIcon,
+  EyeIcon,
+  PrinterIcon,
+  DocumentDuplicateIcon,
   ArrowDownTrayIcon,
-  ExclamationTriangleIcon,
-  ClockIcon
+  XCircleIcon,
+  ArrowPathIcon,
+  InformationCircleIcon,
+  ExclamationTriangleIcon
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
-  ActionCell,
   ExportExcelButton,
   RefreshButton,
-  ViewRowButton,
-  PrintRowButton,
-  DuplicateRowButton
+  ToolbarActionButton
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
+import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import VentaDetalleModal from '../../gestionVentas/components/VentaDetalleModal.jsx'
 import { ventaController } from '../../gestionVentas/controllers/ventaController.js'
+import { facturacionController } from '../controllers/facturacion.js'
+import ModalTransmitiendoSunat from '../components/ModalTransmitiendoSunat.jsx'
+import ModalComunicarBaja from '../components/ModalComunicarBaja.jsx'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
@@ -30,28 +34,74 @@ import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
+const BADGE_SUNAT = {
+  ACEPTADO: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+  PENDIENTE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  ANULACION_PENDIENTE: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+  EN_PROCESO: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300',
+  OBSERVADO: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
+  RECHAZADO: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+  ERROR: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300',
+  ANULADO: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
+  NO_APLICA: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+}
+
+const PILL_TIPOS = [
+  { id: '', label: 'Todos SUNAT' },
+  { id: '03', label: 'Boletas' },
+  { id: '01', label: 'Facturas' },
+  { id: '07', label: 'Notas Crédito' },
+  { id: '08', label: 'Notas Débito' }
+]
+
+function getEstadoSunat(doc) {
+  if (doc.estado_sunat) return String(doc.estado_sunat).toUpperCase()
+  if (String(doc.estado || '').toUpperCase() === 'ANULADO' && doc.baja_ticket) return 'ANULADO'
+  return doc.facturado ? 'ACEPTADO' : 'PENDIENTE'
+}
+
+function diasDesdeEmision(fechaEmision) {
+  if (!fechaEmision) return 999
+  const em = new Date(fechaEmision)
+  if (Number.isNaN(em.getTime())) return 999
+  const now = new Date()
+  const emDay = new Date(em.getFullYear(), em.getMonth(), em.getDate())
+  const nowDay = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.floor((nowDay.getTime() - emDay.getTime()) / (1000 * 60 * 60 * 24))
+}
+
+function puedeComunicarBaja(doc) {
+  const est = String(doc.estado || '').toUpperCase()
+  const estSunat = getEstadoSunat(doc)
+  const dias = diasDesdeEmision(doc.fecha_emision)
+  return est === 'EMITIDO' && estSunat === 'ACEPTADO' && !doc.baja_ticket && dias >= 0 && dias <= 3
+}
+
 export default function Facturacion() {
   const navigate = useNavigate()
   const { hasPermission } = usePermission()
 
-  // Control de permisos RBAC para Facturación Electrónica
   const canSeeTotalOnVentas = hasPermission('facturacion.ver_totales') || hasPermission('ventas.ver_totales') || true
   const canSeeTotalColumnVentas = hasPermission('facturacion.ver_columna_total') || hasPermission('ventas.ver_columna_total') || true
-  const canShowPaymentInfo = hasPermission('facturacion.ver_info_pagos') || hasPermission('ventas.ver_info_pagos') || true
+  const canComunicarBajaPerm = hasPermission('facturacion.eliminar') || hasPermission('listventas.anular')
 
   const [documentos, setDocumentos] = useState([])
   const [filteredDocumentos, setFilteredDocumentos] = useState([])
+  const [sunatConfig, setSunatConfig] = useState(null)
+  const [resumenSunat, setResumenSunat] = useState(null)
   const [loading, setLoading] = useState(false)
 
-  // Filtros de fecha (por defecto fecha actual local)
   const [fechaInicio, setFechaInicio] = useState(getTodayStr)
   const [fechaFin, setFechaFin] = useState(getTodayStr)
+  const [filtroTipo, setFiltroTipo] = useState('')
+  const [filtroEstadoSunat, setFiltroEstadoSunat] = useState('')
 
-  // Modal de Detalle
   const [selectedVenta, setSelectedVenta] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Cargar comprobantes electrónicos (Facturas y Boletas)
+  const [txModal, setTxModal] = useState({ open: false, current: 0, total: 1, label: '' })
+  const [bajaModal, setBajaModal] = useState({ open: false, doc: null, loading: false })
+
   const loadDocumentos = useCallback(async () => {
     setLoading(true)
     const params = {
@@ -59,23 +109,32 @@ export default function Facturacion() {
       fecha_fin: fechaFin || undefined
     }
 
-    const res = await ventaController.getVentas(params)
-    if (res.success && Array.isArray(res.data)) {
-      // Filtrar únicamente comprobantes electrónicos de venta (Facturas '01' y Boletas '03')
-      const electronicos = res.data.filter((v) => {
+    const [ventasRes, configRes, resumenRes] = await Promise.all([
+      ventaController.getVentas(params),
+      facturacionController.getEstadoConfiguracionSunat(),
+      facturacionController.getResumenSunat(params)
+    ])
+
+    if (configRes?.success && configRes.data) {
+      setSunatConfig(configRes.data)
+    }
+    if (resumenRes?.success && resumenRes.data) {
+      setResumenSunat(resumenRes.data)
+    }
+
+    if (ventasRes.success && Array.isArray(ventasRes.data)) {
+      const electronicos = ventasRes.data.filter((v) => {
         const tipoComp = String(v.tipo_comprobante_id || '')
         const tipoDoc = String(v.tipo_documento || '').toLowerCase()
         return (
-          tipoComp === '01' ||
-          tipoComp === '03' ||
-          tipoDoc === 'factura' ||
-          tipoDoc === 'boleta'
+          ['01', '03', '07', '08'].includes(tipoComp) ||
+          ['factura', 'boleta', 'nota_credito', 'nota_debito'].includes(tipoDoc)
         )
       })
       setDocumentos(electronicos)
       setFilteredDocumentos(electronicos)
     } else {
-      toast.error('Error al cargar comprobantes', res.message || 'No se pudieron obtener los comprobantes de facturación.')
+      toast.error('Error al cargar comprobantes', ventasRes.message || 'No se pudieron obtener los comprobantes.')
     }
     setLoading(false)
   }, [fechaInicio, fechaFin])
@@ -86,114 +145,100 @@ export default function Facturacion() {
 
   const { isLoading, handleRefresh } = useRefresh(loadDocumentos, loading)
 
-  // Métricas y totales de comprobantes electrónicos
-  const resumen = useMemo(() => {
-    const dataset = filteredDocumentos.length > 0 || documentos.length === 0 ? filteredDocumentos : documentos
-
-    let totalAceptados = 0
-    let totalAnulados = 0
-    let totalMonto = 0
-    let cantidadFacturas = 0
-    let cantidadBoletas = 0
-
-    dataset.forEach((v) => {
-      const estado = String(v.estado || v.estado_venta || '').toUpperCase()
-      const totalNum = Number(v.total || v.total_venta || 0)
-      const tipo = String(v.tipo_documento || '').toLowerCase()
-
-      if (tipo === 'factura' || v.tipo_comprobante_id === '01') {
-        cantidadFacturas++
-      } else {
-        cantidadBoletas++
+  const documentosVisibles = useMemo(() => {
+    return documentos.filter((doc) => {
+      if (filtroTipo && String(doc.tipo_comprobante_id || '') !== filtroTipo) {
+        return false
       }
-
-      if (estado === 'ANULADA' || estado === 'ANULADO') {
-        totalAnulados += totalNum
-      } else {
-        totalAceptados += totalNum
-        totalMonto += totalNum
+      if (filtroEstadoSunat) {
+        const est = getEstadoSunat(doc)
+        if (filtroEstadoSunat === 'PENDIENTE') {
+          return est === 'PENDIENTE' || est === 'EN_PROCESO'
+        }
+        if (filtroEstadoSunat === 'RECHAZADO') {
+          return est === 'RECHAZADO' || est === 'ERROR'
+        }
+        return est === filtroEstadoSunat
       }
+      return true
     })
+  }, [documentos, filtroTipo, filtroEstadoSunat])
 
-    return {
-      totalAceptadosStr: totalAceptados.toFixed(2),
-      totalAnuladosStr: totalAnulados.toFixed(2),
-      totalMontoStr: totalMonto.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      cantidadTotal: dataset.length,
-      cantidadFacturas,
-      cantidadBoletas
+  const pendingSunatDocs = useMemo(() => {
+    return documentos.filter((doc) => {
+      const est = String(doc.estado || '').toUpperCase()
+      const estSunat = getEstadoSunat(doc)
+      return est === 'EMITIDO' && ['PENDIENTE', 'ERROR', 'RECHAZADO'].includes(estSunat)
+    })
+  }, [documentos])
+
+  const kpiResumen = useMemo(() => {
+    if (resumenSunat) {
+      return {
+        total: Number(resumenSunat.total || 0),
+        aceptados: Number(resumenSunat.aceptados || 0),
+        pendientes: Number(resumenSunat.pendientes || 0) + Number(resumenSunat.en_proceso || 0),
+        rechazados: Number(resumenSunat.rechazados || 0) + Number(resumenSunat.error || 0)
+      }
     }
-  }, [filteredDocumentos, documentos])
+    let aceptados = 0
+    let pendientes = 0
+    let rechazados = 0
+    documentos.forEach((d) => {
+      const est = getEstadoSunat(d)
+      if (est === 'ACEPTADO') aceptados++
+      else if (est === 'PENDIENTE' || est === 'EN_PROCESO') pendientes++
+      else if (est === 'RECHAZADO' || est === 'ERROR') rechazados++
+    })
+    return { total: documentos.length, aceptados, pendientes, rechazados }
+  }, [resumenSunat, documentos])
 
-  // Ver Detalle
+  const toggleEstadoFilter = (target) => {
+    setFiltroEstadoSunat((prev) => (prev === target ? '' : target))
+  }
+
   const handleVerDetalle = async (venta) => {
     try {
       const res = await ventaController.getVentaById(venta.id)
-      if (res.success && res.data) {
-        setSelectedVenta(res.data)
-      } else {
-        setSelectedVenta(venta)
-      }
-      setIsModalOpen(true)
+      setSelectedVenta(res.success && res.data ? res.data : venta)
     } catch {
       setSelectedVenta(venta)
-      setIsModalOpen(true)
     }
+    setIsModalOpen(true)
   }
 
-  // Reimprimir Ticket / Comprobante
   const handleReimprimir = async (venta) => {
     try {
       const res = await ventaController.getVentaById(venta.id)
-      const dataCompleta = res.success && res.data ? res.data : venta
-      printTicketVenta(dataCompleta)
-    } catch (err) {
-      console.error('Error al reimprimir comprobante:', err)
+      printTicketVenta(res.success && res.data ? res.data : venta)
+    } catch {
       toast.error('Error al preparar impresión del comprobante')
     }
   }
 
-  // Duplicar comprobante hacia el punto de venta
   const handleDuplicar = async (venta) => {
     try {
       setLoading(true)
       const res = await ventaController.getVentaById(venta.id)
       const ventaData = res.success && res.data ? res.data : venta
-
-      const itemsMapped = (ventaData.items || []).map((it) => {
-        const prodId = it.producto_id
-        const presId = it.presentacion_id || null
-        const uniqueId = presId ? `${prodId}-${presId}` : `${prodId}-base`
-        const nombreProducto = it.producto_nombre || 'PRODUCTO'
-        const nombrePresentacion = it.presentacion_nombre || (presId ? 'PRESENTACIÓN' : 'UNIDAD')
-        const unidadMedidaId = it.unidad_medida_id || 'NIU'
-
-        return {
-          uniqueId,
-          producto_id: prodId,
-          presentacion_id: presId,
-          nombre_producto: nombreProducto,
-          nombre_presentacion: nombrePresentacion,
-          nombre_completo: `${nombreProducto} ${nombrePresentacion} ${unidadMedidaId}`.trim().toUpperCase(),
-          precio: Number(it.precio_unitario || 0),
-          precio_unitario: Number(it.precio_unitario || 0),
-          precio_costo: Number(it.precio_costo || 0),
-          precio_mayor: Number(it.precio_mayor || 0),
-          precio_especial: Number(it.precio_especial || 0),
-          cantidad: Number(it.cantidad || 1),
-          descuento: Number(it.descuento || 0),
-          tarifa: 'menor',
-          stock: 9999,
-          codigo: it.producto_codigo || '',
-          codigo_barra: it.cod_barra || '',
-          unidad_medida_id: unidadMedidaId,
-          unidad_medida: unidadMedidaId,
-          es_facturable: true
-        }
-      })
-
+      const itemsMapped = (ventaData.items || []).map((it) => ({
+        uniqueId: it.presentacion_id ? `${it.producto_id}-${it.presentacion_id}` : `${it.producto_id}-base`,
+        producto_id: it.producto_id,
+        presentacion_id: it.presentacion_id || null,
+        nombre_producto: it.producto_nombre || 'PRODUCTO',
+        nombre_presentacion: it.presentacion_nombre || 'UNIDAD',
+        nombre_completo: `${it.producto_nombre || 'PRODUCTO'} ${it.presentacion_nombre || ''}`.trim().toUpperCase(),
+        precio: Number(it.precio_unitario || 0),
+        precio_unitario: Number(it.precio_unitario || 0),
+        cantidad: Number(it.cantidad || 1),
+        descuento: Number(it.descuento || 0),
+        tarifa: 'menor',
+        stock: 9999,
+        unidad_medida_id: it.unidad_medida_id || 'NIU',
+        unidad_medida: it.unidad_medida_id || 'NIU',
+        es_facturable: true
+      }))
       setLoading(false)
-
       navigate('/vender', {
         state: {
           preventaId: null,
@@ -204,332 +249,284 @@ export default function Facturacion() {
             nombre_razon_social: ventaData.cliente_nombre || 'VARIOS',
             tipo_documento_id: ventaData.cliente_tipo_documento_id || '1'
           },
-          placa: ventaData.placa || '',
           cartItems: itemsMapped
         }
       })
-      toast.success('Comprobante cargado', 'Los productos se han cargado en el punto de venta para duplicar.')
-    } catch (err) {
+    } catch {
       setLoading(false)
-      console.error('Error al duplicar comprobante:', err)
-      toast.error('Error al duplicar', 'No se pudieron recuperar los productos del comprobante.')
+      toast.error('Error al duplicar comprobante')
     }
   }
 
-  // Exportar a Excel
-  const handleExportExcel = () => {
-    const dataset = filteredDocumentos.length > 0 || documentos.length === 0 ? filteredDocumentos : documentos
+  const handleTransmitirIndividual = async (doc) => {
+    const label = `${doc.serie || ''}-${Number(doc.correlativo || 0)}`
+    setTxModal({ open: true, current: 1, total: 1, label })
+    const res = await facturacionController.transmitirSunat(doc.id)
+    setTxModal({ open: false, current: 0, total: 1, label: '' })
 
+    if (res?.modo === 'MODO_INACTIVO') {
+      toast.info('Modo Configuración SUNAT', 'El envío al operador está desactivado. Payload generado en consola.')
+      console.info('[SUNAT MODO_INACTIVO payload]', res.payload_preview)
+      return
+    }
+    if (res?.success) {
+      toast.success('Comprobante transmitido', `${label}: ${res.estado_sunat || 'ACEPTADO'}`)
+      loadDocumentos()
+    } else {
+      toast.error('Error de transmisión SUNAT', res?.message || 'El operador rechazó o no pudo procesar el envío.')
+      loadDocumentos()
+    }
+  }
+
+  const handleEnviarMasivo = async () => {
+    if (pendingSunatDocs.length === 0) return
+    const total = pendingSunatDocs.length
+    for (let i = 0; i < total; i++) {
+      const doc = pendingSunatDocs[i]
+      const label = `${doc.serie || ''}-${Number(doc.correlativo || 0)}`
+      setTxModal({ open: true, current: i + 1, total, label })
+      await facturacionController.transmitirSunat(doc.id)
+      if (i < total - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 300))
+      }
+    }
+    setTxModal({ open: false, current: 0, total: 1, label: '' })
+    toast.success('Envío masivo finalizado', `Se procesaron ${total} comprobantes.`)
+    loadDocumentos()
+  }
+
+  const handleConfirmBaja = async (motivo) => {
+    const doc = bajaModal.doc
+    if (!doc) return
+    setBajaModal((prev) => ({ ...prev, loading: true }))
+    const res = await facturacionController.comunicarBaja(doc.id, motivo)
+    setBajaModal({ open: false, doc: null, loading: false })
+    if (res?.success) {
+      toast.success('Baja comunicada', `Ticket OSE: ${res.ticket || 'Registrado'}`)
+      loadDocumentos()
+    } else {
+      toast.error('Error al comunicar baja', res?.message || 'No se pudo procesar la baja en SUNAT.')
+    }
+  }
+
+  const handleConsultarBaja = async (doc) => {
+    const res = await facturacionController.consultarBaja(doc.id)
+    if (res?.baja_cdr_url) {
+      toast.success('CDR de baja recuperado', `Ticket ${res.ticket}`)
+      loadDocumentos()
+    } else {
+      toast.info('Ticket en proceso', res?.message || 'El CDR de baja aún no está disponible.')
+    }
+  }
+
+  const handleExportExcel = () => {
+    const dataset = filteredDocumentos.length > 0 || documentosVisibles.length === 0 ? filteredDocumentos : documentosVisibles
     if (dataset.length === 0) {
       toast.error('No hay comprobantes electrónicos para exportar')
       return
     }
-
-    const data = dataset.map((v) => {
-      let tiposPagoExcel = ''
-      let montosPagoExcel = ''
-
-      if (canShowPaymentInfo) {
-        if (v.tipos_pago) {
-          tiposPagoExcel = v.tipos_pago.split(',').map((t) => t.trim()).join(' - ')
-        } else {
-          tiposPagoExcel = 'Efectivo'
-        }
-
-        if (v.montos_pago) {
-          montosPagoExcel = v.montos_pago.split(',').map((m) => `S/ ${parseFloat(m.trim()).toFixed(2)}`).join(' - ')
-        } else {
-          montosPagoExcel = `S/ ${Number(v.total || v.total_venta || 0).toFixed(2)}`
-        }
-      }
-
-      return {
-        'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
-        'Tipo Comprobante': (v.tipo_documento || v.tipo || '').toUpperCase(),
-        'Serie': v.serie || '',
-        'Número': v.correlativo ? String(v.correlativo).padStart(8, '0') : '',
-        'Doc. Cliente': v.cliente_numero_documento || '',
-        'Razón Social / Cliente': v.cliente_nombre || 'VARIOS',
-        'Estado': (v.estado || 'EMITIDO').toUpperCase(),
-        'Estado SUNAT': v.observacion_sunat || (v.facturado ? 'ACEPTADO' : 'PENDIENTE'),
-        'Medios de Pago': tiposPagoExcel,
-        'Montos de Pago': montosPagoExcel,
-        'Modalidad': v.modalidad_pago || (v.tipo_pago_id === '2' ? 'Crédito' : 'Contado'),
-        'Gravadas': Number(v.gravadas || 0).toFixed(2),
-        'Exoneradas': Number(v.exoneradas || 0).toFixed(2),
-        'Inafectas': Number(v.inafectas || 0).toFixed(2),
-        'IGV': Number(v.igv || 0).toFixed(2),
-        'Descuento': Number(v.descuento || 0).toFixed(2),
-        'Total': canSeeTotalColumnVentas ? Number(v.total || v.total_venta || 0).toFixed(2) : '',
-        'Moneda': v.moneda || 'PEN'
-      }
-    })
-
+    const data = dataset.map((v) => ({
+      'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
+      'Tipo Comprobante': (v.tipo_documento || v.tipo_comprobante_id || '').toUpperCase(),
+      'Serie': v.serie || '',
+      'Número': v.correlativo ? String(v.correlativo).padStart(8, '0') : '',
+      'Doc. Cliente': v.cliente_numero_documento || '',
+      'Razón Social / Cliente': v.cliente_nombre || 'VARIOS',
+      'Estado': (v.estado || 'EMITIDO').toUpperCase(),
+      'Estado SUNAT': getEstadoSunat(v),
+      'Mensaje SUNAT': v.observacion_sunat || '',
+      'Total': canSeeTotalColumnVentas ? Number(v.total || v.total_venta || 0).toFixed(2) : '',
+      'Moneda': v.moneda || 'PEN'
+    }))
     exportToExcel(data, `Facturacion_Electronica_${fechaInicio}_al_${fechaFin}`, 'Facturacion')
   }
 
-  // Columnas para DataTable
-  const columns = useMemo(() => {
-    const cols = [
-      {
-        id: 'acciones',
-        header: 'Acciones',
-        cell: ({ row }) => {
-          const v = row.original
-          const rowIndex = row.index
+  const columns = useMemo(() => [
+    {
+      id: 'acciones',
+      header: 'Acciones',
+      cell: ({ row }) => {
+        const v = row.original
+        const estComercial = String(v.estado || '').toUpperCase()
+        const estSunat = getEstadoSunat(v)
+        const puedeEnviar = estComercial === 'EMITIDO' && !['ACEPTADO', 'ANULADO', 'ANULACION_PENDIENTE'].includes(estSunat)
 
-          let showReimprimir = true
-          let showDetalle = canSeeTotalColumnVentas
-
-          if (!canSeeTotalColumnVentas) {
-            const fechaV = v.fecha_emision ? toDateStr(new Date(v.fecha_emision)) : ''
-            const hoy = getTodayStr()
-            showReimprimir = (fechaV === hoy) && (rowIndex < 3)
-          }
-
-          return (
-            <ActionCell>
-              {showReimprimir && (
-                <PrintRowButton
-                  onClick={() => handleReimprimir(v)}
-                  title="Reimprimir Comprobante"
-                />
-              )}
-              {showDetalle && (
-                <ViewRowButton
-                  onClick={() => handleVerDetalle(v)}
-                  title="Ver detalle del comprobante"
-                />
-              )}
-              <DuplicateRowButton
-                onClick={() => handleDuplicar(v)}
-                title="Duplicar a Pre-Venta"
-              />
-            </ActionCell>
-          )
-        },
-        enableColumnFilter: false,
-        enableSorting: false
+        return (
+          <RowActionMenu
+            title="Opciones"
+            menuTitle={`${v.serie || ''}-${Number(v.correlativo || 0)}`}
+            items={[
+              {
+                label: 'Enviar a operador',
+                icon: PaperAirplaneIcon,
+                tone: 'teal',
+                visible: puedeEnviar,
+                onClick: () => handleTransmitirIndividual(v)
+              },
+              {
+                label: 'Ver detalle',
+                icon: EyeIcon,
+                tone: 'blue',
+                onClick: () => handleVerDetalle(v)
+              },
+              {
+                label: 'Reimprimir',
+                icon: PrinterIcon,
+                tone: 'blue',
+                onClick: () => handleReimprimir(v)
+              },
+              {
+                label: 'Duplicar a Pre-Venta',
+                icon: DocumentDuplicateIcon,
+                tone: 'amber',
+                onClick: () => handleDuplicar(v)
+              },
+              {
+                label: 'Descargar XML',
+                icon: ArrowDownTrayIcon,
+                tone: 'emerald',
+                visible: estSunat === 'ACEPTADO' && Boolean(v.xml_url),
+                onClick: () => window.open(v.xml_url, '_blank', 'noopener,noreferrer')
+              },
+              {
+                label: 'Descargar CDR',
+                icon: ArrowDownTrayIcon,
+                tone: 'emerald',
+                visible: estSunat === 'ACEPTADO' && Boolean(v.cdr_url),
+                onClick: () => window.open(v.cdr_url, '_blank', 'noopener,noreferrer')
+              },
+              {
+                label: 'Consultar CDR Baja',
+                icon: ArrowPathIcon,
+                tone: 'amber',
+                visible: Boolean(v.baja_ticket) && !v.baja_cdr_url,
+                onClick: () => handleConsultarBaja(v)
+              },
+              {
+                label: 'Comunicación de Baja',
+                icon: XCircleIcon,
+                tone: 'rose',
+                visible: canComunicarBajaPerm && puedeComunicarBaja(v),
+                onClick: () => setBajaModal({ open: true, doc: v, loading: false })
+              }
+            ]}
+          />
+        )
       },
-      {
-        id: 'estado_sunat',
-        header: 'Estado SUNAT',
-        cell: ({ row }) => {
-          const obs = row.original.observacion_sunat || ''
-          const facturado = row.original.facturado
-          const esAnulado = String(row.original.estado || '').toUpperCase().includes('ANULAD')
-
-          if (esAnulado) {
-            return (
-              <div className="flex justify-center">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                  <XCircleIcon className="h-3 w-3" /> Anulado
-                </span>
-              </div>
-            )
-          }
-
-          if (obs.toLowerCase().includes('rechazad')) {
-            return (
-              <div className="flex justify-center" title={obs}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400">
-                  <ExclamationTriangleIcon className="h-3 w-3" /> Rechazado
-                </span>
-              </div>
-            )
-          }
-
-          if (obs.toLowerCase().includes('observad')) {
-            return (
-              <div className="flex justify-center" title={obs}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-                  <ExclamationTriangleIcon className="h-3 w-3" /> Observado
-                </span>
-              </div>
-            )
-          }
-
-          if (facturado) {
-            return (
-              <div className="flex justify-center" title={obs || 'Comprobante aceptado por SUNAT'}>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400">
-                  <CheckCircleIcon className="h-3 w-3" /> Aceptado
-                </span>
-              </div>
-            )
-          }
-
-          return (
-            <div className="flex justify-center" title="Pendiente de sincronización SUNAT">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                <ClockIcon className="h-3 w-3" /> Pendiente
-              </span>
-            </div>
-          )
-        },
-        size: 120
-      },
-      {
-        id: 'serieCorrelativo',
-        accessorFn: (row) => {
-          const serie = row.serie ? String(row.serie).toUpperCase() : ''
-          const correlativo = row.correlativo
-            ? String(row.correlativo).padStart(8, '0')
-            : ''
-          return serie && correlativo ? `${serie}-${correlativo}` : serie || correlativo || ''
-        },
-        header: 'Serie / Correlativo',
-        filterFn: (row, columnId, filterValue) => {
-          if (!filterValue) return true
-          const filtros = filterValue.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-          if (filtros.length === 0) return true
-          const rowValue = String(row.getValue(columnId) || '').toLowerCase()
-          return filtros.some((f) => rowValue.includes(f))
-        },
-        cell: ({ row }) => {
-          const serie = row.original.serie ? String(row.original.serie).toUpperCase() : ''
-          const correlativo = row.original.correlativo
-            ? String(row.original.correlativo).padStart(8, '0')
-            : ''
-
-          if (!serie && !correlativo) {
-            return <span className=" text-xs text-slate-400 text-center block">-</span>
-          }
-
-          return (
-            <span className=" text-xs text-slate-800 dark:text-slate-200 text-center block whitespace-nowrap">
-              {serie && <span className="font-semibold">{serie}</span>}
-              {serie && correlativo && <span className="text-slate-400 font-bold mx-0.5">-</span>}
-              {correlativo && <span className="font-semibold">{correlativo}</span>}
+      size: 70
+    },
+    {
+      id: 'estado_sunat',
+      header: 'SUNAT',
+      cell: ({ row }) => {
+        const estSunat = getEstadoSunat(row.original)
+        const badgeClass = BADGE_SUNAT[estSunat] || BADGE_SUNAT.PENDIENTE
+        return (
+          <div className="space-y-1">
+            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass}`}>
+              {estSunat}
             </span>
-          )
-        },
-        size: 150
-      },
-      {
-        accessorKey: 'cliente_nombre',
-        header: 'Cliente / Receptor',
-        cell: ({ row }) => (
-          <div className="flex flex-col min-w-0">
-            <span
-              className="font-semibold text-xs text-slate-800 dark:text-slate-100 truncate"
-              title={row.original.cliente_nombre}
-            >
-              {row.original.cliente_nombre || 'VARIOS'}
-            </span>
-            {row.original.cliente_numero_documento && (
-              <span className="text-[11px] text-slate-600">
-                {row.original.cliente_numero_documento}
-              </span>
+            {row.original.codigo_respuesta_sunat && (
+              <p className="text-[10px] text-slate-400">Cód. {row.original.codigo_respuesta_sunat}</p>
             )}
           </div>
-        ),
-        size: 220
+        )
       },
-      {
-        accessorKey: 'fecha_emision',
-        header: 'Fecha Emisión',
-        cell: ({ row }) => {
-          const fechaVal = row.original.fecha_emision || row.original.created_at
-          if (!fechaVal) return <span className="text-slate-400">-</span>
-          return (
-            <span className="text-xs  text-slate-700 dark:text-slate-300 whitespace-nowrap block text-center">
-              {formatearFechaHora(fechaVal)}
-            </span>
-          )
-        },
-        size: 165
-      }
-    ]
-
-    // Columna Total
-    if (canSeeTotalColumnVentas) {
-      cols.push({
-        accessorKey: 'total',
-        header: 'Total',
-        cell: ({ row }) => {
-          const val = Number(row.original.total || row.original.total_venta || 0)
-          return (
-            <div className="text-right  text-xs font-bold text-slate-900 dark:text-white whitespace-nowrap px-1">
-              S/ {val.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-          )
-        },
-        size: 130
-      })
+      size: 120
+    },
+    {
+      id: 'comprobante',
+      header: 'Comprobante',
+      cell: ({ row }) => {
+        const v = row.original
+        return (
+          <div>
+            <button
+              type="button"
+              onClick={() => handleVerDetalle(v)}
+              className="font-semibold text-[#01a59c] hover:underline text-xs"
+            >
+              {v.serie || ''}-{Number(v.correlativo || 0)}
+            </button>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 uppercase">
+              {v.tipo_documento || v.tipo_comprobante_id}
+            </p>
+          </div>
+        )
+      },
+      size: 130
+    },
+    {
+      accessorKey: 'fecha_emision',
+      header: 'Emisión',
+      cell: ({ row }) => (
+        <span className="text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+          {formatearFechaHora(row.original.fecha_emision || row.original.created_at, '—')}
+        </span>
+      ),
+      size: 150
+    },
+    {
+      id: 'cliente',
+      header: 'Cliente / RUC',
+      cell: ({ row }) => {
+        const v = row.original
+        return (
+          <div className="max-w-[240px] truncate">
+            <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+              {v.cliente_nombre || 'CLIENTES VARIOS'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {v.cliente_numero_documento || '99999999'}
+            </p>
+          </div>
+        )
+      },
+      size: 220
+    },
+    {
+      id: 'total',
+      header: 'Total',
+      cell: ({ row }) => {
+        if (!canSeeTotalColumnVentas) return <span className="text-xs text-slate-400">••••</span>
+        const v = row.original
+        return (
+          <div className="text-right font-semibold text-xs text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap">
+            {v.moneda || 'PEN'} {Number(v.total || v.total_venta || 0).toFixed(2)}
+          </div>
+        )
+      },
+      size: 110
+    },
+    {
+      id: 'respuesta',
+      header: 'Respuesta OSE',
+      cell: ({ row }) => {
+        const v = row.original
+        return (
+          <div className="text-xs text-slate-600 dark:text-slate-300 max-w-[240px]">
+            <p className="truncate">{v.observacion_sunat || 'Pendiente de transmisión'}</p>
+            <p className="text-[10px] text-slate-400">Intentos: {v.intentos_envio || 0}</p>
+          </div>
+        )
+      },
+      size: 220
     }
+  ], [canSeeTotalColumnVentas, canComunicarBajaPerm])
 
-    cols.push(
-      {
-        accessorKey: 'modalidad_pago',
-        header: 'Modalidad',
-        cell: ({ row }) => (
-          <span className="text-xs text-slate-700 dark:text-slate-300 block text-center whitespace-nowrap">
-            {row.original.modalidad_pago || (row.original.tipo_pago_id === '2' ? 'Crédito' : 'Contado')}
-          </span>
-        ),
-        size: 110
-      },
-      {
-        accessorKey: 'gravadas',
-        header: 'Gravadas',
-        cell: ({ row }) => (
-          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            {Number(row.original.gravadas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        ),
-        size: 100
-      },
-      {
-        accessorKey: 'igv',
-        header: 'IGV',
-        cell: ({ row }) => (
-          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            {Number(row.original.igv || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        ),
-        size: 90
-      },
-      {
-        accessorKey: 'exoneradas',
-        header: 'Exoneradas',
-        cell: ({ row }) => (
-          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            {Number(row.original.exoneradas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        ),
-        size: 100
-      },
-      {
-        accessorKey: 'inafectas',
-        header: 'Inafectas',
-        cell: ({ row }) => (
-          <div className="text-right  text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            {Number(row.original.inafectas || 0).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-        ),
-        size: 100
-      }
-    )
-
-    return cols
-  }, [canSeeTotalColumnVentas])
-
-  // Resaltado de filas anuladas
   const getRowClassName = useCallback((rowData) => {
-    const est = String(rowData.estado || rowData.estado_venta || '').toUpperCase()
+    const est = String(rowData.estado || '').toUpperCase()
     if (est === 'ANULADA' || est === 'ANULADO') {
-      return 'bg-[#ffcccc] dark:bg-rose-950/40 text-rose-950 dark:text-rose-200 hover:bg-[#ffb3b3] dark:hover:bg-rose-950/60 font-medium'
+      return 'bg-[#ffcccc] dark:bg-rose-950/40 text-rose-950 dark:text-rose-200 font-medium'
     }
     return ''
   }, [])
 
   return (
-    <div className="space-y-6 p-6">
-      {/* ── ENCABEZADO Y FILTROS GLOBALES (PageHeader) ── */}
+    <div className="space-y-5 p-6">
       <PageHeader
         title="Facturación Electrónica"
-        subtitle="Emisión y seguimiento de comprobantes tributarios (Facturas y Boletas) ante SUNAT"
+        subtitle="Transmisión, seguimiento y bajas de comprobantes ante SUNAT / OSE"
         icon={DocumentTextIcon}
         dateRange={{
           from: fechaInicio,
@@ -541,6 +538,15 @@ export default function Facturacion() {
         }}
         actions={
           <>
+            {sunatConfig?.envio_habilitado && pendingSunatDocs.length > 0 && (
+              <ToolbarActionButton
+                onClick={handleEnviarMasivo}
+                icon={PaperAirplaneIcon}
+                label={`Enviar a operador (${pendingSunatDocs.length})`}
+                variant="secondary"
+                disabled={isLoading}
+              />
+            )}
             <RefreshButton
               onClick={handleRefresh}
               loading={isLoading}
@@ -549,7 +555,7 @@ export default function Facturacion() {
             {canSeeTotalOnVentas && (
               <ExportExcelButton
                 onClick={handleExportExcel}
-                disabled={isLoading || documentos.length === 0}
+                disabled={isLoading || documentosVisibles.length === 0}
                 label="Excel"
                 title="Descargar reporte de Facturación Electrónica en EXCEL"
               />
@@ -558,24 +564,79 @@ export default function Facturacion() {
         }
       />
 
-      {/* ── TARJETAS DE RESUMEN TRIBUTARIO Y TOTALES ── */}
+      {sunatConfig?.modo_devops && sunatConfig?.envio_habilitado && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 dark:border-blue-800/60 dark:bg-blue-950/30 px-4 py-2.5 text-xs text-blue-800 dark:text-blue-200">
+          <div className="flex items-center gap-2">
+            <InformationCircleIcon className="h-4 w-4 shrink-0" />
+            <span>
+              <strong>Puente DevOps SUNAT Activo</strong> — Emisor demo: {sunatConfig.perfil_devops?.ruc} ({sunatConfig.perfil_devops?.razon_social || 'DevOps'})
+            </span>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 font-semibold">
+            {sunatConfig.envio_automatico_activo ? 'Envío Automático' : 'Envío Manual'}
+          </span>
+        </div>
+      )}
+
+      {sunatConfig && !sunatConfig.envio_habilitado && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 dark:border-amber-800/60 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+          <ExclamationTriangleIcon className="h-4 w-4 shrink-0" />
+          <span>
+            <strong>Modo Configuración SUNAT</strong> — El envío real al operador OSE está desactivado.
+          </span>
+        </div>
+      )}
+
       {canSeeTotalOnVentas && (
         <KpiSummary
           items={[
-            { label: 'Total Aceptados', value: resumen.totalAceptadosStr, prefix: 'S/', tone: 'default' },
-            { label: 'Total Anulados', value: resumen.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
-            { label: 'Total Emitido', value: resumen.totalMontoStr, prefix: 'S/', tone: 'teal' },
             {
-              label: 'Documentos',
-              value: resumen.cantidadTotal,
-              sub: `${resumen.cantidadFacturas} Fact. · ${resumen.cantidadBoletas} Bol.`,
-              tone: 'muted'
+              label: 'Total SUNAT',
+              value: kpiResumen.total,
+              tone: 'default',
+              active: filtroEstadoSunat === '',
+              onClick: () => toggleEstadoFilter('')
+            },
+            {
+              label: 'Aceptados',
+              value: kpiResumen.aceptados,
+              tone: 'teal',
+              active: filtroEstadoSunat === 'ACEPTADO',
+              onClick: () => toggleEstadoFilter('ACEPTADO')
+            },
+            {
+              label: 'Pendientes',
+              value: kpiResumen.pendientes,
+              tone: 'muted',
+              active: filtroEstadoSunat === 'PENDIENTE',
+              onClick: () => toggleEstadoFilter('PENDIENTE')
+            },
+            {
+              label: 'Rechazados / Error',
+              value: kpiResumen.rechazados,
+              tone: 'danger',
+              active: filtroEstadoSunat === 'RECHAZADO',
+              onClick: () => toggleEstadoFilter('RECHAZADO')
             }
           ]}
         />
       )}
 
-      {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
+      <div className="flex flex-wrap items-center gap-2">
+        {PILL_TIPOS.map((pill) => {
+          const active = filtroTipo === pill.id
+          return (
+            <ToolbarActionButton
+              key={pill.label}
+              label={pill.label}
+              variant={active ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => setFiltroTipo(pill.id)}
+            />
+          )
+        })}
+      </div>
+
       {isModalOpen ? (
         <VentaDetalleModal
           isOpen={isModalOpen}
@@ -588,7 +649,7 @@ export default function Facturacion() {
         />
       ) : (
         <DataTable
-          data={documentos}
+          data={documentosVisibles}
           columns={columns}
           pagination={true}
           loading={isLoading}
@@ -596,6 +657,22 @@ export default function Facturacion() {
           onFilteredData={setFilteredDocumentos}
         />
       )}
+
+      <ModalTransmitiendoSunat
+        isOpen={txModal.open}
+        onClose={() => {}}
+        current={txModal.current}
+        total={txModal.total}
+        currentLabel={txModal.label}
+      />
+
+      <ModalComunicarBaja
+        isOpen={bajaModal.open}
+        onClose={() => setBajaModal({ open: false, doc: null, loading: false })}
+        documento={bajaModal.doc}
+        onConfirm={handleConfirmBaja}
+        isLoading={bajaModal.loading}
+      />
     </div>
   )
 }
