@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowsPointingOutIcon,
   ArrowsPointingInIcon,
@@ -10,8 +10,15 @@ import {
 import { productoController } from '../controllers/producto.js'
 import { formatCurrency } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
-import { RefreshButton } from '../../../components/ui/ActionButtons.jsx'
-import ListSkeleton from '../../../components/ui/ListSkeleton.jsx'
+import {
+  RefreshButton,
+  ToolbarActionButton,
+  SearchButton,
+  ActionCell,
+  ViewRowButton
+} from '../../../components/ui/ActionButtons.jsx'
+import { DataTable } from '../../../components/ui/DataTable.jsx'
+import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export default function ConsultadorPrecios() {
@@ -113,69 +120,105 @@ export default function ConsultadorPrecios() {
     }
   }
 
+  const seleccionarDestacado = (item) => {
+    setResultados([item])
+    setHasSearched(true)
+    programarAutoLimpieza()
+    focusInput()
+  }
+
+  const columns = useMemo(() => [
+    {
+      accessorKey: 'producto_codigo',
+      header: 'Código',
+      cell: ({ getValue }) => (
+        <span className="text-slate-500">{getValue() || '—'}</span>
+      )
+    },
+    {
+      accessorKey: 'producto_nombre',
+      header: 'Producto',
+      cell: ({ getValue }) => (
+        <span className="font-bold text-slate-800 dark:text-white">{getValue()}</span>
+      )
+    },
+    {
+      accessorKey: 'presentacion_nombre',
+      header: 'Presentación',
+      cell: ({ row }) => (
+        <span className="text-slate-600 dark:text-slate-300">
+          {row.original.presentacion_nombre} ({row.original.unidad_medida_id} x{row.original.multiplica_por})
+        </span>
+      )
+    },
+    {
+      accessorKey: 'cod_barra',
+      header: 'Cód. Barras',
+      cell: ({ getValue }) => (
+        <span className="text-slate-500">{getValue() || '—'}</span>
+      )
+    },
+    {
+      accessorKey: 'precio_venta',
+      header: 'P. Venta',
+      meta: { cellClassName: 'text-right' },
+      cell: ({ getValue }) => (
+        <span className="font-black text-emerald-600 dark:text-emerald-400">
+          {formatCurrency(Number(getValue() || 0))}
+        </span>
+      )
+    },
+    {
+      id: 'acciones',
+      header: 'Acciones',
+      enableColumnFilter: false,
+      cell: ({ row }) => (
+        <ActionCell>
+          <ViewRowButton
+            title="Ver precio destacado"
+            onClick={() => seleccionarDestacado(row.original)}
+          />
+        </ActionCell>
+      )
+    }
+  ], [])
+
   const destacado = hasSearched ? (resultados[0] || null) : null
   const tablaItems = hasSearched ? resultados.slice(1) : catalogo
 
   return (
     <div
       ref={containerRef}
-      className={`min-h-[calc(100vh-5rem)] flex flex-col gap-5 p-6 ${isFullscreen ? 'bg-slate-100 dark:bg-slate-950 overflow-y-auto' : ''
+      className={`space-y-6 p-6${isFullscreen ? 'bg-slate-100 dark:bg-slate-950 overflow-y-auto' : ''
         }`}
     >
       {/* Barra superior */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-[#01a59c]/15 text-[#01a59c] flex items-center justify-center">
-              <QrCodeIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-extrabold text-slate-800 dark:text-white leading-tight">
-                Lista y Consultador de Precios
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Escanea el código de barras o consulta la lista completa de productos ({catalogo.length})
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <RefreshButton onClick={handleRefresh} loading={isLoading} title="Recargar lista de precios" />
-
-          <button
-            type="button"
-            onClick={() => {
-              setAutoLimpiar((v) => !v)
-              focusInput()
-            }}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border transition-colors cursor-pointer ${autoLimpiar
-              ? 'border-teal-300 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-[#01a59c]'
-              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500'
-              }`}
-            title="Vuelve a la lista general automáticamente después de 6 segundos"
-          >
-            <ClockIcon className="h-4 w-4" />
-            Auto-limpiar (6s): {autoLimpiar ? 'ON' : 'OFF'}
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            {isFullscreen ? (
-              <>
-                <ArrowsPointingInIcon className="h-4 w-4" /> Salir Tótem
-              </>
-            ) : (
-              <>
-                <ArrowsPointingOutIcon className="h-4 w-4" /> Modo Tótem
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Lista y Consultador de Precios"
+        subtitle={`Escanea el código de barras o consulta la lista completa de productos (${catalogo.length})`}
+        actions={
+          <>
+            <RefreshButton onClick={handleRefresh} loading={isLoading} title="Recargar lista de precios" />
+            <ToolbarActionButton
+              type="button"
+              icon={ClockIcon}
+              variant={autoLimpiar ? 'primary' : 'secondary'}
+              onClick={() => {
+                setAutoLimpiar((v) => !v)
+                focusInput()
+              }}
+              title="Vuelve a la lista general automáticamente después de 6 segundos"
+              label={`Auto-limpiar (6s): ${autoLimpiar ? 'ON' : 'OFF'}`}
+            />
+            <ToolbarActionButton
+              type="button"
+              icon={isFullscreen ? ArrowsPointingInIcon : ArrowsPointingOutIcon}
+              onClick={toggleFullscreen}
+              label={isFullscreen ? 'Salir Tótem' : 'Modo Tótem'}
+            />
+          </>
+        }
+      />
 
       {/* Buscador principal */}
       <form onSubmit={handleSubmit} className="glass-card rounded-3xl p-4 border border-white/70 dark:border-slate-800/80">
@@ -193,26 +236,24 @@ export default function ConsultadorPrecios() {
             />
           </div>
           {hasSearched && (
-            <button
+            <ToolbarActionButton
               type="button"
+              label="Ver Todos"
+              className="shrink-0"
               onClick={() => {
                 setResultados([])
                 setHasSearched(false)
                 setQuery('')
                 focusInput()
               }}
-              className="px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold text-xs uppercase tracking-wider hover:bg-slate-50 cursor-pointer shrink-0"
-            >
-              Ver Todos
-            </button>
+            />
           )}
-          <button
+          <SearchButton
             type="submit"
-            disabled={loading}
-            className="px-6 py-3 rounded-2xl bg-[#01a59c] hover:bg-[#018f87] disabled:opacity-50 text-white font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer shrink-0"
-          >
-            {loading ? 'Buscando...' : 'Consultar'}
-          </button>
+            loading={loading}
+            label={loading ? 'Buscando...' : 'Consultar'}
+            title="Consultar precio"
+          />
         </div>
       </form>
 
@@ -291,71 +332,17 @@ export default function ConsultadorPrecios() {
       )}
 
       {/* Tabla completa de productos / coincidencias adicionales */}
-      {(isLoading || tablaItems.length > 0) ? (
-        <div className="table-container">
-          <div className="overflow-x-auto max-h-[65vh] overflow-y-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead className="table-thead">
-                <tr>
-                  <th className="px-4 py-3">Código</th>
-                  <th className="px-4 py-3">Producto</th>
-                  <th className="px-4 py-3">Presentación</th>
-                  <th className="px-4 py-3">Cód. Barras</th>
-                  <th className="px-4 py-3 text-right">P. Venta</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={5} className="p-4">
-                      <ListSkeleton rows={5} />
-                    </td>
-                  </tr>
-                ) : (
-                  tablaItems.map((item) => (
-                    <tr
-                      key={item.presentacion_id}
-                      onClick={() => {
-                        setResultados([item])
-                        setHasSearched(true)
-                        programarAutoLimpieza()
-                        focusInput()
-                      }}
-                      className="hover:bg-blue-50/40 dark:hover:bg-blue-900/10 cursor-pointer transition-colors"
-                    >
-                      <td className="px-4 py-2.5  text-slate-500">
-                        {item.producto_codigo || '—'}
-                      </td>
-                      <td className="px-4 py-2.5 font-bold text-slate-800 dark:text-white">
-                        {item.producto_nombre}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
-                        {item.presentacion_nombre} ({item.unidad_medida_id} x{item.multiplica_por})
-                      </td>
-                      <td className="px-4 py-2.5  text-slate-500">
-                        {item.cod_barra || '—'}
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-black  text-emerald-600 dark:text-emerald-400">
-                        {formatCurrency(Number(item.precio_venta || 0))}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : !hasSearched && (
-        <div className="glass-card rounded-3xl p-8 text-center border border-white/70 dark:border-slate-800/80">
-          <TagIcon className="h-10 w-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-          <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-            No hay productos disponibles en la lista de precios
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            Registra productos activos para consultar sus precios aquí.
-          </p>
-        </div>
-      )}
+      <DataTable
+        data={tablaItems}
+        columns={columns}
+        loading={isLoading}
+        getRowId={(row) => String(row.presentacion_id)}
+        emptyMessage={
+          hasSearched
+            ? 'No hay coincidencias adicionales.'
+            : 'No hay productos disponibles en la lista de precios.'
+        }
+      />
     </div>
   )
 }
