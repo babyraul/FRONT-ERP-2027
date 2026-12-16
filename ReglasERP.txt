@@ -510,11 +510,19 @@
 //      `compra` o por un `movimiento_almacen` de ingreso vive exclusivamente en
 //      `cuentas_por_pagar` (cabecera) y `cuentas_por_pagar_detalle` (cuotas y
 //      amortizaciones). Rige exclusividad estricta de origen:
-//      - Flujo con Compra (`compra` -> `movimiento_almacen`): La obligación se
-//        crea una sola vez al registrar la `compra` (`compra_id` presente,
-//        `movimiento_almacen_id = NULL`). Al vincular o generar un
-//        `movimiento_almacen` con `id_compra`, el almacén NO solicita método de
-//        pago, NO pide cuotas y NO crea otra cuenta por pagar.
+//      - Flujo con Compra (`compra` -> `movimiento_almacen`): El registro inicial
+//        (`POST /api/compras`) crea la compra en estado `'PENDIENTE'`
+//        (`estado_pago = 'PENDIENTE'`, `estado_recepcion = 'PENDIENTE'`)
+//        registrando `fecha_registro` (fecha y hora del servidor en el ERP,
+//        usada para los filtros de rango del listado mientras `fecha_emision`
+//        conserva la fecha del comprobante SUNAT) sin procesar pagos ni mover
+//        tesorería. Luego, al procesar la compra
+//        (`POST /api/compras/:id/procesar`), pasa a `'ACEPTADO'`, aplica
+//        tesorería (si es Contado `'12'`) y crea una única obligación en
+//        `cuentas_por_pagar` (`compra_id` presente, `movimiento_almacen_id =
+//        NULL`; Contado `'PAGADO'` o Crédito `'PENDIENTE'`). Al vincular o
+//        generar un `movimiento_almacen` con `id_compra`, el almacén NO solicita
+//        método de pago, NO pide cuotas y NO crea otra cuenta por pagar.
 //      - Flujo directo de Almacén (sin `id_compra`): La obligación se crea al
 //        procesar el `movimiento_almacen` de ingreso (`movimiento_almacen_id`
 //        presente, `compra_id = NULL`).
@@ -526,7 +534,7 @@
 //      El módulo de Compras está protegido por `empresa_modulos` (`LISTCOMPRAS`) y
 //      permisos RBAC (`listcompras.ver`, `listcompras.crear`, `listcompras.editar`,
 //      `listcompras.anular`, `listcompras.pagar`, `listcompras.sire_sync`,
-//      `listcompras.recepcionar`).
+//      `listcompras.recepcionar`, `listcompras.inserta_p_venta` / `INSERTA_P_VENTA`).
 //      - Si `compras` está activo para la empresa: `movimiento_almacen` permite
 //        vincular compras pendientes o generarse desde una compra en 1 clic,
 //        heredando proveedor, documento, ítems y condición financiera sin
@@ -617,8 +625,9 @@
 // R74. Ciclo de Vida, Bloqueo de Anulación y Notas de Crédito (`07`):
 //      Ninguna `compra` ni `cuentas_por_pagar` se elimina físicamente (`R46`).
 //      - PERMITIDO: Editar o anular (`estado = 'ANULADO'`) una compra **únicamente**
-//        mientras `estado_recepcion = 'PENDIENTE'` y `cuentas_por_pagar.monto_pagado = 0`
-//        (anulando en cascada su `cuentas_por_pagar`).
+//        mientras `estado = 'PENDIENTE'` (sin procesar) o `estado = 'ACEPTADO'`
+//        con `estado_recepcion = 'PENDIENTE'` y `cuentas_por_pagar.monto_pagado = 0`
+//        (anulando en cascada su `cuentas_por_pagar` si existiera).
 //      - BLOQUEADO (`HTTP 409`): Editar montos/ítems o anular directamente una
 //        compra que ya tenga ingresos procesados en almacén (`PARCIAL`/`RECIBIDO`)
 //        o pagos confirmados (`monto_pagado > 0`). En ese caso debe emitirse una

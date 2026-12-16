@@ -1871,6 +1871,7 @@ Table compra {
   id_moneda varchar(3) [default: `'PEN'`]
   correlativo varchar(20) [not null]
   fecha_emision date [not null]
+  fecha_registro timestamp [not null, default: `now()`, note: 'Fecha y hora de registro en el ERP; usada para los filtros de fecha del listado']
   fecha_vencimiento date
   tipo_cambio bigint [default: 1]
   subtotal bigint [not null, default: 0]

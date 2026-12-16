@@ -1,12 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
 import {
   DocumentArrowUpIcon,
-  PlusIcon,
   TrashIcon,
-  BuildingLibraryIcon,
+  CheckBadgeIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
+import ProveedorSearchInput from './ProveedorSearchInput.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import { proveedorController } from '../../proveedores/controllers/proveedor.js'
 import { productoController } from '../../productos/controllers/producto.js'
@@ -14,7 +15,6 @@ import tablasFijasService from '../../../utils/tablasFijas.js'
 import { parseSunatXmlUbl } from '../utils/xmlUblParser.js'
 import {
   calcularTotalesVenta,
-  calcularCronogramaCredito,
   getFechaLimaIso,
 } from '../../../utils/Operaciones.js'
 import { usePermission } from '../../../hooks/usePermission.js'
@@ -22,6 +22,9 @@ import { toast } from '../../../utils/toast.js'
 
 const inputCls =
   'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none transition-all'
+
+const compactInputCls =
+  'w-full px-2.5 py-1.5 bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 focus:bg-white dark:focus:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-[#01a59c] rounded-lg text-xs font-semibold text-slate-900 dark:text-white outline-none transition-all'
 
 const DEFAULT_AFECTACIONES = [
   { value: '10', label: '10 - Gravado Oneroso (18%)' },
@@ -35,17 +38,19 @@ export default function CompraFormModal({
   onClose,
   compraEdit = null,
   sireInicial = null,
-  catalogos = { bancos: [], detracciones: [] },
+  catalogos = { detracciones: [] },
   onSuccess,
 }) {
   const { hasPermission } = usePermission()
-  const canCajaTurno = hasPermission('cuepagar.pagar_desde_caja_turno')
+  const canInsertaPVenta =
+    hasPermission('listcompras.inserta_p_venta') ||
+    hasPermission('compras.inserta_p_venta') ||
+    hasPermission('INSERTA_P_VENTA')
 
   const [proveedores, setProveedores] = useState([])
   const [productos, setProductos] = useState([])
   const [tiposComprobante, setTiposComprobante] = useState([])
   const [tiposMoneda, setTiposMoneda] = useState([])
-  const [tiposMetodoPago, setTiposMetodoPago] = useState([])
   const [tiposAfectacion, setTiposAfectacion] = useState([])
   const [tipoCambioDefault, setTipoCambioDefault] = useState(3.75)
 
@@ -53,7 +58,7 @@ export default function CompraFormModal({
   const [esFormal, setEsFormal] = useState(true)
   const [tipoOrigen, setTipoOrigen] = useState('MANUAL')
   const [sireId, setSireId] = useState(null)
-  const [proveedorId, setProveedorId] = useState('')
+  const [proveedorSeleccionado, setProveedorSeleccionado] = useState(null)
   const [tipoComprobanteId, setTipoComprobanteId] = useState('01')
   const [serie, setSerie] = useState('')
   const [correlativo, setCorrelativo] = useState('')
@@ -71,22 +76,8 @@ export default function CompraFormModal({
   const [aplicaDetraccion, setAplicaDetraccion] = useState(false)
   const [codigoDetraccion, setCodigoDetraccion] = useState('')
 
-  // Pago / CxP
-  const [tipoPago, setTipoPago] = useState('12')
-  const [metodoPagoId, setMetodoPagoId] = useState('1')
-  const [origenFondo, setOrigenFondo] = useState('BANCO')
-  const [bancoId, setBancoId] = useState('')
-  const [crearNuevoBanco, setCrearNuevoBanco] = useState(false)
-  const [nuevoBancoNombre, setNuevoBancoNombre] = useState('')
-  const [nuevoBancoCuenta, setNuevoBancoCuenta] = useState('')
-  const [numeroOperacion, setNumeroOperacion] = useState('')
-  const [cantCuotas, setCantCuotas] = useState('1')
-  const [cantDias, setCantDias] = useState('30')
-
   // Selector rápido de ítems
   const [selProdPres, setSelProdPres] = useState('')
-  const [selCant, setSelCant] = useState('1')
-  const [selPrecio, setSelPrecio] = useState('0')
   const [items, setItems] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -99,10 +90,9 @@ export default function CompraFormModal({
       productoController.getAll({ limit: 400 }),
       tablasFijasService.getTiposComprobante(),
       tablasFijasService.getTiposMoneda(),
-      tablasFijasService.getTiposMetodoPago(),
       tablasFijasService.getTiposAfectacionIgv(),
       tablasFijasService.getTiposCambio(),
-    ]).then(([resProv, resProd, resComp, resMon, resMet, resAf, resTc]) => {
+    ]).then(([resProv, resProd, resComp, resMon, resAf, resTc]) => {
       if (!mounted) return
       if (resProv.success) setProveedores(resProv.data || [])
       if (resProd.success) {
@@ -111,13 +101,6 @@ export default function CompraFormModal({
       }
       if (resComp.success) setTiposComprobante(resComp.data || [])
       if (resMon.success) setTiposMoneda(resMon.data || [])
-      if (resMet.success) {
-        setTiposMetodoPago(
-          (resMet.data || []).filter(
-            (m) => String(m.id) !== '4' && !String(m.nombre || '').toUpperCase().includes('CREDITO')
-          )
-        )
-      }
       if (resAf.success) setTiposAfectacion(resAf.data || [])
       if (resTc.success && Array.isArray(resTc.data) && resTc.data.length > 0) {
         const ultimoTc = Number(resTc.data[0]?.venta || resTc.data[0]?.compra || 3.75)
@@ -134,17 +117,25 @@ export default function CompraFormModal({
   useEffect(() => {
     if (!isOpen) return
     setSelProdPres('')
-    setSelCant('1')
-    setSelPrecio('0')
-    setCrearNuevoBanco(false)
-    setNuevoBancoNombre('')
-    setNuevoBancoCuenta('')
 
     if (compraEdit) {
       setEsFormal(Boolean(compraEdit.es_formal))
       setTipoOrigen(compraEdit.tipo_origen || 'MANUAL')
       setSireId(compraEdit.sire_id || null)
-      setProveedorId(compraEdit.id_proveedor || '')
+      const provMatchEdit = proveedores.find((p) => String(p.id) === String(compraEdit.id_proveedor))
+      setProveedorSeleccionado(
+        provMatchEdit
+          ? { ...provMatchEdit, isNuevo: false, source: 'local' }
+          : compraEdit.id_proveedor
+            ? {
+              id: compraEdit.id_proveedor,
+              ruc: compraEdit.proveedor_ruc || '',
+              razon_social: compraEdit.proveedor_razon_social || '',
+              isNuevo: false,
+              source: 'local',
+            }
+            : null
+      )
       setTipoComprobanteId(compraEdit.tipo_comprobante_id || '01')
       setSerie(compraEdit.serie || '')
       setCorrelativo(compraEdit.correlativo || '')
@@ -159,12 +150,6 @@ export default function CompraFormModal({
       setArchivoPdf(compraEdit.archivo_pdf || '')
       setAplicaDetraccion(Boolean(compraEdit.aplica_detraccion))
       setCodigoDetraccion(compraEdit.codigo_detraccion || '')
-      setTipoPago(String(compraEdit.tipo_pago || '6'))
-      setOrigenFondo('BANCO')
-      setBancoId('')
-      setNumeroOperacion('')
-      setCantCuotas('1')
-      setCantDias('30')
 
       if (Array.isArray(compraEdit.detalles)) {
         setItems(
@@ -209,7 +194,19 @@ export default function CompraFormModal({
       setEsFormal(true)
       setTipoOrigen('SIRE')
       setSireId(sireInicial.id)
-      setProveedorId(provMatch?.id || '')
+      if (provMatch) {
+        setProveedorSeleccionado({ ...provMatch, isNuevo: false, source: 'local' })
+      } else if (sireInicial.proveedor_ruc) {
+        setProveedorSeleccionado({
+          id: `temp_${sireInicial.proveedor_ruc}`,
+          ruc: sireInicial.proveedor_ruc,
+          razon_social: sireInicial.proveedor_nombre || `PROVEEDOR ${sireInicial.proveedor_ruc}`,
+          isNuevo: true,
+          source: 'externo',
+        })
+      } else {
+        setProveedorSeleccionado(null)
+      }
       setTipoComprobanteId(sireInicial.tipo_comprobante || '01')
       setSerie(sireInicial.serie || '')
       setCorrelativo(sireInicial.correlativo || '')
@@ -224,12 +221,6 @@ export default function CompraFormModal({
       setArchivoPdf('')
       setAplicaDetraccion(Boolean(sireInicial.aplica_detraccion))
       setCodigoDetraccion('')
-      setTipoPago('6')
-      setOrigenFondo('BANCO')
-      setBancoId('')
-      setNumeroOperacion('')
-      setCantCuotas('1')
-      setCantDias('30')
       setItems([])
       return
     }
@@ -238,7 +229,7 @@ export default function CompraFormModal({
     setEsFormal(true)
     setTipoOrigen('MANUAL')
     setSireId(null)
-    setProveedorId('')
+    setProveedorSeleccionado(null)
     setTipoComprobanteId('01')
     setSerie('')
     setCorrelativo('')
@@ -253,34 +244,16 @@ export default function CompraFormModal({
     setArchivoPdf('')
     setAplicaDetraccion(false)
     setCodigoDetraccion('')
-    setTipoPago('6')
-    setMetodoPagoId('1')
-    setOrigenFondo('BANCO')
-    setBancoId('')
-    setNumeroOperacion('')
-    setCantCuotas('1')
-    setCantDias('30')
     setItems([])
   }, [isOpen, compraEdit, sireInicial])
 
   // Si llega sireInicial antes de que carguen proveedores, intentar empatar proveedor por RUC al llegar
   useEffect(() => {
-    if (isOpen && sireInicial && !proveedorId && proveedores.length > 0) {
+    if (isOpen && sireInicial && proveedores.length > 0 && (!proveedorSeleccionado || proveedorSeleccionado.isNuevo)) {
       const m = proveedores.find((p) => p.ruc === sireInicial.proveedor_ruc)
-      if (m) setProveedorId(m.id)
+      if (m) setProveedorSeleccionado({ ...m, isNuevo: false, source: 'local' })
     }
-  }, [isOpen, sireInicial, proveedorId, proveedores])
-
-  // Opciones de selector
-  const proveedorOptions = useMemo(
-    () =>
-      proveedores.map((p) => ({
-        value: p.id,
-        label: p.razon_social,
-        sublabel: p.ruc,
-      })),
-    [proveedores]
-  )
+  }, [isOpen, sireInicial, proveedorSeleccionado, proveedores])
 
   const prodPresOptions = useMemo(() => {
     const opts = []
@@ -347,37 +320,6 @@ export default function CompraFormModal({
     [catalogos?.detracciones]
   )
 
-  const bancoOptions = useMemo(
-    () =>
-      (catalogos?.bancos || []).map((b) => ({
-        value: b.id,
-        label: `${b.banco} (${b.tipo_moneda || 'PEN'})`,
-        sublabel: b.numero_cuenta,
-      })),
-    [catalogos?.bancos]
-  )
-
-  const metodoPagoOptions = useMemo(
-    () =>
-      tiposMetodoPago.map((m) => ({
-        value: String(m.id),
-        label: m.nombre,
-      })),
-    [tiposMetodoPago]
-  )
-
-  const origenFondoOptions = useMemo(() => {
-    const opts = [
-      { value: 'BANCO', label: 'Banco / Transferencia / Depósito' },
-      { value: 'CAJA_CHICA', label: 'Caja Chica' },
-    ]
-    if (canCajaTurno) {
-      opts.push({ value: 'CAJA_TURNO', label: 'Caja Turno POS' })
-    }
-    opts.push({ value: 'OTRO', label: 'Otro / Fondo Gerencia' })
-    return opts
-  }, [canCajaTurno])
-
   // Cálculo fiscal vivo homologado con backend Operaciones.js
   const totales = useMemo(
     () =>
@@ -407,42 +349,11 @@ export default function CompraFormModal({
       : 0
   const netoCxp = Number(Math.max(0, totalFinal - montoDetraccion).toFixed(2))
 
-  const previewCredito = useMemo(() => {
-    if (tipoPago !== '6' || netoCxp <= 0) return null
-    return calcularCronogramaCredito({
-      totalVisual: netoCxp,
-      cantDiasCredito: Number(cantDias || 30),
-      cantCuotas: Number(cantCuotas || 1),
-      fechaEmision,
-    })
-  }, [tipoPago, netoCxp, cantDias, cantCuotas, fechaEmision])
-
   const handleSelectProdPres = (val) => {
-    setSelProdPres(val || '')
+    if (!val) return
     const found = prodPresOptions.find((o) => o.value === val)
-    if (found) {
-      setSelPrecio(String(Number(found.presentacion?.precio_costo || 0)))
-    }
-  }
-
-  const handleAgregarItem = () => {
-    if (!selProdPres) {
-      toast.warning('Seleccione producto', 'Elija un producto y presentación antes de agregar.')
-      return
-    }
-    const found = prodPresOptions.find((o) => o.value === selProdPres)
     if (!found) return
-    const cant = Number(selCant)
-    const precio = Number(selPrecio)
-    if (!Number.isFinite(cant) || cant <= 0) {
-      toast.warning('Cantidad inválida', 'La cantidad debe ser mayor a 0.')
-      return
-    }
-    if (!Number.isFinite(precio) || precio < 0) {
-      toast.warning('Precio inválido', 'El precio unitario no puede ser negativo.')
-      return
-    }
-
+    const precioDefault = Number(found.presentacion?.precio_costo || 0)
     setItems((prev) => [
       ...prev,
       {
@@ -452,15 +363,38 @@ export default function CompraFormModal({
         presentacion_nombre: found.presentacion?.nombre || '',
         tipo_afectacion_igv_id: found.producto.tipo_tributo || '10',
         es_bonificacion: false,
-        cantidad: String(cant),
-        precio_unitario: String(precio),
+        cantidad: '1',
+        precio_unitario: String(precioDefault),
         descripcion_proveedor: '',
         codigo_sku_proveedor: '',
       },
     ])
     setSelProdPres('')
-    setSelCant('1')
-    setSelPrecio('0')
+  }
+
+  const handleDesvincularXml = () => {
+    const hoy = getFechaLimaIso()
+    setEsFormal(true)
+    setTipoOrigen('MANUAL')
+    setSireId(null)
+    setProveedorSeleccionado(null)
+    setTipoComprobanteId('01')
+    setSerie('')
+    setCorrelativo('')
+    setFechaEmision(hoy)
+    setFechaVencimiento(hoy)
+    setIdMoneda('PEN')
+    setTipoCambio('1')
+    setMontoFlete('0')
+    setTotalDeclarado('')
+    setObservacion('')
+    setArchivoXml(null)
+    setArchivoPdf('')
+    setAplicaDetraccion(false)
+    setCodigoDetraccion('')
+    setSelProdPres('')
+    setItems([])
+    toast.info('XML desvinculado', 'Se limpió el formulario. Puede importar otro XML o registrar manualmente.')
   }
 
   const handleImportXml = async (e) => {
@@ -487,7 +421,30 @@ export default function CompraFormModal({
 
       if (parsed.proveedor_ruc) {
         const prov = proveedores.find((p) => p.ruc === parsed.proveedor_ruc)
-        if (prov) setProveedorId(prov.id)
+        if (prov) {
+          setProveedorSeleccionado({ ...prov, isNuevo: false, source: 'local' })
+        } else if (/^\d{11}$/.test(String(parsed.proveedor_ruc).trim())) {
+          const rucXml = String(parsed.proveedor_ruc).trim()
+          const resSunat = await proveedorController.consultarRuc(rucXml)
+          const d = resSunat.success ? resSunat.data : null
+          setProveedorSeleccionado({
+            id: `temp_${rucXml}`,
+            ruc: d?.doc_number || rucXml,
+            razon_social:
+              d?.name ||
+              d?.razon_social ||
+              d?.razonSocial ||
+              parsed.proveedor_razon_social ||
+              parsed.proveedor_nombre ||
+              `PROVEEDOR ${rucXml}`,
+            direccion: d?.address || d?.direccion_completa || d?.direccion || '',
+            ubigeo: d?.ubigeo || null,
+            estado_sunat: d?.status || d?.estado || null,
+            condicion_sunat: d?.condition || d?.condicion || null,
+            source: 'externo',
+            isNuevo: true,
+          })
+        }
       }
 
       // Auto-emparejar ítems con catálogo local por SKU/código/nombre
@@ -529,8 +486,8 @@ export default function CompraFormModal({
   }
 
   const handleSubmit = async () => {
-    if (!proveedorId) {
-      toast.warning('Proveedor obligatorio', 'Seleccione un proveedor.')
+    if (!proveedorSeleccionado) {
+      toast.warning('Proveedor obligatorio', 'Busque y seleccione un proveedor por RUC o Razón Social.')
       return
     }
     if (!serie.trim() || !correlativo.trim()) {
@@ -545,13 +502,46 @@ export default function CompraFormModal({
       toast.warning('Sin ítems', 'Agregue al menos un ítem de compra.')
       return
     }
-    const sinProducto = items.find((i) => !i.producto_id)
+    const sinProducto = items.find((i) => !i.producto_id && !i.crear_nuevo)
     if (sinProducto) {
       toast.warning(
         'Producto sin emparejar',
-        `Asigne un producto interno al ítem "${sinProducto.descripcion_proveedor || sinProducto.nombre}".`
+        `Asigne un producto interno o márquelo como nuevo en "${sinProducto.descripcion_proveedor || sinProducto.nombre}".`
       )
       return
+    }
+    const nuevoSinNombre = items.find((i) => i.crear_nuevo && !String(i.nombre || '').trim())
+    if (nuevoSinNombre) {
+      toast.warning('Nombre requerido', 'Ingrese el nombre para cada producto marcado como NUEVO.')
+      return
+    }
+    if (canInsertaPVenta) {
+      for (const i of items) {
+        if (!i.crear_nuevo) continue
+        const costo = i.es_bonificacion ? 0 : Number(i.precio_unitario || 0)
+        const venta = Number(i.precio_venta)
+        if (!Number.isFinite(venta) || venta <= 0) {
+          toast.warning(
+            'P. Venta requerido',
+            `El precio de venta de "${i.nombre}" debe ser mayor a 0.00.`
+          )
+          return
+        }
+        if (venta < costo) {
+          toast.warning(
+            'P. Venta menor al costo',
+            `En "${i.nombre}", el precio de venta (${venta.toFixed(2)}) no puede ser menor al costo (${costo.toFixed(2)}).`
+          )
+          return
+        }
+        if (venta === costo) {
+          toast.warning(
+            'P. Venta igual al costo',
+            `En "${i.nombre}", el precio de venta (${venta.toFixed(2)}) no puede ser igual al costo. Debe existir margen de ganancia.`
+          )
+          return
+        }
+      }
     }
     if (Math.abs(ajusteRedondeo) > 0.05) {
       toast.warning('Tolerancia excedida (R88)', 'La diferencia contra el total declarado supera ± S/ 0.05.')
@@ -561,23 +551,90 @@ export default function CompraFormModal({
       toast.warning('Detracción requerida (R70)', 'Seleccione el código de detracción.')
       return
     }
-    if (tipoPago === '12' && netoCxp > 0 && origenFondo === 'BANCO') {
-      if (!crearNuevoBanco && !bancoId) {
-        toast.warning('Banco obligatorio (R85)', 'Seleccione una cuenta bancaria o cree una nueva.')
+
+    setIsSubmitting(true)
+
+    let finalProveedorId = proveedorSeleccionado.id
+    const esProveedorNuevo =
+      Boolean(proveedorSeleccionado.isNuevo) ||
+      proveedorSeleccionado.source === 'externo' ||
+      String(proveedorSeleccionado.id || '').startsWith('temp_')
+
+    if (esProveedorNuevo) {
+      const resProv = await proveedorController.create({
+        ruc: proveedorSeleccionado.ruc,
+        razon_social: proveedorSeleccionado.razon_social,
+        direccion: proveedorSeleccionado.direccion || null,
+        ubigeo: proveedorSeleccionado.ubigeo || null,
+        es_mercaderia: true,
+        activo: true,
+      })
+
+      if (!resProv.success || !resProv.data?.id) {
+        setIsSubmitting(false)
+        toast.error('Error al registrar proveedor', resProv.message || 'No se pudo crear el proveedor.')
         return
       }
-      if (crearNuevoBanco && (!nuevoBancoNombre.trim() || !nuevoBancoCuenta.trim())) {
-        toast.warning('Nuevo banco incompleto', 'Ingrese banco y número de cuenta.')
-        return
-      }
-      if (!numeroOperacion.trim()) {
-        toast.warning('N° Operación obligatorio (R85)', 'Ingrese el número de operación / voucher.')
-        return
+
+      finalProveedorId = resProv.data.id
+      const provCreado = { ...resProv.data, isNuevo: false, source: 'local' }
+      setProveedores((prev) => [provCreado, ...prev])
+      setProveedorSeleccionado(provCreado)
+    }
+
+    // Crear productos marcados como NUEVO (desde XML sin emparejar) antes de guardar la compra
+    const itemsResueltos = []
+    const nuevosProductos = []
+    for (const it of items) {
+      if (!it.producto_id && it.crear_nuevo) {
+        const precioBase = it.es_bonificacion ? 0 : Number(it.precio_unitario || 0)
+        const precioVentaFinal = canInsertaPVenta ? Number(it.precio_venta || 0) : 0
+        const resProd = await productoController.create({
+          nombre: String(it.nombre || it.descripcion_proveedor).trim(),
+          codigo: it.codigo_sku_proveedor ? String(it.codigo_sku_proveedor).trim() : undefined,
+          tipo_tributo: it.tipo_afectacion_igv_id || '10',
+          es_vendible: canInsertaPVenta,
+          presentaciones: [
+            {
+              nombre: 'Unidad',
+              multiplica_por: 1,
+              precio_costo: precioBase,
+              precio_venta: precioVentaFinal,
+              es_base: true,
+            },
+          ],
+        })
+
+        if (!resProd.success || !resProd.data?.id) {
+          setIsSubmitting(false)
+          toast.error(
+            'Error al crear producto',
+            resProd.error || `No se pudo crear el producto "${it.nombre}".`
+          )
+          return
+        }
+
+        const prodCreado = resProd.data
+        const presBase = prodCreado.presentaciones?.[0] || null
+        nuevosProductos.push(prodCreado)
+        itemsResueltos.push({
+          ...it,
+          producto_id: prodCreado.id,
+          presentacion_id: presBase?.id || null,
+          crear_nuevo: false,
+        })
+      } else {
+        itemsResueltos.push(it)
       }
     }
 
+    if (nuevosProductos.length > 0) {
+      setProductos((prev) => [...nuevosProductos, ...prev])
+      setItems(itemsResueltos)
+    }
+
     const payload = {
-      id_proveedor: proveedorId,
+      id_proveedor: finalProveedorId,
       tipo_comprobante_id: tipoComprobanteId,
       serie: serie.trim().toUpperCase(),
       correlativo: correlativo.trim(),
@@ -587,21 +644,6 @@ export default function CompraFormModal({
       fecha_vencimiento: fechaVencimiento || fechaEmision,
       monto_flete: Number(montoFlete || 0),
       total_declarado: totalDeclaradoNum !== null && Number.isFinite(totalDeclaradoNum) ? totalDeclaradoNum : undefined,
-      tipo_pago: tipoPago,
-      metodo_pago_id: metodoPagoId,
-      origen_fondo: origenFondo,
-      banco_id: crearNuevoBanco ? null : bancoId || null,
-      nuevo_banco:
-        crearNuevoBanco && nuevoBancoNombre.trim() && nuevoBancoCuenta.trim()
-          ? {
-            banco: nuevoBancoNombre.trim(),
-            numero_cuenta: nuevoBancoCuenta.trim(),
-            tipo_moneda: idMoneda,
-          }
-          : null,
-      numero_operacion: numeroOperacion.trim() || null,
-      cant_cuotas: Number(cantCuotas || 1),
-      cant_dias: Number(cantDias || 0),
       aplica_detraccion: aplicaDetraccion,
       codigo_detraccion: aplicaDetraccion ? codigoDetraccion : null,
       monto_detraccion: aplicaDetraccion ? montoDetraccion : 0,
@@ -611,7 +653,7 @@ export default function CompraFormModal({
       archivo_xml: archivoXml,
       archivo_pdf: archivoPdf.trim() || null,
       observacion: observacion.trim() || null,
-      items: items.map((it) => ({
+      items: itemsResueltos.map((it) => ({
         producto_id: it.producto_id,
         presentacion_id: it.presentacion_id || null,
         tipo_afectacion_igv_id: it.tipo_afectacion_igv_id || '10',
@@ -623,7 +665,6 @@ export default function CompraFormModal({
       })),
     }
 
-    setIsSubmitting(true)
     const res = compraEdit
       ? await comprasController.editar(compraEdit.id, payload)
       : await comprasController.crear(payload)
@@ -631,8 +672,11 @@ export default function CompraFormModal({
 
     if (res.success) {
       toast.success(
-        compraEdit ? 'Compra actualizada' : 'Compra registrada',
-        res.data?.alerta_sire || `Comprobante ${payload.serie}-${payload.correlativo} guardado.`
+        compraEdit ? 'Compra actualizada' : 'Compra registrada (Pendiente)',
+        res.data?.alerta_sire ||
+        (compraEdit
+          ? `Comprobante ${payload.serie}-${payload.correlativo} actualizado.`
+          : `Comprobante ${payload.serie}-${payload.correlativo} guardado en estado PENDIENTE. Procéselo para registrar el pago.`)
       )
       onSuccess?.()
       onClose?.()
@@ -650,13 +694,13 @@ export default function CompraFormModal({
       subtitle={
         sireInicial
           ? `Conversión directa desde SIRE ${sireInicial.periodo} (${sireInicial.serie}-${sireInicial.correlativo})`
-          : 'Comprobantes formales (XML/SIRE/Manual) o compras informales con generación de CxP'
+          : 'Registro de comprobante en estado PENDIENTE (el pago y recepción se procesan luego)'
       }
-      confirmText={compraEdit ? 'Guardar Cambios' : 'Registrar Compra'}
+      confirmText={compraEdit ? 'Guardar Cambios' : 'Guardar Compra'}
       onConfirm={handleSubmit}
       isProcessing={isSubmitting}
       extraHeader={
-        !compraEdit && (
+        !compraEdit && !archivoXml && (
           <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-[#01a59c]/40 text-[#01a59c] text-xs font-bold cursor-pointer hover:bg-teal-100/70 transition-colors">
             <DocumentArrowUpIcon className="h-4 w-4" />
             Importar XML UBL
@@ -666,6 +710,31 @@ export default function CompraFormModal({
       }
     >
       <div className="space-y-6">
+        {archivoXml && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/20 border border-[#01a59c]/40 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <CheckBadgeIcon className="h-5 w-5 text-[#01a59c] shrink-0" />
+              <div className="min-w-0">
+                <span className="font-bold text-slate-800 dark:text-slate-100">
+                  Compra importada desde XML:
+                </span>{' '}
+                <span className="font-semibold text-[#01a59c] truncate">{archivoXml}</span>
+              </div>
+            </div>
+            {!compraEdit && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDesvincularXml}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors cursor-pointer"
+                >
+                  <XMarkIcon className="h-3.5 w-3.5" />
+                  Desvincular
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {/* Sección 1: Cabecera del Comprobante */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
@@ -677,8 +746,8 @@ export default function CompraFormModal({
                   setTipoComprobanteId('01')
                 }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${esFormal
-                    ? 'bg-[#01a59c] text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ? 'bg-[#01a59c] text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
               >
                 Compra Formal SUNAT
@@ -690,8 +759,8 @@ export default function CompraFormModal({
                   setTipoComprobanteId('00')
                 }}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${!esFormal
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  ? 'bg-amber-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
               >
                 Compra Informal / Ticket
@@ -703,13 +772,9 @@ export default function CompraFormModal({
           </div>
 
           <div className="md:col-span-2">
-            <SearchableSelect
-              label="Proveedor *"
-              options={proveedorOptions}
-              value={proveedorId}
-              onChange={(val) => setProveedorId(val || '')}
-              allowEmpty={false}
-              placeholder="Buscar proveedor por razón social o RUC..."
+            <ProveedorSearchInput
+              proveedor={proveedorSeleccionado}
+              setProveedor={setProveedorSeleccionado}
             />
           </div>
 
@@ -804,208 +869,312 @@ export default function CompraFormModal({
           </div>
         </div>
 
-        {/* Sección 2: Agregador Rápido e Ítems */}
+        {/* Sección 2: Buscador Rápido y Detalle de Productos */}
         <div className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
-            <div className="md:col-span-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                Detalle de Productos
+              </h3>
+              <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
+              </span>
+              {items.some((i) => !i.producto_id && !i.crear_nuevo) && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                  {items.filter((i) => !i.producto_id && !i.crear_nuevo).length} sin emparejar
+                </span>
+              )}
+              {items.some((i) => i.crear_nuevo) && (
+                <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-[#01a59c] text-[11px] font-bold">
+                  {items.filter((i) => i.crear_nuevo).length} nuevo(s)
+                </span>
+              )}
+            </div>
+            <div className="w-full sm:w-96">
               <SearchableSelect
-                label="Agregar Producto (excluye combos R51)"
                 options={prodPresOptions}
                 value={selProdPres}
                 onChange={handleSelectProdPres}
-                placeholder="Buscar producto o código de barras..."
+                placeholder="+ Buscar y agregar producto o código de barras..."
               />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Cantidad</label>
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={selCant}
-                onChange={(e) => setSelCant(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">P. Unit. (c/IGV)</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={selPrecio}
-                onChange={(e) => setSelPrecio(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div className="md:col-span-2">
-              <button
-                type="button"
-                onClick={handleAgregarItem}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#01a59c] hover:bg-[#018e86] text-white text-xs font-bold cursor-pointer transition-colors"
-              >
-                <PlusIcon className="h-4 w-4" />
-                Agregar
-              </button>
             </div>
           </div>
 
           <div className="table-container overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="table-thead">
-                <tr>
-                  <th className="px-3 py-2.5">Producto</th>
-                  <th className="px-3 py-2.5 w-48">Afectación IGV</th>
-                  <th className="px-3 py-2.5 text-center w-20">Bonif.</th>
-                  <th className="px-3 py-2.5 text-right w-24">Cant.</th>
-                  <th className="px-3 py-2.5 text-right w-28">P. Unit.</th>
-                  <th className="px-3 py-2.5 text-right w-24">Total</th>
-                  <th className="px-3 py-2.5 w-10"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-3 py-8 text-center text-slate-400">
-                      Agregue ítems manualmente o importe un comprobante XML UBL 2.1.
-                    </td>
-                  </tr>
-                ) : (
-                  items.map((it, idx) => {
-                    const lineTotal = it.es_bonificacion
-                      ? 0
-                      : Number(it.cantidad || 0) * Number(it.precio_unitario || 0)
-                    return (
-                      <tr key={idx}>
-                        <td className="px-3 py-2">
-                          {it.producto_id ? (
-                            <div>
-                              <div className="font-semibold text-slate-800 dark:text-slate-100">
-                                {it.nombre}
-                              </div>
-                              {it.presentacion_nombre && (
-                                <div className="text-[11px] text-slate-500">{it.presentacion_nombre}</div>
-                              )}
-                              {it.descripcion_proveedor && (
-                                <div className="text-[10px] text-slate-400">XML: {it.descripcion_proveedor}</div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="space-y-1">
-                              <div className="text-[11px] font-bold text-amber-600">
-                                Emparejar: {it.descripcion_proveedor || it.nombre}
-                              </div>
-                              <SearchableSelect
-                                options={prodPresOptions}
-                                value=""
-                                onChange={(val) => {
-                                  const f = prodPresOptions.find((o) => o.value === val)
-                                  if (!f) return
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === idx
-                                        ? {
-                                          ...row,
-                                          producto_id: f.producto.id,
-                                          presentacion_id: f.presentacion?.id || null,
-                                          nombre: f.producto.nombre,
-                                          presentacion_nombre: f.presentacion?.nombre || '',
-                                        }
-                                        : row
-                                    )
-                                  )
-                                }}
-                                placeholder="Seleccionar producto interno..."
-                              />
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          <SearchableSelect
-                            options={afectacionOptions}
-                            value={it.tipo_afectacion_igv_id}
-                            onChange={(val) =>
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, tipo_afectacion_igv_id: val || '10' } : row
-                                )
-                              )
-                            }
-                            allowEmpty={false}
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(it.es_bonificacion)}
-                            onChange={(e) =>
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, es_bonificacion: e.target.checked } : row
-                                )
-                              )
-                            }
-                            title="Bonificación gratuita (R87: no suma a total ni CxP)"
-                            className="accent-[#01a59c] cursor-pointer"
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <input
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            value={it.cantidad}
-                            onChange={(e) =>
-                              setItems((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
-                              )
-                            }
-                            className={`${inputCls} text-right  py-1.5`}
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-right">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            disabled={Boolean(it.es_bonificacion)}
-                            value={it.es_bonificacion ? '0' : it.precio_unitario}
-                            onChange={(e) =>
-                              setItems((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, precio_unitario: e.target.value } : row
-                                )
-                              )
-                            }
-                            className={`${inputCls} text-right  py-1.5 disabled:opacity-50`}
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-right  font-bold">
-                          {lineTotal.toFixed(2)}
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          <button
-                            type="button"
-                            onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 cursor-pointer"
-                            title="Quitar ítem"
-                          >
-                            <TrashIcon className="h-4 w-4" />
-                          </button>
+            {(() => {
+              const showColPrecioVenta = canInsertaPVenta && items.some((i) => i.crear_nuevo)
+              return (
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="table-thead">
+                    <tr>
+                      <th className="px-3 py-2.5">Producto</th>
+                      <th className="px-3 py-2.5 w-48">Afectación IGV</th>
+                      <th className="px-3 py-2.5 text-center w-16">Bonif.</th>
+                      <th className="px-3 py-2.5 text-right w-24">Cant.</th>
+                      <th className="px-3 py-2.5 text-right w-28">P. Unit. (c/IGV)</th>
+                      {showColPrecioVenta && (
+                        <th className="px-3 py-2.5 text-right w-28">P. Venta *</th>
+                      )}
+                      <th className="px-3 py-2.5 text-right w-24">Subtotal</th>
+                      <th className="px-3 py-2.5 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={showColPrecioVenta ? 8 : 7} className="px-3 py-8 text-center text-slate-400">
+                          Use el buscador superior para agregar productos o importe un XML UBL 2.1.
                         </td>
                       </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
+                    ) : (
+                      items.map((it, idx) => {
+                        const lineTotal = it.es_bonificacion
+                          ? 0
+                          : Number(it.cantidad || 0) * Number(it.precio_unitario || 0)
+                        const costoItem = it.es_bonificacion ? 0 : Number(it.precio_unitario || 0)
+                        const ventaItem = Number(it.precio_venta)
+                        const ventaError =
+                          it.crear_nuevo && canInsertaPVenta
+                            ? it.precio_venta === '' || it.precio_venta === undefined
+                              ? 'Requerido'
+                              : !Number.isFinite(ventaItem) || ventaItem <= 0
+                                ? 'Mayor a 0.00'
+                                : ventaItem < costoItem
+                                  ? 'Menor al costo'
+                                  : ventaItem === costoItem
+                                    ? 'Igual al costo'
+                                    : ''
+                            : ''
+                        return (
+                          <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="px-3 py-2">
+                              {it.producto_id ? (
+                                <div>
+                                  <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                    {it.nombre}
+                                  </div>
+                                  {it.presentacion_nombre && (
+                                    <div className="text-[11px] text-slate-500">{it.presentacion_nombre}</div>
+                                  )}
+                                  {it.descripcion_proveedor && (
+                                    <div className="text-[10px] text-slate-400">XML: {it.descripcion_proveedor}</div>
+                                  )}
+                                </div>
+                              ) : it.crear_nuevo ? (
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold leading-none">
+                                      NUEVO
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setItems((prev) =>
+                                          prev.map((row, i) => (i === idx ? { ...row, crear_nuevo: false } : row))
+                                        )
+                                      }
+                                      className="text-[11px] font-bold text-slate-500 hover:text-[#01a59c] cursor-pointer"
+                                    >
+                                      Emparejar existente
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={it.nombre}
+                                    onChange={(e) =>
+                                      setItems((prev) =>
+                                        prev.map((row, i) => (i === idx ? { ...row, nombre: e.target.value } : row))
+                                      )
+                                    }
+                                    placeholder="Nombre del nuevo producto..."
+                                    className={compactInputCls}
+                                  />
+                                  {!canInsertaPVenta && (
+                                    <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                      Pendiente P. Venta en Productos (se creará no vendible)
+                                    </div>
+                                  )}
+                                  {it.codigo_sku_proveedor && (
+                                    <div className="text-[10px] text-slate-400">
+                                      SKU XML: {it.codigo_sku_proveedor}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <div className="space-y-1.5 p-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
+                                      Sin emparejar: {it.descripcion_proveedor || it.nombre}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setItems((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx
+                                              ? {
+                                                ...row,
+                                                crear_nuevo: true,
+                                                nombre: row.descripcion_proveedor || row.nombre || '',
+                                                precio_venta: row.precio_venta ?? '',
+                                              }
+                                              : row
+                                          )
+                                        )
+                                      }
+                                      className="px-2 py-0.5 rounded-md bg-[#01a59c] hover:bg-[#018e86] text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
+                                    >
+                                      + Crear nuevo
+                                    </button>
+                                  </div>
+                                  <SearchableSelect
+                                    options={prodPresOptions}
+                                    value=""
+                                    onChange={(val) => {
+                                      const f = prodPresOptions.find((o) => o.value === val)
+                                      if (!f) return
+                                      setItems((prev) =>
+                                        prev.map((row, i) =>
+                                          i === idx
+                                            ? {
+                                              ...row,
+                                              producto_id: f.producto.id,
+                                              presentacion_id: f.presentacion?.id || null,
+                                              nombre: f.producto.nombre,
+                                              presentacion_nombre: f.presentacion?.nombre || '',
+                                              crear_nuevo: false,
+                                            }
+                                            : row
+                                        )
+                                      )
+                                    }}
+                                    placeholder="Seleccionar producto interno..."
+                                  />
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              <SearchableSelect
+                                options={afectacionOptions}
+                                value={it.tipo_afectacion_igv_id}
+                                onChange={(val) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx ? { ...row, tipo_afectacion_igv_id: val || '10' } : row
+                                    )
+                                  )
+                                }
+                                allowEmpty={false}
+                              />
+                            </td>
+                            <td className="px-3 py-2 text-center">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(it.es_bonificacion)}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx ? { ...row, es_bonificacion: e.target.checked } : row
+                                    )
+                                  )
+                                }
+                                title="Bonificación gratuita (R87: no suma a total ni CxP)"
+                                className="accent-[#01a59c] cursor-pointer"
+                              />
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <input
+                                type="number"
+                                min="0.01"
+                                step="0.01"
+                                value={it.cantidad}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
+                                  )
+                                }
+                                className={`${compactInputCls} text-right`}
+                              />
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                disabled={Boolean(it.es_bonificacion)}
+                                value={it.es_bonificacion ? '0' : it.precio_unitario}
+                                onChange={(e) =>
+                                  setItems((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx ? { ...row, precio_unitario: e.target.value } : row
+                                    )
+                                  )
+                                }
+                                className={`${compactInputCls} text-right disabled:opacity-50`}
+                              />
+                            </td>
+                            {showColPrecioVenta && (
+                              <td className="px-3 py-2 text-right">
+                                {it.crear_nuevo ? (
+                                  <div>
+                                    <input
+                                      type="number"
+                                      min="0.01"
+                                      step="0.01"
+                                      value={it.precio_venta ?? ''}
+                                      onChange={(e) =>
+                                        setItems((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx ? { ...row, precio_venta: e.target.value } : row
+                                          )
+                                        )
+                                      }
+                                      placeholder="0.00"
+                                      className={`${compactInputCls} text-right ${
+                                        ventaError
+                                          ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
+                                          : ''
+                                      }`}
+                                    />
+                                    {ventaError && (
+                                      <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">
+                                        {ventaError}
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                              </td>
+                            )}
+                            <td className="px-3 py-2 text-right font-bold text-slate-900 dark:text-white">
+                              {lineTotal.toFixed(2)}
+                            </td>
+                            <td className="px-3 py-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                                className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 cursor-pointer"
+                                title="Quitar ítem"
+                              >
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              )
+            })()}
           </div>
         </div>
 
         {/* Sección 3: Resumen Fiscal, Detracción SPOT y Condición de Pago */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
           {/* Detracción + Pago CxP */}
-          <div className="space-y-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30">
+          {/* <div className="space-y-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30">
             <div className="flex items-center justify-between">
               <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
                 <input
@@ -1034,177 +1203,18 @@ export default function CompraFormModal({
               />
             )}
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
-              <SearchableSelect
-                label="Condición de Pago *"
-                options={[
-                  { value: '6', label: 'Crédito (CxP en Cuotas)' },
-                  { value: '12', label: 'Contado (Liquidación Inmediata)' },
-                ]}
-                value={tipoPago}
-                onChange={(val) => setTipoPago(val || '6')}
-                allowEmpty={false}
-              />
-
-              {tipoPago === '12' ? (
-                <SearchableSelect
-                  label="Método de Pago"
-                  options={metodoPagoOptions}
-                  value={metodoPagoId}
-                  onChange={(val) => setMetodoPagoId(val || '1')}
-                  allowEmpty={false}
-                />
-              ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Cuotas</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={cantCuotas}
-                      onChange={(e) => setCantCuotas(e.target.value)}
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Días Plazo</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={cantDias}
-                      onChange={(e) => setCantDias(e.target.value)}
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-              )}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
+              <p className="font-bold text-slate-700 dark:text-slate-300">
+                Flujo de Procesamiento (R64):
+              </p>
+              <p>
+                Al guardar, la compra se registra en estado <span className="font-bold text-amber-600">PENDIENTE</span> sin procesar pagos ni mover tesorería. Desde el listado podrás <span className="font-bold text-[#01a59c]">Procesar</span> para elegir Contado o Crédito e ingresar opcionalmente a almacén.
+              </p>
             </div>
-
-            {tipoPago === '12' && netoCxp > 0 && (
-              <div className="space-y-3">
-                <SearchableSelect
-                  label="Origen del Egreso (Tesorería R85) *"
-                  options={origenFondoOptions}
-                  value={origenFondo}
-                  onChange={(val) => setOrigenFondo(val || 'BANCO')}
-                  allowEmpty={false}
-                />
-
-                {origenFondo === 'BANCO' && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                        Cuenta Bancaria *
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setCrearNuevoBanco((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#01a59c] hover:underline cursor-pointer"
-                      >
-                        <BuildingLibraryIcon className="h-3.5 w-3.5" />
-                        {crearNuevoBanco ? 'Usar existente' : 'Crear banco nuevo'}
-                      </button>
-                    </div>
-                    {!crearNuevoBanco ? (
-                      <SearchableSelect
-                        options={bancoOptions}
-                        value={bancoId}
-                        onChange={(val) => setBancoId(val || '')}
-                        allowEmpty={false}
-                        placeholder="Seleccionar cuenta bancaria..."
-                      />
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          placeholder="Banco (ej. BCP)"
-                          value={nuevoBancoNombre}
-                          onChange={(e) => setNuevoBancoNombre(e.target.value)}
-                          className={inputCls}
-                        />
-                        <input
-                          type="text"
-                          placeholder="Número de cuenta"
-                          value={nuevoBancoCuenta}
-                          onChange={(e) => setNuevoBancoCuenta(e.target.value)}
-                          className={inputCls}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        N° Operación / Voucher *
-                      </label>
-                      <input
-                        type="text"
-                        value={numeroOperacion}
-                        onChange={(e) => setNumeroOperacion(e.target.value)}
-                        className={inputCls}
-                        placeholder="Ej: OP-994821"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {tipoPago === '6' && previewCredito?.valid && (
-              <div className="text-[11px] text-slate-500 space-y-1">
-                <div className="font-bold text-slate-700 dark:text-slate-300">
-                  Cronograma CxP ({previewCredito.cuotas.length} cuota(s), vence {previewCredito.fecha_vencimiento}):
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {previewCredito.cuotas.slice(0, 4).map((q) => (
-                    <span key={q.numero_cuota} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 ">
-                      #{q.numero_cuota}: {q.fecha_programada} ({idMoneda} {q.monto.toFixed(2)})
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          </div> */}
 
           {/* Totales y Tolerancia */}
           <div className="space-y-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30 text-xs">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Total Declarado XML/Doc (Opcional R88)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  value={totalDeclarado}
-                  onChange={(e) => setTotalDeclarado(e.target.value)}
-                  className={`${inputCls} `}
-                  placeholder={totales.total.toFixed(2)}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                  Sustento / Adjunto URL (Opcional)
-                </label>
-                <input
-                  type="text"
-                  value={archivoPdf}
-                  onChange={(e) => setArchivoPdf(e.target.value)}
-                  className={inputCls}
-                  placeholder="URL foto/PDF del comprobante"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Observación</label>
-              <input
-                type="text"
-                value={observacion}
-                onChange={(e) => setObservacion(e.target.value)}
-                className={inputCls}
-                placeholder="Notas comerciales o referencia de guía..."
-              />
-            </div>
-
             <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5 ">
               <div className="flex justify-between text-slate-500">
                 <span>Op. Gravada:</span>
@@ -1238,6 +1248,16 @@ export default function CompraFormModal({
                   <span>{idMoneda} {netoCxp.toFixed(2)}</span>
                 </div>
               )}
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Observación</label>
+              <input
+                type="text"
+                value={observacion}
+                onChange={(e) => setObservacion(e.target.value)}
+                className={inputCls}
+                placeholder="Notas comerciales o referencia de guía..."
+              />
             </div>
           </div>
         </div>

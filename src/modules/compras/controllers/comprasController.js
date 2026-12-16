@@ -79,6 +79,20 @@ export const comprasController = {
     }
   },
 
+  procesar: async (id, payload) => {
+    try {
+      const response = await api.post(`/compras/${id}/procesar`, payload, {
+        headers: { 'Idempotency-Key': genIdemKey() },
+      })
+      return { success: true, data: response.data?.data }
+    } catch (error) {
+      return {
+        success: false,
+        message: error.response?.data?.message || error.message || 'Error al procesar la compra',
+      }
+    }
+  },
+
   anular: async (id, payload) => {
     try {
       const response = await api.post(`/compras/${id}/anular`, payload, {

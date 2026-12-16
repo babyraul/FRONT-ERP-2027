@@ -2,12 +2,12 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../../../components/ui/Modal.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
+import Can from '../../../components/ui/Can.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import RecepcionCompraModal from './RecepcionCompraModal.jsx'
 import NotaCreditoCompraModal from './NotaCreditoCompraModal.jsx'
 import VincularMovimientoModal from './VincularMovimientoModal.jsx'
 import AnularCompraModal from './AnularCompraModal.jsx'
-import { usePermission } from '../../../hooks/usePermission.js'
 import { toast } from '../../../utils/toast.js'
 
 const BADGE_CLASSES = {
@@ -30,10 +30,6 @@ export default function DetalleCompraModal({
   onChanged,
 }) {
   const navigate = useNavigate()
-  const { hasPermission } = usePermission()
-  const canEditar = hasPermission('listcompras.editar') || hasPermission('compras.editar')
-  const canAnular = hasPermission('listcompras.anular') || hasPermission('compras.anular') || hasPermission('listcompras.eliminar')
-  const canRecepcionar = hasPermission('listcompras.recepcionar') || hasPermission('compras.recepcionar') || hasPermission('listcompras.crear')
 
   const [tab, setTab] = useState('items')
   const [compra, setCompra] = useState(null)
@@ -126,53 +122,63 @@ export default function DetalleCompraModal({
         extraHeader={
           compra && (
             <div className="flex flex-wrap items-center gap-2">
-              {canRecepcionar && compra.estado !== 'ANULADO' && compra.estado_recepcion !== 'RECIBIDO' && (
-                <button
-                  type="button"
-                  onClick={() => setIsRecepcionOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-[#01a59c] hover:bg-[#018e86] text-white text-xs font-bold cursor-pointer"
-                >
-                  Recepcionar en Almacén
-                </button>
+              {compra.estado !== 'ANULADO' && compra.estado_recepcion !== 'RECIBIDO' && (
+                <Can I="recepcionar" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setIsRecepcionOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-[#01a59c] hover:bg-[#018e86] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Recepcionar en Almacén
+                  </button>
+                </Can>
               )}
-              {canRecepcionar && compra.estado !== 'ANULADO' && compra.estado_recepcion === 'PENDIENTE' && (
-                <button
-                  type="button"
-                  onClick={() => setIsVincularOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
-                >
-                  Vincular Ingreso Previo
-                </button>
+              {compra.estado !== 'ANULADO' && compra.estado_recepcion === 'PENDIENTE' && (
+                <Can I="recepcionar" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setIsVincularOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+                  >
+                    Vincular Ingreso Previo
+                  </button>
+                </Can>
               )}
-              {canAnular && compra.estado !== 'ANULADO' && compra.tipo_comprobante_id !== '07' && (
-                <button
-                  type="button"
-                  onClick={() => setIsNcOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 text-xs font-bold cursor-pointer"
-                >
-                  Nota de Crédito (07)
-                </button>
+              {compra.estado !== 'ANULADO' && compra.tipo_comprobante_id !== '07' && (
+                <Can I="anular" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setIsNcOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 text-xs font-bold cursor-pointer"
+                  >
+                    Nota de Crédito (07)
+                  </button>
+                </Can>
               )}
-              {canEditar && puedeModificarCiclo && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose?.()
-                    onEditar?.(compra)
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 text-xs font-bold cursor-pointer"
-                >
-                  Editar
-                </button>
+              {puedeModificarCiclo && (
+                <Can I="editar" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose?.()
+                      onEditar?.(compra)
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 text-xs font-bold cursor-pointer"
+                  >
+                    Editar
+                  </button>
+                </Can>
               )}
-              {canAnular && puedeModificarCiclo && (
-                <button
-                  type="button"
-                  onClick={() => setIsAnularOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-700 text-xs font-bold cursor-pointer"
-                >
-                  Anular
-                </button>
+              {puedeModificarCiclo && (
+                <Can I="anular" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setIsAnularOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-700 text-xs font-bold cursor-pointer"
+                  >
+                    Anular
+                  </button>
+                </Can>
               )}
             </div>
           )

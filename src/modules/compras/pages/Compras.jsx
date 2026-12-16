@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { ArrowUpTrayIcon, LinkIcon, ArrowRightCircleIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, LinkIcon, ArrowRightCircleIcon, CreditCardIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
@@ -15,9 +15,10 @@ import {
 } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
-import { usePermission } from '../../../hooks/usePermission.js'
+import Can from '../../../components/ui/Can.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import CompraFormModal from '../components/CompraFormModal.jsx'
+import ProcesarCompraModal from '../components/ProcesarCompraModal.jsx'
 import DetalleCompraModal from '../components/DetalleCompraModal.jsx'
 import AnularCompraModal from '../components/AnularCompraModal.jsx'
 import { ImportarSireModal, ConciliarSireModal } from '../components/SireModals.jsx'
@@ -49,16 +50,6 @@ const BADGE_CLASSES = {
 }
 
 export default function Compras() {
-  const { hasPermission } = usePermission()
-  const canCrear = hasPermission('listcompras.crear') || hasPermission('compras.crear')
-  const canEditar = hasPermission('listcompras.editar') || hasPermission('compras.editar')
-  const canAnular =
-    hasPermission('listcompras.anular') ||
-    hasPermission('compras.anular') ||
-    hasPermission('listcompras.eliminar') ||
-    hasPermission('compras.eliminar')
-  const canSire = hasPermission('listcompras.sire_sync') || hasPermission('compras.sire_sync') || canCrear
-
   const [tab, setTab] = useState('compras')
   const [filtroRapido, setFiltroRapido] = useState('TODOS')
   const [compras, setCompras] = useState([])
@@ -81,6 +72,7 @@ export default function Compras() {
   const [compraEdit, setCompraEdit] = useState(null)
   const [sireInicial, setSireInicial] = useState(null)
   const [selectedCompraId, setSelectedCompraId] = useState(null)
+  const [compraProcesar, setCompraProcesar] = useState(null)
   const [compraAnular, setCompraAnular] = useState(null)
   const [isImportSireOpen, setIsImportSireOpen] = useState(false)
   const [sireConciliar, setSireConciliar] = useState(null)
@@ -197,6 +189,7 @@ export default function Compras() {
       return
     }
     const rows = filteredCompras.map((c) => ({
+      Registro: formatearFechaHora(c.fecha_registro || c.created_at),
       Emisión: formatearFechaHora(c.fecha_emision),
       Tipo: c.tipo_comprobante_id,
       Comprobante: `${c.serie}-${c.correlativo}`,
@@ -232,21 +225,38 @@ export default function Compras() {
                 onClick={() => setSelectedCompraId(c.id)}
                 title="Ver detalle, recepcionar, NC y auditoría"
               />
-              {canEditar && puedeEditarOAnular && (
-                <EditRowButton
-                  onClick={() => {
-                    setSireInicial(null)
-                    setCompraEdit(c)
-                    setIsFormOpen(true)
-                  }}
-                  title="Editar compra"
-                />
+              {c.estado === 'PENDIENTE' && (
+                <Can I="pagar" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setCompraProcesar(c)}
+                    title="Procesar compra (registrar pago y generar CxP)"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
+                  >
+                    <CreditCardIcon className="h-3.5 w-3.5" />
+                    Procesar
+                  </button>
+                </Can>
               )}
-              {canAnular && puedeEditarOAnular && (
-                <DeleteRowButton
-                  onClick={() => setCompraAnular(c)}
-                  title="Anular compra"
-                />
+              {puedeEditarOAnular && (
+                <Can I="editar" a="listcompras">
+                  <EditRowButton
+                    onClick={() => {
+                      setSireInicial(null)
+                      setCompraEdit(c)
+                      setIsFormOpen(true)
+                    }}
+                    title="Editar compra"
+                  />
+                </Can>
+              )}
+              {puedeEditarOAnular && (
+                <Can I="anular" a="listcompras">
+                  <DeleteRowButton
+                    onClick={() => setCompraAnular(c)}
+                    title="Anular compra"
+                  />
+                </Can>
               )}
             </ActionCell>
           )
@@ -271,6 +281,14 @@ export default function Compras() {
             </div>
           )
         },
+      },
+      {
+        id: 'fecha_registro',
+        header: 'Registro',
+        accessorFn: (r) => r.fecha_registro || r.created_at,
+        cell: ({ row }) => (
+          <span className="text-xs">{formatearFechaHora(row.original.fecha_registro || row.original.created_at)}</span>
+        ),
       },
       {
         accessorKey: 'fecha_emision',
@@ -373,6 +391,7 @@ export default function Compras() {
         meta: {
           filterVariant: 'select',
           filterOptions: [
+            { value: 'PENDIENTE', label: 'PENDIENTE' },
             { value: 'ACEPTADO', label: 'ACEPTADO' },
             { value: 'ANULADO', label: 'ANULADO' },
           ],
@@ -384,7 +403,7 @@ export default function Compras() {
         ),
       },
     ],
-    [canEditar, canAnular]
+    []
   )
 
   const sireColumns = useMemo(
@@ -397,31 +416,37 @@ export default function Compras() {
           const conciliado = s.estado_reconciliacion === 'CONCILIADO'
           return (
             <ActionCell>
-              {!conciliado && canCrear && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCompraEdit(null)
-                    setSireInicial(s)
-                    setIsFormOpen(true)
-                  }}
-                  title="Convertir propuesta SIRE a Compra"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
-                >
-                  <ArrowRightCircleIcon className="h-3.5 w-3.5" />
-                  Convertir
-                </button>
+              {!conciliado && (
+                <Can I="sire_sync" a="listcompras">
+                  <Can I="crear" a="listcompras">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompraEdit(null)
+                        setSireInicial(s)
+                        setIsFormOpen(true)
+                      }}
+                      title="Convertir propuesta SIRE a Compra"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
+                    >
+                      <ArrowRightCircleIcon className="h-3.5 w-3.5" />
+                      Convertir
+                    </button>
+                  </Can>
+                </Can>
               )}
-              {!conciliado && canSire && (
-                <button
-                  type="button"
-                  onClick={() => setSireConciliar(s)}
-                  title="Conciliar con compra existente"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[11px] font-bold hover:bg-blue-100 cursor-pointer"
-                >
-                  <LinkIcon className="h-3.5 w-3.5" />
-                  Conciliar
-                </button>
+              {!conciliado && (
+                <Can I="sire_sync" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => setSireConciliar(s)}
+                    title="Conciliar con compra existente"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[11px] font-bold hover:bg-blue-100 cursor-pointer"
+                  >
+                    <LinkIcon className="h-3.5 w-3.5" />
+                    Conciliar
+                  </button>
+                </Can>
               )}
             </ActionCell>
           )
@@ -482,7 +507,7 @@ export default function Compras() {
         ),
       },
     ],
-    [canCrear, canSire]
+    []
   )
 
   const auditoriaColumns = useMemo(
@@ -504,6 +529,7 @@ export default function Compras() {
             { value: 'IMPORTACION_XML', label: 'IMPORTACION_XML' },
             { value: 'CONVERSION_SIRE', label: 'CONVERSION_SIRE' },
             { value: 'CONCILIACION_SIRE', label: 'CONCILIACION_SIRE' },
+            { value: 'PROCESAMIENTO', label: 'PROCESAMIENTO' },
             { value: 'EDICION', label: 'EDICION' },
             { value: 'RECEPCION_ALMACEN', label: 'RECEPCION_ALMACEN' },
             { value: 'NOTA_CREDITO', label: 'NOTA_CREDITO' },
@@ -557,15 +583,17 @@ export default function Compras() {
           <>
             <RefreshButton loading={isLoading} onClick={handleRefresh} title="Actualizar compras" />
             <ExportExcelButton disabled={exportDisabled} onClick={handleExportExcel} label="Excel" />
-            {tab === 'sire' && canSire && (
-              <ToolbarActionButton
-                icon={ArrowUpTrayIcon}
-                onClick={() => setIsImportSireOpen(true)}
-                label="Importar SIRE"
-                title="Importar comprobantes desde SIRE"
-              />
+            {tab === 'sire' && (
+              <Can I="sire_sync" a="listcompras">
+                <ToolbarActionButton
+                  icon={ArrowUpTrayIcon}
+                  onClick={() => setIsImportSireOpen(true)}
+                  label="Importar SIRE"
+                  title="Importar comprobantes desde SIRE"
+                />
+              </Can>
             )}
-            {canCrear && (
+            <Can I="crear" a="listcompras">
               <NewButton
                 label="Nueva Compra"
                 onClick={() => {
@@ -574,7 +602,7 @@ export default function Compras() {
                   setIsFormOpen(true)
                 }}
               />
-            )}
+            </Can>
           </>
         }
       />
@@ -706,6 +734,14 @@ export default function Compras() {
           emptyMessage="Sin eventos de auditoría registrados."
         />
       )}
+
+      <ProcesarCompraModal
+        isOpen={Boolean(compraProcesar)}
+        onClose={() => setCompraProcesar(null)}
+        compra={compraProcesar}
+        catalogos={catalogos}
+        onSuccess={loadData}
+      />
 
       <AnularCompraModal
         isOpen={Boolean(compraAnular)}

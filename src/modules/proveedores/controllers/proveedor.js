@@ -54,5 +54,19 @@ export const proveedorController = {
       console.error('Error al eliminar proveedor:', error)
       return { success: false, message: error.response?.data?.message || error.message }
     }
+  },
+
+  // Consultar RUC en SUNAT
+  consultarRuc: async (ruc) => {
+    try {
+      const response = await api.get(`/utils/consulta-documento/ruc/${ruc}`)
+      return { success: true, data: response.data }
+    } catch (error) {
+      console.error('Error al consultar RUC en SUNAT:', error)
+      return {
+        success: false,
+        message: error.response?.data?.error || error.response?.data?.message || 'No se encontró información del RUC en SUNAT'
+      }
+    }
   }
 }
