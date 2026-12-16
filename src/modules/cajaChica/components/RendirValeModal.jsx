@@ -126,11 +126,11 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
       prev.map((it, i) =>
         i === idx
           ? {
-              ...it,
-              buscandoRuc: false,
-              proveedor_id: '',
-              proveedor_nombre: razon || it.proveedor_nombre
-            }
+            ...it,
+            buscandoRuc: false,
+            proveedor_id: '',
+            proveedor_nombre: razon || it.proveedor_nombre
+          }
           : it
       )
     )
@@ -153,11 +153,11 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
         prev.map((it, i) =>
           i === idx
             ? {
-                ...it,
-                foto_comprobante: file.type === 'application/pdf' ? '' : dataUrl,
-                archivo_pdf: file.type === 'application/pdf' ? dataUrl : '',
-                archivo_nombre: file.name
-              }
+              ...it,
+              foto_comprobante: file.type === 'application/pdf' ? '' : dataUrl,
+              archivo_pdf: file.type === 'application/pdf' ? dataUrl : '',
+              archivo_nombre: file.name
+            }
             : it
         )
       )
@@ -235,7 +235,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
       isProcessing={isSubmitting}
     >
       <div className="space-y-4 text-xs">
-        <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 font-mono">
+        <div className="grid grid-cols-3 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 ">
           <div>
             <span className="text-slate-400 block">Entregado</span>
             <span className="font-bold">
@@ -304,7 +304,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
                       value={it.total}
                       onChange={(e) => updateItem(idx, 'total', e.target.value)}
                       placeholder={`Total (${simboloMoneda}) *`}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold"
                     />
                   </div>
                 </div>
@@ -329,14 +329,14 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
                     value={it.serie}
                     onChange={(e) => updateItem(idx, 'serie', e.target.value.toUpperCase())}
                     placeholder="Serie (F001)"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                   />
                   <input
                     type="text"
                     value={it.correlativo}
                     onChange={(e) => updateItem(idx, 'correlativo', e.target.value)}
                     placeholder="Correlativo"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                   />
                 </div>
 
@@ -348,7 +348,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
                       value={it.proveedor_ruc}
                       onChange={(e) => updateItem(idx, 'proveedor_ruc', e.target.value)}
                       placeholder="RUC proveedor"
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                     />
                     <SearchButton
                       loading={it.buscandoRuc}
@@ -370,7 +370,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
                     value={it.subtotal}
                     onChange={(e) => updateItem(idx, 'subtotal', e.target.value)}
                     placeholder="Subtotal"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                   />
                   <input
                     type="number"
@@ -379,7 +379,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
                     value={it.igv}
                     onChange={(e) => updateItem(idx, 'igv', e.target.value)}
                     placeholder="IGV"
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 "
                   />
                 </div>
 

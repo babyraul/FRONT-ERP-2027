@@ -9,6 +9,7 @@ import NotaCreditoCompraModal from './NotaCreditoCompraModal.jsx'
 import VincularMovimientoModal from './VincularMovimientoModal.jsx'
 import AnularCompraModal from './AnularCompraModal.jsx'
 import { toast } from '../../../utils/toast.js'
+import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 const BADGE_CLASSES = {
   ACEPTADO: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
@@ -115,14 +116,14 @@ export default function DetalleCompraModal({
         title={compra ? `Compra ${compra.serie}-${compra.correlativo}` : 'Detalle de Compra'}
         subtitle={
           compra
-            ? `${compra.proveedor_razon_social || ''} (${compra.proveedor_ruc || '-'}) · Emisión ${String(compra.fecha_emision || '').slice(0, 10)}`
+            ? `${compra.proveedor_razon_social || ''} (${compra.proveedor_ruc || '-'}) · Registro ${formatearFechaHora(compra.fecha_registro || compra.created_at)} · Emisión ${formatearFechaHora(compra.fecha_emision)}`
             : 'Cargando información...'
         }
         showFooter={false}
         extraHeader={
           compra && (
             <div className="flex flex-wrap items-center gap-2">
-              {compra.estado !== 'ANULADO' && compra.estado_recepcion !== 'RECIBIDO' && (
+              {/* {compra.estado !== 'ANULADO' && compra.estado_recepcion !== 'RECIBIDO' && (
                 <Can I="recepcionar" a="listcompras">
                   <button
                     type="button"
@@ -154,7 +155,7 @@ export default function DetalleCompraModal({
                     Nota de Crédito (07)
                   </button>
                 </Can>
-              )}
+              )} */}
               {puedeModificarCiclo && (
                 <Can I="editar" a="listcompras">
                   <button
@@ -166,17 +167,6 @@ export default function DetalleCompraModal({
                     className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700 text-xs font-bold cursor-pointer"
                   >
                     Editar
-                  </button>
-                </Can>
-              )}
-              {puedeModificarCiclo && (
-                <Can I="anular" a="listcompras">
-                  <button
-                    type="button"
-                    onClick={() => setIsAnularOpen(true)}
-                    className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-700 text-xs font-bold cursor-pointer"
-                  >
-                    Anular
                   </button>
                 </Can>
               )}
@@ -222,8 +212,8 @@ export default function DetalleCompraModal({
                   type="button"
                   onClick={() => setTab(t.key)}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${tab === t.key
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                 >
                   {t.label}
@@ -241,6 +231,7 @@ export default function DetalleCompraModal({
                       <th className="px-3 py-2.5 text-right">Cant. Comprada</th>
                       <th className="px-3 py-2.5 text-right">Cant. Recibida</th>
                       <th className="px-3 py-2.5 text-right">P. Unit.</th>
+                      <th className="px-3 py-2.5 text-right">P. Venta</th>
                       <th className="px-3 py-2.5 text-right">Total</th>
                     </tr>
                   </thead>
@@ -264,6 +255,9 @@ export default function DetalleCompraModal({
                           {Number(d.cantidad_recibida || 0)}
                         </td>
                         <td className="px-3 py-2 text-right ">{Number(d.precio_unitario || 0).toFixed(2)}</td>
+                        <td className="px-3 py-2 text-right font-semibold text-teal-700 dark:text-teal-300">
+                          {Number(d.precio_venta || 0) > 0 ? Number(d.precio_venta).toFixed(2) : '-'}
+                        </td>
                         <td className="px-3 py-2 text-right  font-bold">{Number(d.total || 0).toFixed(2)}</td>
                       </tr>
                     ))}
@@ -296,7 +290,7 @@ export default function DetalleCompraModal({
                         <tr key={m.id}>
                           <td className="px-3 py-2  font-bold">{m.numero || '-'}</td>
                           <td className="px-3 py-2 ">{m.nro_documento_sunat || `${m.serie || ''}-${m.correlativo || ''}`}</td>
-                          <td className="px-3 py-2 ">{String(m.fecha_movimiento || '').slice(0, 10)}</td>
+                          <td className="px-3 py-2 ">{formatearFechaHora(m.fecha_movimiento)}</td>
                           <td className="px-3 py-2 text-right ">S/ {Number(m.total || 0).toFixed(2)}</td>
                           <td className="px-3 py-2">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">
@@ -370,7 +364,7 @@ export default function DetalleCompraModal({
                     ) : (
                       auditoria.map((a) => (
                         <tr key={a.id}>
-                          <td className="px-3 py-2 ">{new Date(a.created_at).toLocaleString('es-PE')}</td>
+                          <td className="px-3 py-2 ">{formatearFechaHora(a.created_at)}</td>
                           <td className="px-3 py-2 font-bold">{a.accion}</td>
                           <td className="px-3 py-2">{a.usuario_nombre || '-'}</td>
                           <td className="px-3 py-2">{a.motivo || '-'}</td>

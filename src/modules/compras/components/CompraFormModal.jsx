@@ -354,6 +354,7 @@ export default function CompraFormModal({
     const found = prodPresOptions.find((o) => o.value === val)
     if (!found) return
     const precioDefault = Number(found.presentacion?.precio_costo || 0)
+    const precioVentaDefault = Number(found.presentacion?.precio_venta || 0)
     setItems((prev) => [
       ...prev,
       {
@@ -365,6 +366,7 @@ export default function CompraFormModal({
         es_bonificacion: false,
         cantidad: '1',
         precio_unitario: String(precioDefault),
+        precio_venta: String(precioVentaDefault),
         descripcion_proveedor: '',
         codigo_sku_proveedor: '',
       },
@@ -452,8 +454,18 @@ export default function CompraFormModal({
         const sku = String(xmlItem.codigo_sku_proveedor || '').trim().toLowerCase()
         const desc = String(xmlItem.descripcion_proveedor || '').trim().toLowerCase()
         const prodMatch = productos.find((p) => {
-          if (sku && (String(p.codigo || '').toLowerCase() === sku || String(p.codigo_barra || '').toLowerCase() === sku)) {
-            return true
+          if (sku) {
+            const tokensClave = String(p.palabra_clave || '')
+              .split(',')
+              .map((t) => t.trim().toLowerCase())
+              .filter(Boolean)
+            if (
+              String(p.codigo || '').toLowerCase() === sku ||
+              String(p.codigo_barra || '').toLowerCase() === sku ||
+              tokensClave.includes(sku)
+            ) {
+              return true
+            }
           }
           if (desc && p.nombre.toLowerCase() === desc) return true
           return false
@@ -591,7 +603,7 @@ export default function CompraFormModal({
         const precioVentaFinal = canInsertaPVenta ? Number(it.precio_venta || 0) : 0
         const resProd = await productoController.create({
           nombre: String(it.nombre || it.descripcion_proveedor).trim(),
-          codigo: it.codigo_sku_proveedor ? String(it.codigo_sku_proveedor).trim() : undefined,
+          palabra_clave: it.codigo_sku_proveedor ? String(it.codigo_sku_proveedor).trim() : undefined,
           tipo_tributo: it.tipo_afectacion_igv_id || '10',
           es_vendible: canInsertaPVenta,
           presentaciones: [
@@ -621,6 +633,7 @@ export default function CompraFormModal({
           ...it,
           producto_id: prodCreado.id,
           presentacion_id: presBase?.id || null,
+          precio_venta: String(precioVentaFinal),
           crear_nuevo: false,
         })
       } else {
@@ -660,6 +673,7 @@ export default function CompraFormModal({
         es_bonificacion: Boolean(it.es_bonificacion),
         cantidad: Number(it.cantidad),
         precio_unitario: it.es_bonificacion ? 0 : Number(it.precio_unitario || 0),
+        precio_venta: Number(it.precio_venta || 0),
         descripcion_proveedor: it.descripcion_proveedor || null,
         codigo_sku_proveedor: it.codigo_sku_proveedor || null,
       })),

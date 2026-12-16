@@ -216,7 +216,7 @@ export function Bancos() {
         accessorKey: 'numero_cuenta',
         header: 'N° Cuenta',
         cell: (info) => (
-          <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <span className=" text-xs font-semibold text-slate-700 dark:text-slate-200">
             {info.getValue()}
           </span>
         ),
@@ -226,7 +226,7 @@ export function Bancos() {
         accessorKey: 'cci',
         header: 'CCI',
         cell: (info) => (
-          <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
+          <span className=" text-xs text-slate-600 dark:text-slate-300">
             {info.getValue() || <span className="text-slate-400 italic">No registrado</span>}
           </span>
         ),

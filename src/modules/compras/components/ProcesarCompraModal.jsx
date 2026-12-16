@@ -80,7 +80,14 @@ export default function ProcesarCompraModal({
     setCantDias('30')
     setObservacion(compra.observacion || '')
     setAlmacenId(catalogos?.almacenes?.[0]?.id || '')
-  }, [isOpen, compra, catalogos?.almacenes])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, compra?.id])
+
+  useEffect(() => {
+    if (isOpen && !almacenId && catalogos?.almacenes?.length > 0) {
+      setAlmacenId(catalogos.almacenes[0].id)
+    }
+  }, [isOpen, almacenId, catalogos?.almacenes])
 
   const idMoneda = compra?.id_moneda || 'PEN'
   const totalCompra = Number(compra?.total || 0)
@@ -163,10 +170,10 @@ export default function ProcesarCompraModal({
       nuevo_banco:
         crearNuevoBanco && nuevoBancoNombre.trim() && nuevoBancoCuenta.trim()
           ? {
-              banco: nuevoBancoNombre.trim(),
-              numero_cuenta: nuevoBancoCuenta.trim(),
-              tipo_moneda: idMoneda,
-            }
+            banco: nuevoBancoNombre.trim(),
+            numero_cuenta: nuevoBancoCuenta.trim(),
+            tipo_moneda: idMoneda,
+          }
           : null,
       numero_operacion: numeroOperacion.trim() || null,
       cant_cuotas: Number(cantCuotas || 1),
@@ -223,7 +230,8 @@ export default function ProcesarCompraModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      size="lg"
+      variant="modal"
+      size="xl"
       title={
         step === 'pago'
           ? `Procesar Compra ${compra.serie}-${compra.correlativo}`

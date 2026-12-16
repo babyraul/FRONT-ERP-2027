@@ -112,9 +112,9 @@ export default function CierreSesionModal({
     sesion.monto_sistema !== null && sesion.monto_sistema !== undefined
       ? Number(sesion.monto_sistema)
       : Number(sesion.monto_inicial || 0) +
-        Number(sesion.monto_reembolsado || 0) +
-        otrosIngresos -
-        Number(sesion.monto_gastado || 0)
+      Number(sesion.monto_reembolsado || 0) +
+      otrosIngresos -
+      Number(sesion.monto_gastado || 0)
 
   const efectivoRow = (Array.isArray(saldosPorMetodo) ? saldosPorMetodo : []).find((s) =>
     ['1', '01'].includes(String(s.metodo_pago_id))
@@ -207,7 +207,7 @@ export default function CierreSesionModal({
         )}
 
         {puedeVerTotales ? (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 font-mono">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 ">
             <div>
               <span className="text-slate-400 block">Inicial + Entradas</span>
               <span className="font-bold">
@@ -262,7 +262,7 @@ export default function CierreSesionModal({
               value={montoDeclaradoManual}
               onChange={(e) => setMontoDeclaradoManual(e.target.value)}
               placeholder="0.00"
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono font-bold text-sm"
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900  font-bold text-sm"
             />
           </div>
         ) : (
@@ -271,7 +271,7 @@ export default function CierreSesionModal({
               const cant = Number(conteos[d] || 0)
               return (
                 <div key={d} className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-                  <div className="flex justify-between font-mono font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  <div className="flex justify-between  font-bold text-slate-600 dark:text-slate-300 mb-1">
                     <span>
                       {simboloMoneda} {d.toFixed(2)}
                     </span>
@@ -286,7 +286,7 @@ export default function CierreSesionModal({
                     value={conteos[d] ?? ''}
                     onChange={(e) => setConteos((prev) => ({ ...prev, [d]: e.target.value }))}
                     placeholder="0"
-                    className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono text-right"
+                    className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800  text-right"
                   />
                 </div>
               )
@@ -294,7 +294,7 @@ export default function CierreSesionModal({
           </div>
         )}
 
-        <div className="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono font-bold">
+        <div className="flex flex-wrap justify-between items-center gap-2 p-3 rounded-xl bg-slate-100 dark:bg-slate-800  font-bold">
           <span>
             Efectivo Contado: {simboloMoneda} {declaradoNum.toFixed(2)}
           </span>
@@ -319,7 +319,7 @@ export default function CierreSesionModal({
                     <div className="flex items-center justify-between font-bold">
                       <span>{m.metodo_nombre}</span>
                       {puedeVerTotales && m.saldo_sistema !== null && (
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span className=" text-[11px] text-slate-500">
                           Esperado: {simboloMoneda} {m.saldo_sistema.toFixed(2)}
                         </span>
                       )}
@@ -333,10 +333,10 @@ export default function CierreSesionModal({
                         setDeclaradosOtros((prev) => ({ ...prev, [m.metodo_pago_id]: e.target.value }))
                       }
                       placeholder="0.00"
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono font-bold text-right"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800  font-bold text-right"
                     />
                     {puedeVerTotales && diff !== null && (
-                      <div className={`text-right font-mono text-[11px] font-bold ${Math.abs(diff) < 0.01 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      <div className={`text-right  text-[11px] font-bold ${Math.abs(diff) < 0.01 ? 'text-emerald-600' : 'text-amber-600'}`}>
                         Dif: {simboloMoneda} {diff.toFixed(2)}
                       </div>
                     )}

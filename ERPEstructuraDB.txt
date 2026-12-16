@@ -874,6 +874,7 @@ Table movimiento_almacen {
   nro_documento_sunat varchar(35)
   id_tipo_pago varchar(5)
   fecha_movimiento timestamp [not null, default: `now()`]
+  fecha_registro timestamp [not null, default: `now()`, note: 'Fecha y hora de registro del movimiento en el ERP; usada para los filtros de fecha del listado']
   tipo_movimiento bigint [note: '1=Ingreso, 2=Salida']
   total_gravadas bigint [not null, default: 0]
   total_igv bigint [not null, default: 0]
@@ -1913,6 +1914,7 @@ Table compra_detalle {
   cantidad bigint [not null, default: 0]
   cantidad_recibida bigint [not null, default: 0, note: 'Acumulado ingresado a almacén mediante movimiento_almacen']
   precio_unitario bigint [not null, default: 0]
+  precio_venta bigint [not null, default: 0]
   subtotal bigint [not null, default: 0]
   igv bigint [not null, default: 0]
   total bigint [not null, default: 0]

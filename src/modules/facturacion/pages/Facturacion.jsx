@@ -478,8 +478,8 @@ export default function Facturacion() {
               type="button"
               onClick={row.getToggleExpandedHandler()}
               className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors cursor-pointer ${isExpanded
-                  ? 'bg-[#01a59c]/10 text-[#01a59c]'
-                  : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                ? 'bg-[#01a59c]/10 text-[#01a59c]'
+                : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               title={isExpanded ? 'Ocultar respuesta SUNAT' : 'Ver respuesta SUNAT'}
             >
@@ -728,12 +728,12 @@ export default function Facturacion() {
       <div className="px-4 py-2">
         <div className={`px-3 py-2 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2 ${toneCls}`}>
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-white/70 dark:bg-slate-900/60 border border-current/15">
+            <span className=" font-bold px-1.5 py-0.5 rounded bg-white/70 dark:bg-slate-900/60 border border-current/15">
               Cód. {doc.codigo_respuesta_sunat || (esAceptado ? '0' : '—')}
             </span>
             <span className="font-medium break-words">{mensaje}</span>
             {doc.baja_ticket && (
-              <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200">
+              <span className=" font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200">
                 Ticket Baja: {doc.baja_ticket}
               </span>
             )}
@@ -834,7 +834,7 @@ export default function Facturacion() {
             <InformationCircleIcon className="h-4 w-4 shrink-0" />
             <span>
               <strong>Puente DevOps SUNAT Activo:</strong> Los envíos al OSE usan el perfil emisor de pruebas{' '}
-              <span className="font-mono font-bold">{sunatConfig.perfil_devops?.ruc || '—'}</span>
+              <span className=" font-bold">{sunatConfig.perfil_devops?.ruc || '—'}</span>
               {sunatConfig.perfil_devops?.razon_social ? ` · ${sunatConfig.perfil_devops.razon_social}` : ''} sin alterar los datos de la empresa.
             </span>
           </div>
@@ -985,7 +985,7 @@ export default function Facturacion() {
         <div className="space-y-4">
           <p className="text-xs text-slate-600 dark:text-slate-300">
             Elige el formato en el que deseas reimprimir el comprobante{' '}
-            <strong className="font-mono text-slate-800 dark:text-slate-100">
+            <strong className=" text-slate-800 dark:text-slate-100">
               {reprintModal.doc ? `${reprintModal.doc.serie || ''}-${Number(reprintModal.doc.correlativo || 0)}` : ''}
             </strong>:
           </p>

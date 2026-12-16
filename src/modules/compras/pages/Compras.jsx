@@ -1,5 +1,12 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { ArrowUpTrayIcon, LinkIcon, ArrowRightCircleIcon, CreditCardIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowUpTrayIcon,
+  LinkIcon,
+  ArrowRightCircleIcon,
+  CreditCardIcon,
+  TruckIcon,
+  ClipboardDocumentListIcon,
+} from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
@@ -20,6 +27,8 @@ import { comprasController } from '../controllers/comprasController.js'
 import CompraFormModal from '../components/CompraFormModal.jsx'
 import ProcesarCompraModal from '../components/ProcesarCompraModal.jsx'
 import DetalleCompraModal from '../components/DetalleCompraModal.jsx'
+import AuditoriaCompraModal from '../components/AuditoriaCompraModal.jsx'
+import RecepcionCompraModal from '../components/RecepcionCompraModal.jsx'
 import AnularCompraModal from '../components/AnularCompraModal.jsx'
 import { ImportarSireModal, ConciliarSireModal } from '../components/SireModals.jsx'
 import { exportToExcel } from '../../../utils/exportExcel.js'
@@ -72,7 +81,9 @@ export default function Compras() {
   const [compraEdit, setCompraEdit] = useState(null)
   const [sireInicial, setSireInicial] = useState(null)
   const [selectedCompraId, setSelectedCompraId] = useState(null)
+  const [selectedAuditoriaCompraId, setSelectedAuditoriaCompraId] = useState(null)
   const [compraProcesar, setCompraProcesar] = useState(null)
+  const [compraRecepcion, setCompraRecepcion] = useState(null)
   const [compraAnular, setCompraAnular] = useState(null)
   const [isImportSireOpen, setIsImportSireOpen] = useState(false)
   const [sireConciliar, setSireConciliar] = useState(null)
@@ -112,6 +123,15 @@ export default function Compras() {
   }, [loadData])
 
   const { isLoading, handleRefresh } = useRefresh(loadData, loading)
+
+  const handleOpenRecepcion = useCallback(async (compraRow) => {
+    const res = await comprasController.obtenerPorId(compraRow.id)
+    if (res.success && res.data) {
+      setCompraRecepcion(res.data)
+    } else {
+      toast.error('Error al cargar detalle', res.message || 'No se pudo cargar los ítems para recepcionar.')
+    }
+  }, [])
 
   const comprasVisibles = useMemo(() => {
     if (filtroRapido === 'PENDIENTE_PAGO') {
@@ -225,6 +245,15 @@ export default function Compras() {
                 onClick={() => setSelectedCompraId(c.id)}
                 title="Ver detalle, recepcionar, NC y auditoría"
               />
+              <button
+                type="button"
+                onClick={() => setSelectedAuditoriaCompraId(c.id)}
+                title="Ver auditoría detallada de la compra"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <ClipboardDocumentListIcon className="h-3.5 w-3.5" />
+                Auditoría
+              </button>
               {c.estado === 'PENDIENTE' && (
                 <Can I="pagar" a="listcompras">
                   <button
@@ -235,6 +264,19 @@ export default function Compras() {
                   >
                     <CreditCardIcon className="h-3.5 w-3.5" />
                     Procesar
+                  </button>
+                </Can>
+              )}
+              {c.estado === 'ACEPTADO' && c.estado_recepcion !== 'RECIBIDO' && (
+                <Can I="recepcionar" a="listcompras">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenRecepcion(c)}
+                    title="Recepcionar en almacén"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <TruckIcon className="h-3.5 w-3.5" />
+                    Recepcionar
                   </button>
                 </Can>
               )}
@@ -403,7 +445,7 @@ export default function Compras() {
         ),
       },
     ],
-    []
+    [handleOpenRecepcion]
   )
 
   const sireColumns = useMemo(
@@ -507,7 +549,7 @@ export default function Compras() {
         ),
       },
     ],
-    []
+    [handleOpenRecepcion]
   )
 
   const auditoriaColumns = useMemo(
@@ -547,7 +589,7 @@ export default function Compras() {
       { accessorKey: 'estado_nuevo', header: 'Estado Nuevo' },
       { accessorKey: 'motivo', header: 'Motivo / Sustento' },
     ],
-    []
+    [handleOpenRecepcion]
   )
 
   const getRowClassName = useCallback((rowData) => {
@@ -565,7 +607,7 @@ export default function Compras() {
         ? sireRows.length === 0
         : auditoriaRows.length === 0)
 
-  const hasInlineOpen = isFormOpen || Boolean(selectedCompraId)
+  const hasInlineOpen = isFormOpen || Boolean(selectedCompraId) || Boolean(selectedAuditoriaCompraId)
 
   return (
     <div className="space-y-6 p-6">
@@ -707,6 +749,12 @@ export default function Compras() {
           }}
           onChanged={loadData}
         />
+      ) : selectedAuditoriaCompraId ? (
+        <AuditoriaCompraModal
+          isOpen={Boolean(selectedAuditoriaCompraId)}
+          onClose={() => setSelectedAuditoriaCompraId(null)}
+          compraId={selectedAuditoriaCompraId}
+        />
       ) : tab === 'compras' ? (
         <DataTable
           data={comprasVisibles}
@@ -740,6 +788,14 @@ export default function Compras() {
         onClose={() => setCompraProcesar(null)}
         compra={compraProcesar}
         catalogos={catalogos}
+        onSuccess={loadData}
+      />
+
+      <RecepcionCompraModal
+        isOpen={Boolean(compraRecepcion)}
+        onClose={() => setCompraRecepcion(null)}
+        compra={compraRecepcion}
+        almacenes={catalogos.almacenes}
         onSuccess={loadData}
       />
 

@@ -391,9 +391,9 @@ export default function CajaChica() {
           const a = row.original
           const sym = String(a.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
           if (getValue() === null || (a.sesion_estado === 'ABIERTA' && !canVerTotales)) {
-            return <span className="font-mono">••••••</span>
+            return <span className="">••••••</span>
           }
-          return <span className="font-mono">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+          return <span className="">{sym} {Number(getValue() || 0).toFixed(2)}</span>
         }
       },
       {
@@ -401,7 +401,7 @@ export default function CajaChica() {
         header: 'Operado',
         cell: ({ row, getValue }) => {
           const sym = String(row.original.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
-          return <span className="font-mono font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+          return <span className=" font-bold">{sym} {Number(getValue() || 0).toFixed(2)}</span>
         }
       },
       {
@@ -411,9 +411,9 @@ export default function CajaChica() {
           const a = row.original
           const sym = String(a.moneda_id || 'PEN').toUpperCase() === 'USD' ? 'US$' : 'S/'
           if (getValue() === null || (a.sesion_estado === 'ABIERTA' && !canVerTotales)) {
-            return <span className="font-mono">••••••</span>
+            return <span className="">••••••</span>
           }
-          return <span className="font-mono">{sym} {Number(getValue() || 0).toFixed(2)}</span>
+          return <span className="">{sym} {Number(getValue() || 0).toFixed(2)}</span>
         }
       },
       { accessorKey: 'motivo', header: 'Motivo' }
@@ -552,7 +552,7 @@ export default function CajaChica() {
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-[11px] text-slate-400">Saldo Disponible</div>
-                        <div className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                        <div className=" font-bold text-sm text-slate-900 dark:text-white">
                           {canVerTotales && cajaParaAperturar.monto_actual !== null
                             ? `${cajaParaAperturar.moneda_id === 'USD' ? 'US$' : 'S/'} ${Number(cajaParaAperturar.monto_actual || 0).toFixed(2)}`
                             : '••••••'}
@@ -695,7 +695,7 @@ export default function CajaChica() {
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-600 dark:text-slate-300">
               <span className="font-semibold text-slate-400">Sub-saldos por método:</span>
               {saldosPorMetodo.map((s) => (
-                <span key={s.metodo_pago_id} className="inline-flex items-center gap-1.5 font-mono">
+                <span key={s.metodo_pago_id} className="inline-flex items-center gap-1.5 ">
                   <span className="font-sans font-bold text-slate-700 dark:text-slate-200">{s.metodo_nombre}:</span>
                   <span className="font-bold text-[#01a59c]">
                     {puedeVerTotalesEfectivo && s.saldo_actual !== null

@@ -556,9 +556,14 @@
 //      Al importar comprobantes (`XML`, `OCR`, `SIRE`), el mapeo de ítems del
 //      proveedor hacia `(producto_id, presentacion_id)` internos se persiste en
 //      `productos_proveedores` (`codigo_sku_proveedor`) para auto-emparejar
-//      futuras compras del mismo proveedor. Al procesar ingresos vinculados en
-//      `movimiento_almacen`, se actualiza `compra_detalle.cantidad_recibida` y
-//      `compra.estado_recepcion` (`PENDIENTE`, `PARCIAL`, `RECIBIDO`).
+//      futuras compras del mismo proveedor. Al crear un producto nuevo desde
+//      Compras/XML, ninguna creación puede sobrescribir la generación
+//      automática del código interno del producto (`productos.codigo`); el
+//      SKU/código del proveedor (`codigo_sku_proveedor`) debe guardarse en
+//      `productos.palabra_clave` para mantener su trazabilidad y búsqueda. Al
+//      procesar ingresos vinculados en `movimiento_almacen`, se actualiza
+//      `compra_detalle.cantidad_recibida` y `compra.estado_recepcion`
+//      (`PENDIENTE`, `PARCIAL`, `RECIBIDO`).
 //      - PERMITIDO: Recepciones parciales sucesivas hasta cubrir `cantidad`.
 //      - BLOQUEADO: Procesar un ingreso de almacén que exceda la cantidad
 //        pendiente por recibir (`cantidad - cantidad_recibida`) de la compra,

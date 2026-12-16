@@ -31,7 +31,7 @@ export default function ModalTransmitiendoSunat({
             {mode === 'bulk' ? 'Envío Masivo SUNAT / OSE' : 'Transmitiendo a SUNAT / OSE'}
           </p>
           {currentLabel && (
-            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px]  text-slate-500 dark:text-slate-400 truncate">
               {currentLabel}
             </p>
           )}
@@ -62,21 +62,19 @@ export default function ModalTransmitiendoSunat({
             return (
               <div
                 key={label}
-                className={`flex items-center gap-2 text-[11px] px-2 py-1 rounded-lg transition-colors ${
-                  done
+                className={`flex items-center gap-2 text-[11px] px-2 py-1 rounded-lg transition-colors ${done
                     ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 font-semibold'
                     : active
                       ? 'text-sky-700 dark:text-sky-300 bg-sky-50/80 dark:bg-sky-950/30 font-semibold'
                       : 'text-slate-400 dark:text-slate-500'
-                }`}
+                  }`}
               >
                 {done ? (
                   <CheckCircleIcon className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                 ) : (
                   <span
-                    className={`h-2 w-2 rounded-full shrink-0 ${
-                      active ? 'bg-sky-500 animate-ping' : 'bg-slate-300 dark:bg-slate-700'
-                    }`}
+                    className={`h-2 w-2 rounded-full shrink-0 ${active ? 'bg-sky-500 animate-ping' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
                   />
                 )}
                 <span className="truncate">{label}</span>
