@@ -55,6 +55,7 @@ FRONT/
 │   ├── setup.js                      # Inicialización de jsdom y @testing-library/jest-dom
 │   └── unit/
 │       ├── Compras.test.jsx                 # Pruebas de la vista Compras Enterprise (/compras)
+│       ├── Facturacion.test.jsx             # Pruebas de la vista Facturación Electrónica SUNAT/OSE (/facturacion)
 │       ├── MovimientosAlmacen.test.jsx      # Pruebas de Movimientos de Almacén y Transferencias
 │       ├── PermisosEspeciales.test.jsx      # Pruebas de gestión de Permisos Especiales (/permisos)
 │       ├── ProductoCargaMasivaModal.test.jsx # Pruebas del modal de carga masiva Excel de productos
@@ -111,7 +112,7 @@ FRONT/
         ├── cuentasPorCobrar/         # Cartera de créditos CxC, cobros, abonos parciales, reprogramación, aging y auditoría
         ├── cuentasPorPagar/          # Cartera de obligaciones CxP, pagos, pago masivo, reprogramación, extornos, aging y auditoría
         ├── dashboard/                # Panel principal de KPIs y gráficos con Recharts
-        ├── facturacion/              # Consulta y gestión de comprobantes electrónicos
+        ├── facturacion/              # Facturación Electrónica SUNAT / OSE (transmisión, dry-run, comunicación y consulta de bajas)
         ├── gestionVentas/            # Listado de ventas, vales, preventas y lector de código de barras
         ├── guias/                    # Guías de Remisión Electrónica (09/31), transporte privado/público, ubigeos y PDF/Excel
         ├── manager/                  # Administración multi-tenant (empresas, sedes, almacenes, cajas, cajas chicas, roles, permisos especiales, usuarios, módulos, config, comunicaciones WhatsApp)
@@ -162,7 +163,7 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 | `/cajas` | `<Caja />` (`modules/caja`) | `<ProtectedRoute requirePermission="cajas.ver">` | Operación diaria de turnos de caja POS: apertura, ingresos/egresos manuales con arqueo y cierre conciliado. |
 | `/caja-chica` | `<CajaChica />` (`modules/cajaChica`) | `<ProtectedRoute requirePermission="caja_chica.ver">` | Operación diaria de Caja Chica: apertura/cierre de sesión con arqueo a ciegas, egresos XML/adjuntos, vales por rendir, reposiciones 1-clic, revisión, puente a Compras y Hoja de Rendición. |
 | `/listventas` | `<Ventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Lista general de movimientos de `ventas` (`Boleta`, `Factura` y `Vale`) sin validaciones en vista (`R180`), detalle, reimpresión, duplicado y anulación. |
-| `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` (`facturacion.ver` / `listfacturacion.ver`) | Bandeja especializada de comprobantes electrónicos (Facturas y Boletas) con filtros y exportación. |
+| `/facturacion`, `/listfacturacion` | `<Facturacion />` (`modules/facturacion`) | `<ProtectedRoute>` (`facturacion.ver` / `listfacturacion.ver`) | Bandeja especializada de comprobantes electrónicos (Facturas y Boletas) con transmisión a SUNAT/OSE, envío masivo de pendientes, dry-run, comunicación y consulta de bajas, filtros y exportación. |
 | `/guias`, `/guias-remision` | `<GuiasRemision />` (`modules/guias`) | `<ProtectedRoute requirePermission="guias.ver">` | Emisión, consulta, sincronización de estado SUNAT, impresión PDF, auditoría y anulación de Guías de Remisión (09/31). |
 | `/vales`, `/listvales` | `<Vales />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Histórico y gestión de vales / notas de venta internas con filtros de rango de fechas. |
 | `/gespreventas` | `<Preventas />` (`modules/gestionVentas`) | Dentro de `<Layout />` | Bandeja de órdenes de pre-venta pendientes de cobro, edición, escaneo por código y anulación. |
@@ -218,6 +219,7 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 * **Armado de Venta (`src/modules/vender/components/`):** `<ProductosList />`, `<CarritoList />`, `<AgregarProductoModal />`, `<ClienteSection />`, `<BuscarClienteModal />`, `<TipoDocumentoSelector />` y `<VentaFooter />`.
 * **Liquidación y Cobro (`src/modules/vender/components/`):** `<ResumenProductosTabla />`, `<MetodosPagoCarrusel />`, `<DetallePagosList />`, `<InfoComplementaria />`, `<CobroModal />` y `<ConfigurarCreditoModal />`.
 * **Modales de Consulta (`src/modules/gestionVentas/components/`):** `<VentaDetalleModal />` (usado también en `<Facturacion />`) y `<DetallePreventaModal />`.
+* **Facturación Electrónica SUNAT / OSE (`src/modules/facturacion/components/`):** `<ModalTransmitiendoSunat />` (progreso y resultados de transmisión/envío masivo) y `<ModalComunicarBaja />` (comunicación de baja con motivo obligatorio).
 * **Hooks y Utilidades POS:** `useClienteSmartSearch.js` (`modules/vender/hooks/`) para búsqueda local/SUNAT de clientes, `clienteHelper.js` (`modules/vender/utils/`) para normalización de clientes en POS y `useBarcodeScanner.js` (`modules/gestionVentas/hooks/`) para captura por pistola lectora de códigos de barras.
 
 ### E. Componentes de Catálogo, Inventario, Almacén y Directorios
@@ -226,7 +228,8 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 * **Movimientos de Almacén (`src/modules/movimientosAlmacen/`):** `<MovimientoIngresoModal />`, `<MovimientoSalidaModal />`, `<MovimientoTransferenciaModal />`, `<RecepcionTransitoModal />`, `<CreditFormModal />` y el generador de impresión [`movimientoPrint.js`](src/modules/movimientosAlmacen/utils/movimientoPrint.js).
 * **Notificaciones (`src/modules/notificaciones/components/`):** `<NotificacionesBell />` (campana en `Navbar` con contador de no leídas y marcado individual/masivo).
 
-### F. Modales de Operación de Caja (`src/modules/caja/components/`)
+### F. Modales y Hooks de Operación de Caja (`src/modules/caja/`)
+* **`useCajaTurno.js`** (`src/modules/caja/hooks/`): Hook de estado y operaciones de turno activo, movimientos y arqueos.
 * **`<AperturaTurnoModal />`**: Selección de caja configurada, verificación de series activas y registro de `monto_apertura`.
 * **`<MovimientoModal />`**: Registro de ingresos y egresos manuales de efectivo con conteo por denominaciones y validación de saldo.
 * **`<CierreTurnoModal />`**: Arqueo físico de billetes/monedas, declaración por método de pago y conciliación de cierre (`VAL-DUR-02`).
@@ -240,7 +243,7 @@ La navegación está centralizada en [`src/router/index.jsx`](src/router/index.j
 ### H. Modales de Cuentas por Cobrar, Cuentas por Pagar, Caja Chica, Compras y Guías
 * **Cuentas por Cobrar (`src/modules/cuentasPorCobrar/components/`):** `<DetalleCuentaCobrarModal />` (cronograma, auditoría y extorno), `<CobrarCuotaModal />` (cobro total o abono parcial con destino de fondos), `<CobroMasivoModal />` (liquidación en lote por cliente) y `<ReprogramarCuotasModal />`.
 * **Cuentas por Pagar (`src/modules/cuentasPorPagar/components/`):** `<DetalleCuentaPagarModal />` (cronograma, auditoría y extorno), `<PagarCuotaModal />` (pago total o abono parcial con origen de fondos), `<PagoMasivoModal />` (liquidación en lote por proveedor) y `<ReprogramarCuotasModal />`.
-* **Caja Chica (`src/modules/cajaChica/`):** `<CrearCajaChicaModal />`, `<DetalleSesionModal />` (movimientos, vales, revisión ligera, puente Compras, rendición A4/80mm/Excel y anulación), `<EgresoIngresoModal />` (XML UBL 2.1, categorías, proveedor/RUC, adjuntos, reposición POS/Banco), `<ValesModal />`, `<RendirValeModal />`, `<CierreSesionModal />` (arqueo por denominaciones y modo Cierre a Ciegas) y [`rendicionPrint.js`](src/modules/cajaChica/utils/rendicionPrint.js).
+* **Caja Chica (`src/modules/cajaChica/`):** `<CajaChicaActionModals />`, `<EgresoModal />` (XML UBL 2.1, categorías, proveedor/RUC, adjuntos), `<IngresoModal />` (reposición POS/Banco), `<ValesModal />`, `<RendirValeModal />`, `<CierreSesionModal />` (arqueo por denominaciones y modo Cierre a Ciegas), hook `useCajaChica.js` (`hooks/`) y [`rendicionPrint.js`](src/modules/cajaChica/utils/rendicionPrint.js).
 * **Compras Enterprise (`src/modules/compras/components/`):** `<CompraFormModal />` (registro/edición, XML UBL 2.1, detracción SPOT y tesorería), `<DetalleCompraModal />` (ítems, movimientos, CxP y auditoría), `<RecepcionCompraModal />`, `<NotaCreditoCompraModal />`, `<VincularMovimientoModal />`, `<AnularCompraModal />`, `<ImportarSireModal />` y `<ConciliarSireModal />`.
 * **Guías de Remisión Electrónica (`src/modules/guias/`):** `<EmitirGuiaModal />`, `<DetalleGuiaModal />`, `<AnularGuiaModal />` y el generador PDF [`guiaPdfPrint.js`](src/modules/guias/utils/guiaPdfPrint.js).
 
@@ -296,6 +299,7 @@ Instancia centralizada de Axios en [`src/utils/api.js`](src/utils/api.js):
 | **`proveedorController`** | [`src/modules/proveedores/controllers/proveedor.js`](src/modules/proveedores/controllers/proveedor.js) | `GET /proveedores`, `GET /proveedores/:id`, `POST /proveedores`, `PUT /proveedores/:id`, `DELETE /proveedores/:id` |
 | **`venderController`** | [`src/modules/vender/controllers/venderController.js`](src/modules/vender/controllers/venderController.js) | `POST /gespreventas`, `PUT /gespreventas/:id`, `POST /vender`<br>`GET /clientes?q=`, `GET /utils/consulta-documento/:docTipo/:numero` |
 | **`ventaController`** | [`src/modules/gestionVentas/controllers/ventaController.js`](src/modules/gestionVentas/controllers/ventaController.js) | `GET /listventas` *(fallback `/ventas`)*, `GET /listventas/:id` *(fallback `/ventas/:id`)*<br>`GET /gespreventas`, `GET /gespreventas/:id`, `DELETE /gespreventas/:id`<br>`POST /ventas/:id/anular` |
+| **`facturacionController`** | [`src/modules/facturacion/controllers/facturacion.js`](src/modules/facturacion/controllers/facturacion.js) | `GET /facturacion/estado-configuracion-sunat`, `GET /facturacion/resumen-sunat`, `GET /facturacion/:id/dry-run-sunat`<br>`POST /facturacion/:id/transmitir-sunat`, `POST /facturacion/enviar-pendientes-sunat`, `POST /facturacion/:id/comunicar-baja`, `POST /facturacion/:id/consultar-baja` |
 | **`cuentasPorCobrarController`** | [`src/modules/cuentasPorCobrar/controllers/cuentasPorCobrarController.js`](src/modules/cuentasPorCobrar/controllers/cuentasPorCobrarController.js) | `GET /cuecobrar`, `GET /cuecobrar/antiguedad`, `GET /cuecobrar/reporte-detallado`, `GET /cuecobrar/bancos`, `GET /cuecobrar/:id`, `GET /cuecobrar/:id/auditoria`<br>`POST /cuecobrar/:id/cuotas/:detalleId/cobrar`, `POST /cuecobrar/cobro-masivo`, `PUT /cuecobrar/:id/reprogramar`, `POST /cuecobrar/:id/cuotas/:detalleId/extornar` |
 | **`cuentasPorPagarController`** | [`src/modules/cuentasPorPagar/controllers/cuentasPorPagarController.js`](src/modules/cuentasPorPagar/controllers/cuentasPorPagarController.js) | `GET /cuepagar`, `GET /cuepagar/antiguedad`, `GET /cuepagar/reporte-detallado`, `GET /cuepagar/bancos`, `GET /cuepagar/:id`, `GET /cuepagar/:id/auditoria`<br>`POST /cuepagar/:id/cuotas/:detalleId/pagar`, `POST /cuepagar/pago-masivo`, `PUT /cuepagar/:id/reprogramar`, `POST /cuepagar/:id/cuotas/:detalleId/extornar` |
 | **`cajaChicaController`** | [`src/modules/cajaChica/controllers/cajaChicaController.js`](src/modules/cajaChica/controllers/cajaChicaController.js) | `GET/POST/PUT/DELETE /caja-chica/categorias`<br>`GET /caja-chica`, `POST /caja-chica`, `PUT /caja-chica/:id`<br>`POST /caja-chica/:id/sesiones/aperturar`, `GET /caja-chica/sesiones`, `GET /caja-chica/sesiones/:sesionId`, `GET /caja-chica/sesiones/:sesionId/rendicion`, `POST /caja-chica/sesiones/:sesionId/cerrar`<br>`GET /caja-chica/vales`, `POST /caja-chica/sesiones/:sesionId/vales`, `POST /caja-chica/vales/:valeId/rendir`, `POST /caja-chica/vales/:valeId/anular`<br>`GET /caja-chica/movimientos`, `POST /caja-chica/sesiones/:sesionId/egresos`, `POST /caja-chica/sesiones/:sesionId/ingresos`, `PATCH /caja-chica/movimientos/:movimientoId/revision`, `POST /caja-chica/movimientos/:movimientoId/enviar-a-compras`, `POST /caja-chica/movimientos/:movimientoId/anular`<br>`GET /caja-chica/reportes/resumen`, `GET /caja-chica/reportes/detallado`, `GET /caja-chica/auditoria`, `GET /cuepagar/bancos`, `GET /utils/consulta-documento/ruc/:ruc` |
@@ -305,7 +309,7 @@ Instancia centralizada de Axios en [`src/utils/api.js`](src/utils/api.js):
 | **`tablasFijasService`** | [`src/utils/tablasFijas.js`](src/utils/tablasFijas.js) | 18 catálogos maestros: `/tipos-comprobante`, `/tipos-documento`, `/tipos-afectacion-igv`, `/tipos-unidades-medida`, `/tipos-moneda`, `/tipos-metodo-pago`, `/tipos-pago`, `/tipos-operacion`, `/tipos-tributos`, `/tipos-existencia`, `/tipos-impuesto`, `/tipos-factores`, `/tipos-stock`, `/tipos-motivo-traslado`, `/tipos-detraccion`, `/tipos-cambio`, `/categorias`, `/subcategorias` |
 | **Microservicio Email** | [`server/emailServer.js`](server/emailServer.js) | `POST /api/email/send`, `GET /api/health` *(Express independiente en puerto `3001`)* |
 
-*Nota:* [`src/modules/facturacion/controllers/facturacion.js`](src/modules/facturacion/controllers/facturacion.js) se encuentra vacío actualmente; la página `<Facturacion />` reutiliza `ventaController` de `gestionVentas`.
+*Nota:* `<Facturacion />` combina [`facturacionController`](src/modules/facturacion/controllers/facturacion.js) para las operaciones SUNAT/OSE con [`ventaController`](src/modules/gestionVentas/controllers/ventaController.js) para el listado y detalle de comprobantes.
 
 ### 5.3 Variables de Entorno y Puertos de Ejecución
 
@@ -328,6 +332,7 @@ Contraste actual entre las capacidades ya desplegadas en el backend (`BACK`) y s
 | Dominio / Capacidad en `BACK` | Estado en `FRONT` | Detalle Técnico |
 | :--- | :---: | :--- |
 | **Auth, Manager, Productos (Carga Masiva), Combos, Clientes, Proveedores, POS (`Vender`/`Pagar`), Ventas, Preventas, Vales, Caja Turnos, Caja Chica (`/api/caja-chica`), Cuentas por Cobrar (`/api/cuecobrar`) y Cuentas por Pagar (`/api/cuepagar`)** | ✅ **Operativo** | Conectados end-to-end contra la API REST de `BACK` con RBAC, idempotencia y aislamiento multi-sede. |
+| **Facturación Electrónica SUNAT / OSE (`/api/facturacion`)** | ✅ **Operativo** | Conectado end-to-end vía `facturacionController`, `<Facturacion />`, `<ModalTransmitiendoSunat />` y `<ModalComunicarBaja />` (configuración, resumen, dry-run, transmisión, envío masivo y bajas). |
 | **Compras Enterprise y SIRE (`/api/compras`)** | ✅ **Operativo** | Módulo completo en `src/modules/compras/` con rutas `/compras` y `/listcompras`, importación XML UBL 2.1, SIRE, detracción SPOT, recepción en almacén, NC (07) y flujo inverso. |
 | **Guías de Remisión Electrónica (`/api/guias`)** | ✅ **Operativo** | Módulo completo en `src/modules/guias/` con rutas `/guias` y `/guias-remision`, transporte privado/público, ubigeos, estado SUNAT, PDF y anulación. |
 | **Transferencias en Tránsito (`/api/movalmacen/:id/despachar`, `recepcionar`, `revertir-transito`)** | ✅ **Operativo** | Conectado end-to-end en `movalmacenController`, `<MovimientoTransferenciaModal />` y `<RecepcionTransitoModal />`. |

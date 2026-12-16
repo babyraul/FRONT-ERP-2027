@@ -32,9 +32,12 @@ export default function Caja() {
   const {
     user,
     puedeVerTotales,
+    puedeAperturarCaja,
+    puedeListarCajasAbiertas,
     canEditar,
     turnoActivo,
     cajasConfiguradas,
+    cajasAbiertasOtros,
     metodosPago,
     movimientosTurno,
     ventasTurno,
@@ -342,14 +345,12 @@ export default function Caja() {
                 </Can>
               </>
             ) : (
-              !isAperturaOpen && (
-                <Can I="crear" a="cajas">
-                  <NewButton
-                    onClick={abrirApertura}
-                    label="Aperturar Turno"
-                    title="Aperturar turno de caja"
-                  />
-                </Can>
+              !isAperturaOpen && puedeAperturarCaja && (
+                <NewButton
+                  onClick={abrirApertura}
+                  label="Aperturar Turno"
+                  title="Aperturar turno de caja"
+                />
               )
             )}
           </div>
@@ -517,14 +518,18 @@ export default function Caja() {
               </div>
 
               <div className="pt-2">
-                <Can I="crear" a="cajas">
+                {puedeAperturarCaja ? (
                   <button
                     onClick={abrirApertura}
                     className="btn-primary py-3 px-6 text-sm font-bold flex items-center gap-2 mx-auto rounded-xl shadow-md shadow-blue-500/20 cursor-pointer"
                   >
                     <PlusIcon className="h-5 w-5" /> Aperturar Mi Turno Ahora
                   </button>
-                </Can>
+                ) : (
+                  <p className="text-xs font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl px-4 py-2.5 inline-block">
+                    No cuentas con el permiso para aperturar caja. Solicita autorización a un administrador.
+                  </p>
+                )}
               </div>
 
               {cajasConfiguradas.length > 0 && (
@@ -532,6 +537,51 @@ export default function Caja() {
                   {cajasConfiguradas.filter((c) => c.disponible !== false).length} de {cajasConfiguradas.length} cajas físicas disponibles en esta sucursal.
                 </p>
               )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {!isLoading && puedeListarCajasAbiertas && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <LockOpenIcon className="h-5 w-5 text-[#01a59c]" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Cajas Abiertas en esta Sucursal
+              </h3>
+            </div>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              {cajasAbiertasOtros.length} {cajasAbiertasOtros.length === 1 ? 'sesión' : 'sesiones'}
+            </span>
+          </div>
+
+          {cajasAbiertasOtros.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No hay otras cajas abiertas en esta sucursal.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {cajasAbiertasOtros.map((sesion) => (
+                <div
+                  key={sesion.id}
+                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {sesion.identificador_caja}
+                    </span>
+                    <span className="text-slate-400">•</span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      {sesion.usuario_nombre || sesion.usuario || 'Usuario'}
+                    </span>
+                  </div>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Apertura: {formatearFechaHora(sesion.fecha_apertura)}
+                  </span>
+                </div>
+              ))}
             </div>
           )}
         </div>

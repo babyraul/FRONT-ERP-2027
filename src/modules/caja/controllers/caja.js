@@ -31,6 +31,17 @@ export const cajaController = {
     }
   },
 
+  // Obtener sesiones de caja abiertas de otros usuarios en la misma sucursal
+  getTurnosAbiertos: async () => {
+    try {
+      const response = await api.get('/cajas/turnos/abiertos')
+      return { success: true, data: response.data?.data || [] }
+    } catch (error) {
+      console.error('Error al obtener cajas abiertas:', error)
+      return { success: false, data: [] }
+    }
+  },
+
   // Detalle de un turno por ID
   getTurnoDetalle: async (id) => {
     try {

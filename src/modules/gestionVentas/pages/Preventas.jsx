@@ -21,6 +21,7 @@ import { ventaController } from '../controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { usePermission } from '../../../hooks/usePermission.js'
+import { useAuthStore } from '../../../store/useAuthStore.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
@@ -28,6 +29,7 @@ import { formatearFechaHora } from '../../../utils/Operaciones.js'
 export default function Preventas() {
   const navigate = useNavigate()
   const { hasPermission } = usePermission()
+  const { user } = useAuthStore()
 
   const [preventas, setPreventas] = useState([])
   const [loading, setLoading] = useState(true)
@@ -42,6 +44,7 @@ export default function Preventas() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [preventaParaAnular, setPreventaParaAnular] = useState(null)
   const [isAnularModalOpen, setIsAnularModalOpen] = useState(false)
+  const [codigoSeguridad, setCodigoSeguridad] = useState('')
   const [anulando, setAnulando] = useState(false)
 
   // Permisos según especificación
@@ -49,6 +52,7 @@ export default function Preventas() {
   const tienePermisoCaja = hasPermission('cajas.ver') || hasPermission('cajas.editar') || hasPermission('caja.editar') || hasPermission('ventas.crear') || hasPermission('caja.ver')
   const canUpdate = hasPermission('gespreventas.editar') || hasPermission('preventas.editar') || hasPermission('vender.crear')
   const canDelete = hasPermission('gespreventas.eliminar') || hasPermission('preventas.eliminar')
+  const exigeCodigoEliminacion = !user?.es_super_admin && hasPermission('gespreventas.exigir_eliminacion_con_codigo')
 
   // Cargar preventas desde el backend (RN-01, RN-03)
   const loadPreventas = useCallback(async () => {
@@ -217,12 +221,23 @@ export default function Preventas() {
   // Solicitar anulación (abre modal de confirmación)
   const handleSolicitarAnulacion = (preventa) => {
     setPreventaParaAnular(preventa)
+    setCodigoSeguridad('')
     setIsAnularModalOpen(true)
   }
 
   // Confirmar Anulación lógica (RN-07, RN-08)
   const handleConfirmarAnulacion = async () => {
     if (!preventaParaAnular) return
+
+    if (exigeCodigoEliminacion) {
+      if (!codigoSeguridad.trim()) {
+        toast.warning('Código requerido', 'Debe ingresar el código de seguridad para anular esta pre-venta.')
+        return
+      }
+      toast.info('Validación pendiente', 'La validación del código de seguridad aún no está implementada.')
+      return
+    }
+
     setAnulando(true)
 
     const res = await ventaController.anularPreventa(preventaParaAnular.id)
@@ -452,24 +467,38 @@ export default function Preventas() {
           if (!anulando) {
             setIsAnularModalOpen(false)
             setPreventaParaAnular(null)
+            setCodigoSeguridad('')
           }
         }}
         variant="modal"
         title="¿Desea anular esta pre-venta?"
-        subtitle={
-          preventaParaAnular
-            ? `Código: ${preventaParaAnular.codigo || `PV-${String(preventaParaAnular.id).slice(0, 4)}`} · Cliente: ${preventaParaAnular.cliente_nombre || 'VARIOS'}`
-            : ''
-        }
         confirmText={anulando ? 'Anulando...' : 'Sí, anular'}
         cancelText="Cancelar"
         isProcessing={anulando}
         onConfirm={handleConfirmarAnulacion}
         maxWidth="max-w-md"
       >
-        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-          Esta acción marcará la pre-venta como <strong className="text-rose-600 dark:text-rose-400">ANULADA</strong> y ya no estará disponible para facturación ni cobro.
-        </p>
+        <div className="space-y-4">
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Esta acción marcará la pre-venta como <strong className="text-rose-600 dark:text-rose-400">ANULADA</strong> y ya no estará disponible para facturación ni cobro.
+          </p>
+
+          {exigeCodigoEliminacion && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Código de seguridad <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="password"
+                value={codigoSeguridad}
+                onChange={(e) => setCodigoSeguridad(e.target.value)}
+                placeholder="Ingrese el código de seguridad..."
+                autoFocus
+                className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none text-sm text-slate-800 dark:text-slate-100"
+              />
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
   )

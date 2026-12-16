@@ -62,17 +62,21 @@
 // R10B. Gestión y Catálogo de Permisos Especiales (`permisos` / `/api/permisos`):
 //       Todo permiso cuyo sufijo no sea `.ver`, `.crear`, `.editar` o `.eliminar`
 //       se clasifica como **Permiso Especial** (ej: `stock.ver_kardex`,
-//       `caja.ver_totales_cierre`, `listcompras.anular`, `listcompras.pagar`,
+//       `caja.ver_totales_cierre`, `caja.aperturar_caja`, `caja.listar_cajas_abiertas`,
+//       `listcompras.anular`, `listcompras.pagar`,
 //       `listcompras.sire_sync`, `listcompras.recepcionar`, `cuepagar.pagar`,
 //       `cuepagar.reprogramar`, `cuepagar.extornar`, `cuepagar.pagar_desde_caja_turno`,
 //       `cuecobrar.cobrar`, `cuecobrar.reprogramar`, `cuecobrar.extornar`,
 //       `cuecobrar.cobrar_en_caja_turno`,
 //       `caja_chica.*`, `kardex.*`, `movalmacen.procesar`, `movalmacen.aprobar`,
-//       `empresas.modulos`, `productos.vender_bajo_costo`, `listventas.anular`,
+//       `empresas.modulos`, `productos.vender_bajo_costo`, `listventas.incluir_vales`,
 //       `listventas.ver_totales`, `listventas.ver_columna_total`,
-//       `listventas.ver_info_pagos`, `vales.ver_totales`,
+//       `listventas.ver_info_pagos`, `facturacion.cambiar_fechas`,
+//       `facturacion.ver_columna_totales`, `facturacion.ver_info_pagos`,
+//       `facturacion.ver_totales`, `facturacion.exportar_reporte`, `vales.ver_totales`,
 //       `vales.ver_columna_total`, `vales.ver_info_pagos`, `vales.cambiar_fechas`,
-//       `ventas.aplicar_tarifa_sin_minimo`).
+//       `ventas.aplicar_tarifa_sin_minimo`,
+//       `gespreventas.exigir_eliminacion_con_codigo`).
 //       - **Registro obligatorio en BD:** Ninguna ruta Backend ni guardián Frontend
 //         puede exigir un permiso especial que no exista en `public.permisos`
 //         vinculado a un `modulo_id` real de `public.modulos`.
@@ -3042,6 +3046,58 @@
 //         `CierreTurnoModal`, y uso obligatorio de `DataTable` + `ActionButtons`
 //         en `Caja.jsx` (`FRONT/AGENTS.md`), eliminando llamadas huérfanas como
 //         `saveArqueo`.
+//
+// R217. Control de Apertura de Caja (`caja.aperturar_caja`):
+//       - La apertura de turno de caja (`POST /api/cajas/turnos/apertura`) y los
+//         controles de apertura en `Caja.jsx` / `useCajaTurno.js` requieren el
+//         permiso especial `caja.aperturar_caja` (además de `es_super_admin`).
+//         Sin este permiso el usuario no puede aperturar turnos de caja.
+//
+// R218. Listado de Cajas Abiertas en la Sucursal (`caja.listar_cajas_abiertas`):
+//       - Los usuarios con el permiso especial `caja.listar_cajas_abiertas` pueden
+//         consultar `GET /api/cajas/turnos/abiertos` y visualizar en `Caja.jsx`
+//         una lista compacta con las sesiones activas (`ABIERTA`) de otros
+//         usuarios en su misma sucursal (`identificador_caja`, `usuario_nombre`,
+//         `fecha_apertura`).
+//
+// R219. Exigir Código en Eliminación Lógica de Pre-ventas (`gespreventas.exigir_eliminacion_con_codigo`):
+//       - Los usuarios no `es_super_admin` que tengan asignado el permiso especial
+//         `gespreventas.exigir_eliminacion_con_codigo` siguen viendo la opción de
+//         anular en `Preventas.jsx`, pero el modal de confirmación exige ingresar
+//         un código de seguridad antes de permitir la anulación (pendiente de
+//         implementar validación backend/autorización del código).
+//
+// R220. Lista General (`LISTVENTAS` -> `Ventas.jsx`) y Permiso `listventas.incluir_vales`:
+//       - El módulo `LISTVENTAS` pasa a denominarse **LISTA GENERAL** y funciona
+//         como vista de consulta informativa (se retira el permiso especial
+//         `listventas.anular` y el botón de anulación directa en `Ventas.jsx`).
+//       - El permiso `listventas.incluir_vales` habilita el filtro para incluir
+//         vales emitidos (`VL`) en la Lista General; sin este permiso, `GET /api/ventas`
+//         recibe `excluir_vales=true` y solo muestra comprobantes de venta (`01`, `03`, etc.).
+//       - Los permisos `listventas.ver_totales`, `listventas.ver_columna_total` y
+//         `listventas.ver_info_pagos` controlan las tarjetas resumen/exportación,
+//         la columna Total/detalle y la visibilidad de medios/montos de pago.
+//
+// R221. Permisos Especiales de Facturación Electrónica (`FACTURACION` -> `Facturacion.jsx`):
+//       - `facturacion.cambiar_fechas`: permite filtrar por rangos de fechas distintos al día actual.
+//       - `facturacion.ver_totales`: muestra las tarjetas resumen de totales (`KpiSummary`).
+//       - `facturacion.ver_columna_totales`: muestra la columna Total y montos de comprobantes.
+//       - `facturacion.ver_info_pagos`: muestra los medios y montos de pago en tabla y exportación.
+//       - `facturacion.exportar_reporte`: habilita la visibilidad del botón de exportación (Excel/PDF).
+//
+// R222. Configuraciones Activas de Empresa en el Módulo de Ventas (`VENDER` -> `Vender.jsx` y `registrarVenta.service.js`):
+//       - Todo comportamiento configurable del módulo de ventas debe evaluar y respetar
+//         obligatoriamente las configuraciones activas asignadas a la empresa en
+//         `empresa_configuraciones` / `configuraciones` (tanto en Frontend mediante
+//         `user.configuraciones` en `Vender.jsx` como en Backend en `registrarVenta.service.js`
+//         y `stock.repository.js`), incluyendo `VENDER_CON_STOCK_NEGATIVO`,
+//         `VENTAS_DOC_DEFECTO_VALE`, `VENTAS_DOC_DEFECTO_BOLETA` y cualquier otra
+//         configuración futura registrada para el módulo `VENTAS`.
+//       - En particular, cuando `VENDER_CON_STOCK_NEGATIVO` está activa para la empresa,
+//         se permite registrar ventas aun cuando el stock disponible sea cero o insuficiente
+//         (actualizando `stock_actual.saldo_actual` en negativo o insertando el saldo negativo
+//         si no existe fila previa). Cuando no está activa, el backend rechaza la venta con
+//         HTTP 409 (`Stock insuficiente...`).
 //
 // ============================================================================
 

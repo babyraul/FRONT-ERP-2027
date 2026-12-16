@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/20/solid'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { useAuthStore } from '../../../store/useAuthStore'
+import { toast } from '../../../utils/toast.js'
 import { empresaController } from '../controllers/empresa.js'
 import { sucursalController } from '../controllers/sucursal.js'
 import { rolController } from '../controllers/rol.js'
 
 export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant = 'modal' }) {
   const { user } = useAuthStore()
+  const userEmpresaId = user?.active_acceso?.empresa_id || user?.empresa_id || ''
+  const userBranchId = user?.active_acceso?.branch_id || user?.branch_id || ''
   const [formData, setFormData] = useState({
     nombre: '',
     usuario: '',
@@ -37,10 +40,21 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
           setEmpresas(resEmp.data)
           // Fallback en caso el state no tenga active_acceso, seteamos la primera empresa devuelta
           if (!user?.es_super_admin && resEmp.data.length > 0) {
-            setFormData(prev => ({ ...prev, empresa_id: resEmp.data[0].id }))
+            setFormData(prev => ({ ...prev, empresa_id: prev.empresa_id || resEmp.data[0].id }))
           }
         }
-        if (resSuc.success) setSucursales(resSuc.data)
+        if (resSuc.success) {
+          setSucursales(resSuc.data)
+          setFormData(prev => {
+            if (prev.branch_id) return prev
+            const empId = prev.empresa_id || (!user?.es_super_admin && resEmp.success && resEmp.data[0]?.id) || ''
+            const matching = resSuc.data.filter(s => String(s.empresa_id) === String(empId))
+            if (matching.length === 1) {
+              return { ...prev, branch_id: matching[0].id }
+            }
+            return prev
+          })
+        }
         if (resRol.success) setRoles(resRol.data)
       })
     }
@@ -64,12 +78,12 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
         activo: true,
         es_super_admin: false,
         telefono: '',
-        empresa_id: user?.active_acceso?.empresa_id || '',
-        branch_id: user?.active_acceso?.branch_id || '',
+        empresa_id: userEmpresaId,
+        branch_id: userBranchId,
         rol_id: ''
       })
     }
-  }, [usuario, isOpen, user])
+  }, [usuario, isOpen, userEmpresaId, userBranchId])
 
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -81,7 +95,36 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
 
   const passwordMismatch = !!(formData.password || confirmPassword) && formData.password !== confirmPassword
 
-  const availableBranches = sucursales.filter(s => s.empresa_id === formData.empresa_id)
+  const availableBranches = useMemo(
+    () => sucursales.filter(s => String(s.empresa_id) === String(formData.empresa_id)),
+    [sucursales, formData.empresa_id]
+  )
+
+  const empresaOptions = useMemo(() => {
+    const opts = empresas.map(e => ({ value: e.id, label: e.razon_social }))
+    if (userEmpresaId && !opts.some(o => String(o.value) === String(userEmpresaId))) {
+      opts.unshift({
+        value: userEmpresaId,
+        label: user?.active_acceso?.empresa_nombre || user?.empresa_nombre || 'Empresa activa'
+      })
+    }
+    return opts
+  }, [empresas, userEmpresaId, user])
+
+  const branchOptions = useMemo(() => {
+    const opts = availableBranches.map(s => ({ value: s.id, label: s.sucursal_nombre }))
+    if (
+      userBranchId &&
+      String(formData.empresa_id) === String(userEmpresaId) &&
+      !opts.some(o => String(o.value) === String(userBranchId))
+    ) {
+      opts.unshift({
+        value: userBranchId,
+        label: user?.active_acceso?.sucursal_nombre || 'Sucursal activa'
+      })
+    }
+    return opts
+  }, [availableBranches, userBranchId, userEmpresaId, formData.empresa_id, user])
 
   if (!isOpen) return null
 
@@ -104,12 +147,18 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!usuario && (!formData.empresa_id || !formData.branch_id || !formData.rol_id)) {
-      alert('Seleccione Empresa, Sucursal y Rol')
-      return
+    if (!usuario) {
+      const faltantes = []
+      if (!formData.empresa_id) faltantes.push('Empresa')
+      if (!formData.branch_id) faltantes.push('Sucursal')
+      if (!formData.rol_id) faltantes.push('Rol')
+      if (faltantes.length > 0) {
+        toast.warning('Campos requeridos', `Falta seleccionar: ${faltantes.join(', ')}.`)
+        return
+      }
     }
     if (passwordMismatch) {
-      alert('Las contraseñas no coinciden')
+      toast.error('Error de validación', 'Las contraseñas no coinciden.')
       return
     }
     // Si estamos editando y no se puso password, lo quitamos del payload
@@ -146,7 +195,7 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
               label="Empresa *"
               value={formData.empresa_id}
               onChange={(v) => handleSelectChange('empresa_id', v)}
-              options={empresas.map(e => ({ value: e.id, label: e.razon_social }))}
+              options={empresaOptions}
               disabled={!user?.es_super_admin}
               allowEmpty={false}
               placeholder="-- Seleccionar --"
@@ -157,7 +206,7 @@ export default function UsuarioModal({ isOpen, onClose, onSave, usuario, variant
                 label="Sucursal *"
                 value={formData.branch_id}
                 onChange={(v) => handleSelectChange('branch_id', v)}
-                options={availableBranches.map(s => ({ value: s.id, label: s.sucursal_nombre }))}
+                options={branchOptions}
                 disabled={!formData.empresa_id}
                 allowEmpty={false}
                 placeholder="-- Seleccionar --"

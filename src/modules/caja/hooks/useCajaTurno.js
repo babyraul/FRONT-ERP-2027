@@ -9,12 +9,15 @@ import { imprimirTicketMovimiento, imprimirTicketCierre } from '../../../utils/t
 export function useCajaTurno() {
   const { hasPermission } = usePermission()
   const puedeVerTotales = hasPermission('caja.ver_totales_cierre')
+  const puedeAperturarCaja = hasPermission('caja.aperturar_caja')
+  const puedeListarCajasAbiertas = hasPermission('caja.listar_cajas_abiertas')
   const canEditar = hasPermission('cajas.editar') || hasPermission('cajas.crear')
   const { user } = useAuthStore()
   const branchId = user?.active_acceso?.branch_id
 
   const [turnoActivo, setTurnoActivo] = useState(null)
   const [cajasConfiguradas, setCajasConfiguradas] = useState([])
+  const [cajasAbiertasOtros, setCajasAbiertasOtros] = useState([])
   const [metodosPago, setMetodosPago] = useState([])
   const [movimientosTurno, setMovimientosTurno] = useState([])
   const [ventasTurno, setVentasTurno] = useState([])
@@ -68,15 +71,17 @@ export function useCajaTurno() {
     const reqId = ++requestIdRef.current
     setLoading(true)
     try {
-      const [resActivo, resConfig, resMetodos] = await Promise.all([
+      const [resActivo, resConfig, resMetodos, resAbiertas] = await Promise.all([
         cajaController.getTurnoActivo(),
         cajaController.getCajasConfiguradas(),
-        cajaController.getMetodosPago()
+        cajaController.getMetodosPago(),
+        puedeListarCajasAbiertas ? cajaController.getTurnosAbiertos() : Promise.resolve({ success: true, data: [] })
       ])
       if (reqId !== requestIdRef.current) return
 
       if (resConfig.success) setCajasConfiguradas(resConfig.data)
       if (resMetodos.success) setMetodosPago(resMetodos.data)
+      setCajasAbiertasOtros(puedeListarCajasAbiertas && resAbiertas?.success ? resAbiertas.data : [])
 
       if (resActivo.success && resActivo.data?.id) {
         const turnoId = resActivo.data.id
@@ -105,7 +110,7 @@ export function useCajaTurno() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false)
     }
-  }, [])
+  }, [puedeListarCajasAbiertas])
 
   useEffect(() => {
     setAperturaOpen(false)
@@ -118,9 +123,10 @@ export function useCajaTurno() {
   const { isLoading, handleRefresh } = useRefresh(loadData, loading)
 
   const abrirApertura = useCallback(() => {
+    if (!puedeAperturarCaja) return
     aperturaIdemRef.current = createIdempotencyKey()
     setAperturaOpen(true)
-  }, [])
+  }, [puedeAperturarCaja])
 
   const abrirMovimiento = useCallback(() => {
     movimientoIdemRef.current = createIdempotencyKey()
@@ -304,9 +310,12 @@ export function useCajaTurno() {
   return {
     user,
     puedeVerTotales: puedeVerTotalesEfectivo,
+    puedeAperturarCaja,
+    puedeListarCajasAbiertas,
     canEditar,
     turnoActivo,
     cajasConfiguradas,
+    cajasAbiertasOtros,
     metodosPago,
     movimientosTurno,
     ventasTurno,

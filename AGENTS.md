@@ -48,3 +48,7 @@ Ejemplo:
 ### 8. ESTÁNDAR DE FECHAS EN LISTADOS
 - En toda lista, tabla (`<DataTable />` o `.table-container`) y exportación de datos, las fechas deben mostrarse siempre en formato `DD/MM/YYYY hh:mm a.m./p.m.` (ejemplo: `14/12/2026 12:51 p.m.`).
 - Usar siempre la función global `formatearFechaHora` de `src/utils/Operaciones.js`. Prohibido formatear fechas manualmente con `toLocaleString()`, `toLocaleDateString()`, `toLocaleTimeString()` o `.slice(0, 10)` al mostrarlas en listados.
+
+### 9. ESTÁNDAR DE NOTIFICACIONES (TOAST)
+- Prohibido usar `alert()` o `window.alert()` nativos del navegador en cualquier componente, página, hook o utilidad del proyecto.
+- Toda notificación al usuario (éxito, error, advertencia o información) debe usar siempre el sistema global `toast` de `src/utils/toast.js` (`toast.success`, `toast.error`, `toast.warning`, `toast.info`).

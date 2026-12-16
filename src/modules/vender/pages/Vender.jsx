@@ -60,6 +60,7 @@ export default function Vender() {
 
   // Evaluación de configuraciones activas de la empresa (Feature Flags)
   const configsEmpresa = user?.configuraciones || []
+  const permitirStockNegativo = configsEmpresa.includes('VENDER_CON_STOCK_NEGATIVO')
   const docDefectoConfig = configsEmpresa.includes('VENTAS_DOC_DEFECTO_VALE')
     ? 'vale'
     : configsEmpresa.includes('VENTAS_DOC_DEFECTO_FACTURA')
@@ -111,6 +112,7 @@ export default function Vender() {
   useEffect(() => {
     console.group('🔍 [Vender.jsx] Debug de Configuración e Inicialización de Documento')
     console.log('🏢 Configuraciones de la empresa (user.configuraciones):', configsEmpresa)
+    console.log('📦 Permitir stock negativo (VENDER_CON_STOCK_NEGATIVO):', permitirStockNegativo)
     console.log('⚙️ Documento resuelto por configuración (docDefectoConfig):', docDefectoConfig)
     console.log('🧭 Documento en navegación (navState.tipoDocumento):', location.state?.tipoDocumento || 'ninguno')
     console.log('📦 Documento en useVentaActivaStore:', store.tipoDocumento)

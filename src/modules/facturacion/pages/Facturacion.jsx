@@ -81,9 +81,12 @@ export default function Facturacion() {
   const navigate = useNavigate()
   const { hasPermission } = usePermission()
 
-  const canSeeTotalOnVentas = hasPermission('facturacion.ver_totales') || hasPermission('ventas.ver_totales') || true
-  const canSeeTotalColumnVentas = hasPermission('facturacion.ver_columna_total') || hasPermission('ventas.ver_columna_total') || true
-  const canComunicarBajaPerm = hasPermission('facturacion.eliminar') || hasPermission('listventas.anular')
+  const canCambiarFechas = hasPermission('facturacion.cambiar_fechas')
+  const canSeeTotalOnVentas = hasPermission('facturacion.ver_totales')
+  const canSeeTotalColumnVentas = hasPermission('facturacion.ver_columna_totales')
+  const canShowPaymentInfo = hasPermission('facturacion.ver_info_pagos')
+  const canExportarReporte = hasPermission('facturacion.exportar_reporte')
+  const canComunicarBajaPerm = hasPermission('facturacion.eliminar')
 
   const [documentos, setDocumentos] = useState([])
   const [filteredDocumentos, setFilteredDocumentos] = useState([])
@@ -325,19 +328,45 @@ export default function Facturacion() {
       toast.error('No hay comprobantes electrónicos para exportar')
       return
     }
-    const data = dataset.map((v) => ({
-      'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
-      'Tipo Comprobante': (v.tipo_documento || v.tipo_comprobante_id || '').toUpperCase(),
-      'Serie': v.serie || '',
-      'Número': v.correlativo ? String(v.correlativo).padStart(8, '0') : '',
-      'Doc. Cliente': v.cliente_numero_documento || '',
-      'Razón Social / Cliente': v.cliente_nombre || 'VARIOS',
-      'Estado': (v.estado || 'EMITIDO').toUpperCase(),
-      'Estado SUNAT': getEstadoSunat(v),
-      'Mensaje SUNAT': v.observacion_sunat || '',
-      'Total': canSeeTotalColumnVentas ? Number(v.total || v.total_venta || 0).toFixed(2) : '',
-      'Moneda': v.moneda || 'PEN'
-    }))
+    const data = dataset.map((v) => {
+      const esCredito = String(v.tipo_pago_id || '') === '2' || v.modalidad_pago === 'Crédito'
+      const tiposPagoExcel = v.tipos_pago
+        ? v.tipos_pago.split(',').map(t => t.trim()).join(' - ')
+        : (esCredito ? 'Crédito' : 'Efectivo')
+
+      let montosPagoExcel
+      if (v.montos_pago) {
+        montosPagoExcel = v.montos_pago.split(',').map(m => `S/ ${parseFloat(m.trim()).toFixed(2)}`).join(' - ')
+      } else if (esCredito) {
+        montosPagoExcel = `S/ ${Number(v.monto_cobrado || 0).toFixed(2)}`
+      } else {
+        montosPagoExcel = `S/ ${Number(v.total || v.total_venta || 0).toFixed(2)}`
+      }
+
+      const row = {
+        'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
+        'Tipo Comprobante': (v.tipo_documento || v.tipo_comprobante_id || '').toUpperCase(),
+        'Serie': v.serie || '',
+        'Número': v.correlativo ? String(v.correlativo).padStart(8, '0') : '',
+        'Doc. Cliente': v.cliente_numero_documento || '',
+        'Razón Social / Cliente': v.cliente_nombre || 'VARIOS',
+        'Estado': (v.estado || 'EMITIDO').toUpperCase(),
+        'Estado SUNAT': getEstadoSunat(v),
+        'Mensaje SUNAT': v.observacion_sunat || ''
+      }
+
+      if (canShowPaymentInfo) {
+        row['Medios de Pago'] = tiposPagoExcel
+        row['Montos de Pago'] = montosPagoExcel
+      }
+
+      if (canSeeTotalColumnVentas) {
+        row['Total'] = Number(v.total || v.total_venta || 0).toFixed(2)
+      }
+
+      row['Moneda'] = v.moneda || 'PEN'
+      return row
+    })
     exportToExcel(data, `Facturacion_Electronica_${fechaInicio}_al_${fechaFin}`, 'Facturacion')
   }
 
@@ -484,11 +513,10 @@ export default function Facturacion() {
       },
       size: 220
     },
-    {
+    ...(canSeeTotalColumnVentas ? [{
       id: 'total',
       header: 'Total',
       cell: ({ row }) => {
-        if (!canSeeTotalColumnVentas) return <span className="text-xs text-slate-400">••••</span>
         const v = row.original
         return (
           <div className="text-right font-semibold text-xs text-slate-800 dark:text-slate-100 tabular-nums whitespace-nowrap">
@@ -497,7 +525,57 @@ export default function Facturacion() {
         )
       },
       size: 110
-    },
+    }] : []),
+    ...(canShowPaymentInfo ? [
+      {
+        accessorKey: 'tipos_pago',
+        header: 'Métodos de pago',
+        cell: ({ row }) => {
+          const esCredito = String(row.original.tipo_pago_id || '') === '2' || row.original.modalidad_pago === 'Crédito'
+          const str = row.original.tipos_pago || (esCredito ? 'CREDITO' : 'EFECTIVO')
+          const metodos = str.split(',').map(t => t.trim()).filter(Boolean)
+          return (
+            <div className="flex flex-col items-center gap-0.5">
+              {metodos.map((m, idx) => (
+                <span
+                  key={`${m}-${idx}`}
+                  className="h-[18px] inline-flex items-center text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                >
+                  {m}
+                </span>
+              ))}
+            </div>
+          )
+        },
+        size: 130
+      },
+      {
+        accessorKey: 'montos_pago',
+        header: 'Montos de pago',
+        cell: ({ row }) => {
+          const str = row.original.montos_pago
+          const montos = str
+            ? str
+                .split(',')
+                .map(m => parseFloat(m.trim()))
+                .filter(num => !isNaN(num))
+            : [Number(row.original.total || row.original.total_venta || 0)]
+          return (
+            <div className="flex flex-col items-center gap-0.5">
+              {montos.map((num, idx) => (
+                <span
+                  key={idx}
+                  className="h-[18px] inline-flex items-center text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                >
+                  S/ {num.toFixed(2)}
+                </span>
+              ))}
+            </div>
+          )
+        },
+        size: 120
+      }
+    ] : []),
     {
       id: 'respuesta',
       header: 'Respuesta OSE',
@@ -512,7 +590,7 @@ export default function Facturacion() {
       },
       size: 220
     }
-  ], [canSeeTotalColumnVentas, canComunicarBajaPerm])
+  ], [canSeeTotalColumnVentas, canShowPaymentInfo, canComunicarBajaPerm])
 
   const getRowClassName = useCallback((rowData) => {
     const est = String(rowData.estado || '').toUpperCase()
@@ -528,14 +606,14 @@ export default function Facturacion() {
         title="Facturación Electrónica"
         subtitle="Transmisión, seguimiento y bajas de comprobantes ante SUNAT / OSE"
         icon={DocumentTextIcon}
-        dateRange={{
+        dateRange={canCambiarFechas ? {
           from: fechaInicio,
           to: fechaFin,
           onChange: ({ from, to }) => {
             setFechaInicio(from)
             setFechaFin(to)
           }
-        }}
+        } : undefined}
         actions={
           <>
             {sunatConfig?.envio_habilitado && pendingSunatDocs.length > 0 && (
@@ -552,7 +630,7 @@ export default function Facturacion() {
               loading={isLoading}
               title="Actualizar comprobantes de facturación"
             />
-            {canSeeTotalOnVentas && (
+            {canExportarReporte && (
               <ExportExcelButton
                 onClick={handleExportExcel}
                 disabled={isLoading || documentosVisibles.length === 0}

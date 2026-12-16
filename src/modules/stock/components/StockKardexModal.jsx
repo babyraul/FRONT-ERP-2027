@@ -15,6 +15,14 @@ import { stockController } from '../controllers/stock.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 
+const getTodayLocalIso = () => {
+  const d = new Date()
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 /**
  * Modal de Kárdex Personal por Producto o Presentación
  * Muestra el historial de la tabla `stock` (1 = Entrada, 2 = Salida) y el saldo vigente en `stock_actual`,
@@ -33,8 +41,8 @@ export default function StockKardexModal({
   const [presentacionFiltro, setPresentacionFiltro] = useState('')
   const [almacenFiltro, setAlmacenFiltro] = useState('')
   const [tipoMovFiltro, setTipoMovFiltro] = useState('') // '' | '1' | '2'
-  const [fechaInicio, setFechaInicio] = useState('')
-  const [fechaFin, setFechaFin] = useState('')
+  const [fechaInicio, setFechaInicio] = useState(() => getTodayLocalIso())
+  const [fechaFin, setFechaFin] = useState(() => getTodayLocalIso())
 
   // Datos del Kárdex
   const [movimientos, setMovimientos] = useState([])
@@ -57,9 +65,12 @@ export default function StockKardexModal({
   // Sincronizar filtros iniciales cuando cambia el item seleccionado
   useEffect(() => {
     if (isOpen && itemSeleccionado) {
+      const today = getTodayLocalIso()
       setPresentacionFiltro(itemSeleccionado.presentacion_id || '')
       setAlmacenFiltro(itemSeleccionado.almacen_id || '')
       setTipoMovFiltro('')
+      setFechaInicio(today)
+      setFechaFin(today)
       setShowAjusteForm(false)
       setCantidadAjuste('1')
       setDocumentoAjuste('')
@@ -219,7 +230,7 @@ export default function StockKardexModal({
                   : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400'
                   }`}
               >
-                {esEntrada ? '1 · Entrada' : '2 · Salida'}
+                {esEntrada ? 'Entrada' : 'Salida'}
               </span>
             </div>
           )

@@ -1,6 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import {
   ActionCell,
@@ -8,27 +7,33 @@ import {
   RefreshButton,
   ViewRowButton,
   PrintRowButton,
-  DuplicateRowButton,
-  DeleteRowButton
+  DuplicateRowButton
 } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
-import Modal from '../../../components/ui/Modal.jsx'
 import VentaDetalleModal from '../components/VentaDetalleModal.jsx'
 import { ventaController } from '../controllers/ventaController.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
+import { usePermission } from '../../../hooks/usePermission.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
 
 export default function Ventas() {
   const navigate = useNavigate()
+  const { hasPermission } = usePermission()
+
+  const canIncluirVales = hasPermission('listventas.incluir_vales')
+  const canVerTotales = hasPermission('listventas.ver_totales')
+  const canVerColumnaTotal = hasPermission('listventas.ver_columna_total')
+  const canVerInfoPagos = hasPermission('listventas.ver_info_pagos')
 
   const [ventas, setVentas] = useState([])
   const [filteredVentas, setFilteredVentas] = useState([])
   const [loading, setLoading] = useState(false)
+  const [incluirVales, setIncluirVales] = useState(false)
 
   // Filtros de fecha (por defecto fecha actual local)
   const [fechaInicio, setFechaInicio] = useState(getTodayStr)
@@ -38,18 +43,13 @@ export default function Ventas() {
   const [selectedVenta, setSelectedVenta] = useState(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Modal de Anulación (R165)
-  const [ventaParaAnular, setVentaParaAnular] = useState(null)
-  const [isAnularModalOpen, setIsAnularModalOpen] = useState(false)
-  const [motivoAnulacion, setMotivoAnulacion] = useState('')
-  const [anulando, setAnulando] = useState(false)
-
   // Cargar ventas desde el backend por rango general
   const loadVentas = useCallback(async () => {
     setLoading(true)
     const params = {
       fecha_inicio: fechaInicio || undefined,
-      fecha_fin: fechaFin || undefined
+      fecha_fin: fechaFin || undefined,
+      excluir_vales: !(canIncluirVales && incluirVales)
     }
 
     const res = await ventaController.getVentas(params)
@@ -60,7 +60,7 @@ export default function Ventas() {
       toast.error('Error al cargar ventas', res.message || 'No se pudieron obtener las ventas.')
     }
     setLoading(false)
-  }, [fechaInicio, fechaFin])
+  }, [fechaInicio, fechaFin, canIncluirVales, incluirVales])
 
   useEffect(() => {
     loadVentas()
@@ -225,22 +225,6 @@ export default function Ventas() {
     }
   }
 
-  const handleConfirmarAnular = async () => {
-    if (!ventaParaAnular) return
-    const motivo = motivoAnulacion.trim()
-    setAnulando(true)
-    const res = await ventaController.anularVenta(ventaParaAnular.id, motivo)
-    setAnulando(false)
-    if (res.success) {
-      toast.success('Comprobante anulado', res.message || 'La venta fue anulada correctamente.')
-      setIsAnularModalOpen(false)
-      setVentaParaAnular(null)
-      loadVentas()
-    } else {
-      toast.error('Error al anular', res.message || 'No se pudo anular el comprobante.')
-    }
-  }
-
   // Exportar a Excel (estrictamente sobre filteredVentas R179 y crédito exacto R178)
   const handleExportExcel = () => {
     const dataset = filteredVentas
@@ -265,7 +249,7 @@ export default function Ventas() {
         montosPagoExcel = `S/ ${Number(v.total || v.total_venta || 0).toFixed(2)}`
       }
 
-      return {
+      const row = {
         'Fecha Emisión': formatearFechaHora(v.fecha_emision || v.created_at, ''),
         'Tipo Comprobante': (v.tipo_documento || v.tipo || '').toUpperCase(),
         'Serie': v.serie || '',
@@ -273,22 +257,31 @@ export default function Ventas() {
         'Nro Tipo Documento Cliente': v.cliente_numero_documento || '',
         'Razón Social': v.cliente_nombre || 'VARIOS',
         'Estado': (v.estado || 'EMITIDO').toUpperCase(),
-        'SUNAT': String(v.tipo_documento || '').toLowerCase() === 'vale' ? 'INTERNO' : (v.facturado ? 'ACEPTADO' : 'PENDIENTE'),
-        'Medios de Pago': tiposPagoExcel,
-        'Montos de Pago': montosPagoExcel,
-        'Modalidad (Contado/Crédito)': v.modalidad_pago || (esCredito ? 'Crédito' : 'Contado'),
-        'Días crédito': v.cant_dias_credito ?? v.cantidad_dias_credito ?? '',
-        'Fecha Vencimiento': formatearFechaHora(v.fecha_vencimiento),
-        'Exportación': Number(v.exportacion || 0).toFixed(2),
-        'Gravadas': Number(v.gravadas || 0).toFixed(2),
-        'Exoneradas': Number(v.exoneradas || 0).toFixed(2),
-        'Inafectas': Number(v.inafectas || 0).toFixed(2),
-        'ISC': Number(v.isc || 0).toFixed(2),
-        'IGV': Number(v.igv || 0).toFixed(2),
-        'ICBPER': Number(v.icbper || 0).toFixed(2),
-        'Total': Number(v.total || v.total_venta || 0).toFixed(2),
-        'Moneda': v.moneda || 'PEN'
+        'SUNAT': String(v.tipo_documento || '').toLowerCase() === 'vale' ? 'INTERNO' : (v.facturado ? 'ACEPTADO' : 'PENDIENTE')
       }
+
+      if (canVerInfoPagos) {
+        row['Medios de Pago'] = tiposPagoExcel
+        row['Montos de Pago'] = montosPagoExcel
+      }
+
+      row['Modalidad (Contado/Crédito)'] = v.modalidad_pago || (esCredito ? 'Crédito' : 'Contado')
+      row['Días crédito'] = v.cant_dias_credito ?? v.cantidad_dias_credito ?? ''
+      row['Fecha Vencimiento'] = formatearFechaHora(v.fecha_vencimiento)
+
+      if (canVerColumnaTotal) {
+        row['Exportación'] = Number(v.exportacion || 0).toFixed(2)
+        row['Gravadas'] = Number(v.gravadas || 0).toFixed(2)
+        row['Exoneradas'] = Number(v.exoneradas || 0).toFixed(2)
+        row['Inafectas'] = Number(v.inafectas || 0).toFixed(2)
+        row['ISC'] = Number(v.isc || 0).toFixed(2)
+        row['IGV'] = Number(v.igv || 0).toFixed(2)
+        row['ICBPER'] = Number(v.icbper || 0).toFixed(2)
+        row['Total'] = Number(v.total || v.total_venta || 0).toFixed(2)
+      }
+
+      row['Moneda'] = v.moneda || 'PEN'
+      return row
     })
 
     exportToExcel(data, `ReporteVentas_${fechaInicio}_al_${fechaFin}`, 'Ventas')
@@ -309,10 +302,12 @@ export default function Ventas() {
                 onClick={() => handleReimprimir(v)}
                 title="Reimprimir Ticket"
               />
-              <ViewRowButton
-                onClick={() => handleVerDetalle(v)}
-                title="Ver detalle del comprobante"
-              />
+              {canVerColumnaTotal && (
+                <ViewRowButton
+                  onClick={() => handleVerDetalle(v)}
+                  title="Ver detalle del comprobante"
+                />
+              )}
               <DuplicateRowButton
                 onClick={() => handleDuplicar(v)}
                 title="Duplicar Venta a Pre-Venta"
@@ -419,9 +414,8 @@ export default function Ventas() {
       },
     ]
 
-    // Columna Total (destacada y con ancho asegurado)
-    cols.push(
-      {
+    if (canVerColumnaTotal) {
+      cols.push({
         accessorKey: 'total',
         header: 'Total',
         cell: ({ row }) => {
@@ -433,7 +427,10 @@ export default function Ventas() {
           )
         },
         size: 130
-      },
+      })
+    }
+
+    cols.push(
       {
         accessorKey: 'modalidad_pago',
         header: 'Tipo de Pago',
@@ -454,55 +451,63 @@ export default function Ventas() {
           )
         },
         size: 120
-      },
-      {
-        accessorKey: 'tipos_pago',
-        header: 'Métodos de pago',
-        cell: ({ row }) => {
-          const esCredito = String(row.original.tipo_pago_id || '') === '2' || row.original.modalidad_pago === 'Crédito'
-          const str = row.original.tipos_pago || (esCredito ? 'CREDITO' : 'EFECTIVO')
-          const metodos = str.split(',').map(t => t.trim()).filter(Boolean)
-          return (
-            <div className="flex flex-col items-center gap-0.5">
-              {metodos.map((m, idx) => (
-                <span
-                  key={`${m}-${idx}`}
-                  className="h-[18px] inline-flex items-center text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
-                >
-                  {m}
-                </span>
-              ))}
-            </div>
-          )
+      }
+    )
+
+    if (canVerInfoPagos) {
+      cols.push(
+        {
+          accessorKey: 'tipos_pago',
+          header: 'Métodos de pago',
+          cell: ({ row }) => {
+            const esCredito = String(row.original.tipo_pago_id || '') === '2' || row.original.modalidad_pago === 'Crédito'
+            const str = row.original.tipos_pago || (esCredito ? 'CREDITO' : 'EFECTIVO')
+            const metodos = str.split(',').map(t => t.trim()).filter(Boolean)
+            return (
+              <div className="flex flex-col items-center gap-0.5">
+                {metodos.map((m, idx) => (
+                  <span
+                    key={`${m}-${idx}`}
+                    className="h-[18px] inline-flex items-center text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                  >
+                    {m}
+                  </span>
+                ))}
+              </div>
+            )
+          },
+          size: 130
         },
-        size: 130
-      },
-      {
-        accessorKey: 'montos_pago',
-        header: 'Montos de pago',
-        cell: ({ row }) => {
-          const str = row.original.montos_pago
-          const montos = str
-            ? str
-                .split(',')
-                .map(m => parseFloat(m.trim()))
-                .filter(num => !isNaN(num))
-            : [Number(row.original.total || 0)]
-          return (
-            <div className="flex flex-col items-center gap-0.5">
-              {montos.map((num, idx) => (
-                <span
-                  key={idx}
-                  className="h-[18px] inline-flex items-center  text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap"
-                >
-                  S/ {num.toFixed(2)}
-                </span>
-              ))}
-            </div>
-          )
-        },
-        size: 120
-      },
+        {
+          accessorKey: 'montos_pago',
+          header: 'Montos de pago',
+          cell: ({ row }) => {
+            const str = row.original.montos_pago
+            const montos = str
+              ? str
+                  .split(',')
+                  .map(m => parseFloat(m.trim()))
+                  .filter(num => !isNaN(num))
+              : [Number(row.original.total || 0)]
+            return (
+              <div className="flex flex-col items-center gap-0.5">
+                {montos.map((num, idx) => (
+                  <span
+                    key={idx}
+                    className="h-[18px] inline-flex items-center  text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                  >
+                    S/ {num.toFixed(2)}
+                  </span>
+                ))}
+              </div>
+            )
+          },
+          size: 120
+        }
+      )
+    }
+
+    cols.push(
       // {
       //   accessorKey: 'estado',
       //   header: 'Estado / SUNAT',
@@ -583,7 +588,7 @@ export default function Ventas() {
     )
 
     return cols
-  }, [])
+  }, [canVerColumnaTotal, canVerInfoPagos])
 
   // Resaltado de filas anuladas con fondo rojo claro (RN-08)
   const getRowClassName = useCallback((rowData) => {
@@ -598,7 +603,7 @@ export default function Ventas() {
     <div className="space-y-6 p-6">
       {/* ── ENCABEZADO Y FILTROS GLOBALES ── */}
       <PageHeader
-        title="Reporte de Ventas"
+        title="Lista General"
         dateRange={{
           from: fechaInicio,
           to: fechaFin,
@@ -609,29 +614,44 @@ export default function Ventas() {
         }}
         actions={
           <>
+            {canIncluirVales && (
+              <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={incluirVales}
+                  onChange={(e) => setIncluirVales(e.target.checked)}
+                  className="rounded border-slate-300 text-[#01a59c] focus:ring-[#01a59c]"
+                />
+                Incluir Vales
+              </label>
+            )}
             <RefreshButton
               onClick={handleRefresh}
               loading={isLoading}
-              title="Actualizar ventas"
+              title="Actualizar Lista General"
             />
-            <ExportExcelButton
-              onClick={handleExportExcel}
-              disabled={isLoading || filteredVentas.length === 0}
-              label="Excel"
-              title="Descarga reporte de Ventas en EXCEL"
-            />
+            {canVerTotales && (
+              <ExportExcelButton
+                onClick={handleExportExcel}
+                disabled={isLoading || filteredVentas.length === 0}
+                label="Excel"
+                title="Descarga reporte de Lista General en EXCEL"
+              />
+            )}
           </>
         }
       />
 
       {/* ── TARJETAS DE RESUMEN DE TOTALES (Sin redondeos) ── */}
-      <KpiSummary
-        items={[
-          { label: 'Total Aceptados', value: totales.totalAceptadosStr, prefix: 'S/', tone: 'default' },
-          { label: 'Total Anulados', value: totales.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
-          { label: 'Total Pagado', value: totales.totalPagadoStr, prefix: 'S/', tone: 'teal' }
-        ]}
-      />
+      {canVerTotales && (
+        <KpiSummary
+          items={[
+            { label: 'Total Aceptados', value: totales.totalAceptadosStr, prefix: 'S/', tone: 'default' },
+            { label: 'Total Anulados', value: totales.totalAnuladosStr, prefix: 'S/', tone: 'danger' },
+            { label: 'Total Pagado', value: totales.totalPagadoStr, prefix: 'S/', tone: 'teal' }
+          ]}
+        />
+      )}
 
       {/* ── CONTENIDO PRINCIPAL: TABLA DIRECTA O PANEL INLINE ── */}
       {isModalOpen ? (
@@ -655,51 +675,6 @@ export default function Ventas() {
           emptyMessage="No se encontraron ventas para el rango seleccionado."
         />
       )}
-
-      {/* Modal de Anulación de Comprobante (R165) */}
-      <Modal
-        isOpen={isAnularModalOpen}
-        onClose={() => {
-          if (!anulando) {
-            setIsAnularModalOpen(false)
-            setVentaParaAnular(null)
-          }
-        }}
-        title="Anular Comprobante"
-        size="md"
-        variant="modal"
-        confirmText={anulando ? 'Anulando...' : 'Sí, anular comprobante'}
-        cancelText="Cancelar"
-        isProcessing={anulando}
-        onConfirm={handleConfirmarAnular}
-      >
-        <div className="space-y-4">
-          <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60">
-            <ExclamationTriangleIcon className="h-6 w-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-rose-800 dark:text-rose-200 leading-relaxed">
-              <p className="font-bold">
-                ¿Está seguro de anular {ventaParaAnular?.numero || `${ventaParaAnular?.serie || 'S/N'}-${ventaParaAnular?.correlativo || ''}`}?
-              </p>
-              <p className="mt-1">
-                Esta acción revertirá el stock al inventario de la sucursal y, si fue a crédito sin cobros registrados, anulará la cuenta por cobrar asociada.
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-              Motivo de anulación * <span className="text-[11px] font-normal text-slate-400">(mínimo 5 caracteres)</span>
-            </label>
-            <textarea
-              rows={3}
-              value={motivoAnulacion}
-              onChange={(e) => setMotivoAnulacion(e.target.value)}
-              placeholder="Ej. Error en digitación de productos o devolución total del cliente..."
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-rose-500"
-            />
-          </div>
-        </div>
-      </Modal>
     </div>
   )
 }

@@ -1,6 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { Printer, FileText, PlusCircle, Clock, CheckCircle2 } from 'lucide-react'
 import { useVentaActivaStore } from '../store/useVentaActivaStore.js'
+import { useAuthStore } from '../../../store/useAuthStore.js'
 import ResumenProductosTabla from '../components/ResumenProductosTabla.jsx'
 import MetodosPagoCarrusel from '../components/MetodosPagoCarrusel.jsx'
 import DetallePagosList from '../components/DetallePagosList.jsx'
@@ -12,6 +14,9 @@ import { venderController } from '../controllers/venderController.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { calcularTotalesVenta, calcularCronogramaCredito, getFechaLimaIso } from '../../../utils/Operaciones.js'
 import { toast } from '../../../utils/toast.js'
+import api from '../../../utils/api.js'
+import { printTicketVenta } from '../../../utils/ticketVentaPrint.js'
+import { printVentaA4 } from '../../../utils/A4VentaPrint.js'
 import { isValidUUID, buildClienteNuevoPayload, mergeClientePersistido } from '../utils/clienteHelper.js'
 
 export default function Pagar() {
@@ -20,6 +25,7 @@ export default function Pagar() {
 
   // Store global de la venta en curso
   const store = useVentaActivaStore()
+  const authUser = useAuthStore((s) => s.user)
   const {
     preventaId: storePreventaId,
     tipoDocumento: storeTipoDoc,
@@ -128,21 +134,61 @@ export default function Pagar() {
     prevTotalRef.current = totales.total
   }, [totales.total, pagos.length])
 
-  // Sincronizar en background con store global ante cualquier edición
-  useEffect(() => {
-    store.setCartItems(cartItems)
-    store.setCliente(cliente)
-    store.setTipoDocumento(tipoDocumento)
-    store.setPlaca(placa)
-    if (preventaId) store.setPreventaId(preventaId)
-  }, [cartItems, cliente, tipoDocumento, placa, preventaId])
-
-  // Información complementaria
+  // Información complementaria y estado post-pago
   const [observaciones, setObservaciones] = useState('')
   const [ordenCompra, setOrdenCompra] = useState('')
   const [guiaRemision, setGuiaRemision] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [isReserving, setIsReserving] = useState(false)
+  const [ventaProcesada, setVentaProcesada] = useState(null)
+  const [countdown, setCountdown] = useState(50)
+  const [empresaInfo, setEmpresaInfo] = useState(null)
+
+  useEffect(() => {
+    const empresaId = authUser?.empresa_id || authUser?.empresa?.id
+    if (!empresaId) return
+    let active = true
+    api
+      .get(`/empresas/${empresaId}`)
+      .then((res) => {
+        if (active) {
+          setEmpresaInfo(res.data?.data || res.data || null)
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso a los datos en authUser
+      })
+    return () => {
+      active = false
+    }
+  }, [authUser?.empresa_id, authUser?.empresa?.id])
+
+  // Sincronizar en background con store global ante cualquier edición
+  useEffect(() => {
+    if (ventaProcesada) return
+    store.setCartItems(cartItems)
+    store.setCliente(cliente)
+    store.setTipoDocumento(tipoDocumento)
+    store.setPlaca(placa)
+    if (preventaId) store.setPreventaId(preventaId)
+  }, [cartItems, cliente, tipoDocumento, placa, preventaId, ventaProcesada])
+
+  const handleNuevaPreventa = useCallback(() => {
+    clearVenta()
+    navigate('/vender', { state: null, replace: true })
+  }, [clearVenta, navigate])
+
+  useEffect(() => {
+    if (!ventaProcesada) return
+    if (countdown <= 0) {
+      handleNuevaPreventa()
+      return
+    }
+    const timer = setTimeout(() => {
+      setCountdown((prev) => prev - 1)
+    }, 1000)
+    return () => clearTimeout(timer)
+  }, [ventaProcesada, countdown, handleNuevaPreventa])
 
   // Cálculos de Pagos y Vuelto
   const esPagoCreditoItem = (p) =>
@@ -575,14 +621,78 @@ export default function Pagar() {
     setIsProcessing(false)
 
     if (res.success) {
+      const dataResp = res.data || {}
+      const ventaImpresion = {
+        ...dataResp,
+        tipo_documento: tipoDocumento,
+        tipo_comprobante_id: dataResp.tipo_comprobante_id || tipoDocumento,
+        numero:
+          dataResp.numero ||
+          (dataResp.serie ? `${dataResp.serie}-${String(dataResp.correlativo || '').padStart(8, '0')}` : ''),
+        fecha_emision: dataResp.fecha_emision || new Date().toISOString(),
+        empresa_ruc: empresaInfo?.ruc || authUser?.empresa_ruc || authUser?.empresa?.ruc || '',
+        empresa_nombre:
+          empresaInfo?.razon_social ||
+          empresaInfo?.nombre_comercial ||
+          authUser?.empresa_nombre ||
+          authUser?.empresa?.razon_social ||
+          'MIFACTURAPERU',
+        empresa_direccion:
+          empresaInfo?.direccion ||
+          empresaInfo?.direccion_fiscal ||
+          authUser?.empresa_direccion ||
+          '',
+        telefono_uno: empresaInfo?.telefono || 0,
+        logo_url: empresaInfo?.logo_url || '/images/logo.png',
+        sucursal_nombre: authUser?.branch_nombre || authUser?.sucursal?.nombre || 'Sucursal Principal',
+        sucursal_direccion: authUser?.branch_direccion || authUser?.sucursal?.direccion || '',
+        cliente_nombre: clienteActual?.nombre_razon_social || clienteActual?.razonSocial || 'VARIOS',
+        cliente_numero_documento: clienteActual?.numero_documento || '99999999',
+        cliente_direccion: clienteActual?.direccion || '',
+        cliente_celular: clienteActual?.telefono || clienteActual?.celular || '',
+        placa: placa || null,
+        modalidad_pago: tieneCredito ? 'CREDITO' : 'CONTADO',
+        cant_dias_credito: tieneCredito ? (creditoConfig?.cant_dias_credito || 0) : 0,
+        tipo_pago_id: tieneCredito ? '2' : '1',
+        observaciones,
+        orden_compra: ordenCompra,
+        guia_remision: guiaRemision,
+        gravadas: totales.gravado,
+        exoneradas: totales.exonerado,
+        inafectas: totales.inafecto,
+        icbper: totales.icbper,
+        igv: totales.igv,
+        total: totales.total,
+        vuelto,
+        items: cartItems.map((item) => ({
+          producto_codigo: item.codigo || item.sku || '-',
+          producto_nombre: item.nombre_completo || item.nombre,
+          unidad_medida: item.unidad_medida || item.presentacion_um || 'NIU',
+          cantidad: Number(item.cantidad),
+          precio_unitario: Number(item.precio_unitario),
+          descuento: Number(item.descuento || 0),
+          total: Number(
+            Math.max(0, Number(item.cantidad) * Number(item.precio_unitario) - Number(item.descuento || 0)).toFixed(2)
+          )
+        })),
+        pagos: pagos.map((p) => ({
+          metodo_nombre: p.metodo_nombre,
+          monto: Number(p.monto || 0),
+          referencia: p.referencia || ''
+        }))
+      }
+
       toast.success(
         tieneCredito ? 'Venta al crédito registrada' : 'Venta procesada con éxito',
         tieneCredito
           ? `Comprobante emitido al crédito en ${creditoConfig?.cant_cuotas || 1} cuota(s) y registrado en Cuentas por Cobrar.`
-          : `Comprobante emitido correctamente por S/. ${totales.total.toFixed(2)}`
+          : `Comprobante ${ventaImpresion.numero || ''} emitido correctamente por S/. ${totales.total.toFixed(2)}`
       )
+
       clearVenta()
-      navigate('/vender', { state: null, replace: true })
+      setVentaProcesada(ventaImpresion)
+      setCountdown(50)
+      await printTicketVenta(ventaImpresion)
     } else {
       toast.error('Error al procesar pago', res.message || 'No se pudo registrar la venta.')
     }
@@ -590,8 +700,23 @@ export default function Pagar() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] -m-4 sm:-m-6 overflow-hidden">
+      {ventaProcesada && (
+        <div className="bg-emerald-600/95 dark:bg-emerald-900/90 text-white px-4 sm:px-6 py-2 flex items-center justify-between gap-3 shrink-0 shadow-sm z-20">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold min-w-0">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-100" />
+            <span className="truncate">
+              Venta procesada{ventaProcesada.numero ? ` · Comprobante ${ventaProcesada.numero}` : ''}. Lista para imprimir en Ticket (80mm) o A4 PDF.
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold bg-black/20 px-2.5 py-1 rounded-lg shrink-0">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Redirección en {countdown}s</span>
+          </div>
+        </div>
+      )}
+
       {/* ── CUERPO PRINCIPAL: 2 PANELES (RESUMEN EDITABLE IZQ, PAGOS DER) ── */}
-      <div className="flex-1 p-3 sm:p-4 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0">
+      <div className={`flex-1 p-3 sm:p-4 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 ${ventaProcesada ? 'pointer-events-none opacity-80 select-none' : ''}`}>
         {/* PANEL IZQUIERDO: Resumen Editable de Preventa (Cliente, Tipo Doc, Productos) */}
         <div className="lg:col-span-7 flex flex-col h-full min-h-0 overflow-hidden">
           <ResumenProductosTabla
@@ -719,29 +844,65 @@ export default function Pagar() {
           </div>
         </div>
 
-        {/* Derecha: Botón RESERVAR y Botón PAGAR */}
+        {/* Derecha: Botones de acción (RESERVAR/PAGAR o Post-Pago: A4, TICKET, NUEVA PREVENTA) */}
         <div className="flex-1 flex justify-end items-center gap-2 sm:gap-3 shrink-0">
-          {/* Botón RESERVAR */}
-          <button
-            type="button"
-            onClick={handleReservar}
-            disabled={isProcessing || isReserving}
-            className="w-28 sm:w-40 justify-center bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 sm:py-3.5 rounded-2xl text-sm sm:text-lg font-black tracking-wide shadow-md transition-all duration-200 flex items-center gap-1.5 transform active:scale-95 cursor-pointer"
-            title="Dejar en preventa pendiente y volver a nueva venta vacía"
-          >
-            {isReserving ? 'Guardando...' : 'RESERVAR'}
-          </button>
+          {ventaProcesada ? (
+            <>
+              <button
+                type="button"
+                onClick={() => printVentaA4(ventaProcesada)}
+                className="px-3 sm:px-4 justify-center bg-sky-600 hover:bg-sky-700 text-white py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-base font-black tracking-wide shadow-md transition-all duration-200 flex items-center gap-1.5 transform active:scale-95 cursor-pointer"
+                title="Imprimir comprobante en formato A4 PDF"
+              >
+                <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>A4</span>
+              </button>
 
-          {/* Botón PAGAR */}
-          <button
-            type="button"
-            onClick={handlePagar}
-            disabled={isProcessing || isReserving}
-            className="w-32 sm:w-48 justify-center bg-[#01473d] hover:bg-[#025a4d] disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 sm:py-3.5 rounded-2xl text-base sm:text-2xl font-black tracking-wide shadow-[0_6px_16px_rgba(1,71,61,0.35)] hover:shadow-[0_10px_24px_rgba(1,71,61,0.45)] transition-all duration-200 flex items-center gap-2 transform active:scale-95 cursor-pointer"
-            title="Confirmar y Registrar Pago"
-          >
-            {isProcessing ? 'Procesando...' : 'PAGAR'}
-          </button>
+              <button
+                type="button"
+                onClick={() => printTicketVenta(ventaProcesada)}
+                className="px-3 sm:px-4 justify-center bg-slate-700 hover:bg-slate-800 text-white py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-base font-black tracking-wide shadow-md transition-all duration-200 flex items-center gap-1.5 transform active:scale-95 cursor-pointer"
+                title="Imprimir en formato Ticket térmico 80mm"
+              >
+                <Printer className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>TICKET</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNuevaPreventa}
+                className="px-3 sm:px-5 justify-center bg-[#01473d] hover:bg-[#025a4d] text-white py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-base font-black tracking-wide shadow-[0_6px_16px_rgba(1,71,61,0.35)] transition-all duration-200 flex items-center gap-1.5 transform active:scale-95 cursor-pointer"
+                title="Ir inmediatamente a una nueva preventa"
+              >
+                <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5" />
+                <span>NUEVA PREVENTA ({countdown}s)</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Botón RESERVAR */}
+              <button
+                type="button"
+                onClick={handleReservar}
+                disabled={isProcessing || isReserving}
+                className="w-28 sm:w-40 justify-center bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 sm:py-3.5 rounded-2xl text-sm sm:text-lg font-black tracking-wide shadow-md transition-all duration-200 flex items-center gap-1.5 transform active:scale-95 cursor-pointer"
+                title="Dejar en preventa pendiente y volver a nueva venta vacía"
+              >
+                {isReserving ? 'Guardando...' : 'RESERVAR'}
+              </button>
+
+              {/* Botón PAGAR */}
+              <button
+                type="button"
+                onClick={handlePagar}
+                disabled={isProcessing || isReserving}
+                className="w-32 sm:w-48 justify-center bg-[#01473d] hover:bg-[#025a4d] disabled:opacity-50 disabled:cursor-not-allowed text-white py-2.5 sm:py-3.5 rounded-2xl text-base sm:text-2xl font-black tracking-wide shadow-[0_6px_16px_rgba(1,71,61,0.35)] hover:shadow-[0_10px_24px_rgba(1,71,61,0.45)] transition-all duration-200 flex items-center gap-2 transform active:scale-95 cursor-pointer"
+                title="Confirmar y Registrar Pago"
+              >
+                {isProcessing ? 'Procesando...' : 'PAGAR'}
+              </button>
+            </>
+          )}
         </div>
       </div>
 

@@ -271,9 +271,9 @@ export default function RolPermisosModal({ isOpen, onClose, rol, variant = 'moda
           No hay módulos ni permisos registrados.
         </div>
       ) : (
-        <div className="space-y-4 -mx-2">
+        <div className="-mx-2 flex flex-col min-h-[260px] max-h-[calc(100vh-260px)]">
           
-          <div className="flex items-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shadow-sm">
+          <div className="shrink-0 mb-3 flex items-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shadow-sm">
             <div className="flex-1">Estructura del Sistema</div>
             <div className="w-[240px] flex justify-between px-2">
               <span className="w-10 text-center" title="Ver (Lectura)">Ver</span>
@@ -286,7 +286,7 @@ export default function RolPermisosModal({ isOpen, onClose, rol, variant = 'moda
             </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="flex-1 overflow-y-auto space-y-3 pr-1">
             {padres.map(padre => renderModulo(padre, 0))}
           </div>
           
