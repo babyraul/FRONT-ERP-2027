@@ -77,6 +77,19 @@ export const comprasController = {
     }
   },
 
+  parsearPdf: async ({ filename, pdfBase64 }) => {
+    try {
+      const response = await api.post('/compras/parsear-pdf', { filename, pdfBase64 })
+      return { success: true, data: response.data?.data || null }
+    } catch (error) {
+      return {
+        success: false,
+        code: error.response?.data?.code,
+        message: error.response?.data?.message || error.message || 'Error al analizar el PDF con IA',
+      }
+    }
+  },
+
   editar: async (id, payload) => {
     try {
       const response = await api.put(`/compras/${id}`, payload)

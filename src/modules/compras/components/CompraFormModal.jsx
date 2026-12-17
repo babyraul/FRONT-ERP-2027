@@ -4,6 +4,7 @@ import {
   TrashIcon,
   CheckBadgeIcon,
   XMarkIcon,
+  ArrowPathIcon,
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -84,6 +85,8 @@ export default function CompraFormModal({
   const [selProdPres, setSelProdPres] = useState('')
   const [items, setItems] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isParsingPdf, setIsParsingPdf] = useState(false)
+  const [parsingPdfName, setParsingPdfName] = useState('')
 
   useEffect(() => {
     if (!isOpen) return
@@ -436,7 +439,7 @@ export default function CompraFormModal({
     setSelProdPres('')
   }
 
-  const handleDesvincularXml = () => {
+  const handleDesvincularArchivo = () => {
     const hoy = getFechaLimaIso()
     setEsFormal(true)
     setTipoOrigen('MANUAL')
@@ -458,142 +461,190 @@ export default function CompraFormModal({
     setCodigoDetraccion('')
     setSelProdPres('')
     setItems([])
-    toast.info('XML desvinculado', 'Se limpió el formulario. Puede importar otro XML o registrar manualmente.')
+    toast.info('Documento desvinculado', 'Se limpió el formulario. Puede importar otro XML/PDF o registrar manualmente.')
   }
 
-  const handleImportXml = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      const xmlText = await file.text()
-      const parsed = parseSunatXmlUbl(xmlText)
-      setEsFormal(true)
-      setTipoOrigen('XML')
-      setArchivoXml(file.name)
-      if (parsed.tipo_comprobante_id) setTipoComprobanteId(parsed.tipo_comprobante_id)
-      if (parsed.serie) setSerie(parsed.serie)
-      if (parsed.correlativo) setCorrelativo(parsed.correlativo)
-      if (parsed.fecha_emision) setFechaEmision(parsed.fecha_emision)
-      if (parsed.fecha_vencimiento) setFechaVencimiento(parsed.fecha_vencimiento)
-      if (parsed.id_moneda) {
-        setIdMoneda(parsed.id_moneda)
-        setTipoCambio(parsed.id_moneda !== 'PEN' ? String(tipoCambioDefault) : '1')
+  const leerArchivoComoBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const result = String(reader.result || '')
+        const base64 = result.includes(',') ? result.split(',')[1] : result
+        resolve(base64)
       }
-      if (parsed.total_declarado !== null) {
-        setTotalDeclarado(String(parsed.total_declarado.toFixed(2)))
-      }
+      reader.onerror = () => reject(new Error('No se pudo leer el archivo PDF seleccionado'))
+      reader.readAsDataURL(file)
+    })
 
-      let homologacionesProv = []
-      if (parsed.proveedor_ruc) {
-        const prov = proveedores.find((p) => p.ruc === parsed.proveedor_ruc)
-        if (prov) {
-          setProveedorSeleccionado({ ...prov, isNuevo: false, source: 'local' })
-          const resHom = await comprasController.obtenerHomologacionProveedor(prov.id)
-          if (resHom.success && Array.isArray(resHom.data)) {
-            homologacionesProv = resHom.data
-          }
-        } else if (/^\d{11}$/.test(String(parsed.proveedor_ruc).trim())) {
-          const rucXml = String(parsed.proveedor_ruc).trim()
-          const resSunat = await proveedorController.consultarRuc(rucXml)
-          const d = resSunat.success ? resSunat.data : null
-          setProveedorSeleccionado({
-            id: `temp_${rucXml}`,
-            ruc: d?.doc_number || rucXml,
-            razon_social:
-              d?.name ||
-              d?.razon_social ||
-              d?.razonSocial ||
-              parsed.proveedor_razon_social ||
-              parsed.proveedor_nombre ||
-              `PROVEEDOR ${rucXml}`,
-            direccion: d?.address || d?.direccion_completa || d?.direccion || '',
-            ubigeo: d?.ubigeo || null,
-            estado_sunat: d?.status || d?.estado || null,
-            condicion_sunat: d?.condition || d?.condicion || null,
-            source: 'externo',
-            isNuevo: true,
-          })
+  const aplicarDocumentoParseado = async (parsed, { origen, nombreArchivo }) => {
+    setEsFormal(true)
+    setTipoOrigen(origen)
+    if (origen === 'PDF') {
+      setArchivoPdf(nombreArchivo)
+      setArchivoXml(null)
+    } else {
+      setArchivoXml(nombreArchivo)
+      setArchivoPdf('')
+    }
+
+    if (parsed.tipo_comprobante_id) setTipoComprobanteId(parsed.tipo_comprobante_id)
+    if (parsed.serie) setSerie(parsed.serie)
+    if (parsed.correlativo) setCorrelativo(parsed.correlativo)
+    if (parsed.fecha_emision) setFechaEmision(parsed.fecha_emision)
+    if (parsed.fecha_vencimiento) setFechaVencimiento(parsed.fecha_vencimiento)
+    if (parsed.id_moneda) {
+      setIdMoneda(parsed.id_moneda)
+      setTipoCambio(parsed.id_moneda !== 'PEN' ? String(tipoCambioDefault) : '1')
+    }
+    if (parsed.total_declarado !== null && parsed.total_declarado !== undefined) {
+      setTotalDeclarado(String(Number(parsed.total_declarado).toFixed(2)))
+    }
+
+    let homologacionesProv = []
+    if (parsed.proveedor_ruc) {
+      const prov = proveedores.find((p) => p.ruc === parsed.proveedor_ruc)
+      if (prov) {
+        setProveedorSeleccionado({ ...prov, isNuevo: false, source: 'local' })
+        const resHom = await comprasController.obtenerHomologacionProveedor(prov.id)
+        if (resHom.success && Array.isArray(resHom.data)) {
+          homologacionesProv = resHom.data
+        }
+      } else if (/^\d{11}$/.test(String(parsed.proveedor_ruc).trim())) {
+        const rucDoc = String(parsed.proveedor_ruc).trim()
+        const resSunat = await proveedorController.consultarRuc(rucDoc)
+        const d = resSunat.success ? resSunat.data : null
+        setProveedorSeleccionado({
+          id: `temp_${rucDoc}`,
+          ruc: d?.doc_number || rucDoc,
+          razon_social:
+            d?.name ||
+            d?.razon_social ||
+            d?.razonSocial ||
+            parsed.proveedor_razon_social ||
+            parsed.proveedor_nombre ||
+            `PROVEEDOR ${rucDoc}`,
+          direccion: d?.address || d?.direccion_completa || d?.direccion || '',
+          ubigeo: d?.ubigeo || null,
+          estado_sunat: d?.status || d?.estado || null,
+          condicion_sunat: d?.condition || d?.condicion || null,
+          source: 'externo',
+          isNuevo: true,
+        })
+      }
+    }
+
+    // Auto-emparejar ítems: 1) Homologación proveedor, 2) Exacto catálogo, 3) Sugerencias fuzzy
+    const parsedItems = Array.isArray(parsed.items) ? parsed.items : []
+    const mapped = parsedItems.map((docItem) => {
+      const sku = String(docItem.codigo_sku_proveedor || '').trim().toLowerCase()
+      const desc = String(docItem.descripcion_proveedor || '').trim().toLowerCase()
+      const descNorm = normalizarTextoProducto(docItem.descripcion_proveedor || '')
+
+      // Nivel 1 (Capa 2): Memoria proveedor + SKU / descripción previa
+      let prodMatch = null
+      let presMatch = null
+      const homMatch = homologacionesProv.find((h) => {
+        const hSku = String(h.codigo_sku_proveedor || '').trim().toLowerCase()
+        const hDesc = normalizarTextoProducto(h.descripcion_proveedor || '')
+        if (sku && hSku && hSku === sku) return true
+        if (descNorm && hDesc && hDesc === descNorm) return true
+        return false
+      })
+      if (homMatch) {
+        prodMatch = productos.find((p) => String(p.id) === String(homMatch.producto_id)) || null
+        if (prodMatch) {
+          presMatch =
+            (homMatch.presentacion_id &&
+              prodMatch.presentaciones?.find((pr) => String(pr.id) === String(homMatch.presentacion_id))) ||
+            prodMatch.presentaciones?.[0] ||
+            null
         }
       }
 
-      // Auto-emparejar ítems: 1) Homologación proveedor, 2) Exacto catálogo, 3) Sugerencias fuzzy
-      const mapped = parsed.items.map((xmlItem) => {
-        const sku = String(xmlItem.codigo_sku_proveedor || '').trim().toLowerCase()
-        const desc = String(xmlItem.descripcion_proveedor || '').trim().toLowerCase()
-        const descNorm = normalizarTextoProducto(xmlItem.descripcion_proveedor || '')
-
-        // Nivel 1 (Capa 2): Memoria proveedor + SKU / descripción previa
-        let prodMatch = null
-        let presMatch = null
-        const homMatch = homologacionesProv.find((h) => {
-          const hSku = String(h.codigo_sku_proveedor || '').trim().toLowerCase()
-          const hDesc = normalizarTextoProducto(h.descripcion_proveedor || '')
-          if (sku && hSku && hSku === sku) return true
-          if (descNorm && hDesc && hDesc === descNorm) return true
+      // Nivel 2: Coincidencia exacta en catálogo local
+      if (!prodMatch) {
+        prodMatch = productos.find((p) => {
+          if (sku) {
+            const tokensClave = String(p.palabra_clave || '')
+              .split(',')
+              .map((t) => t.trim().toLowerCase())
+              .filter(Boolean)
+            if (
+              String(p.codigo || '').toLowerCase() === sku ||
+              String(p.codigo_barra || '').toLowerCase() === sku ||
+              tokensClave.includes(sku)
+            ) {
+              return true
+            }
+          }
+          if (desc && p.nombre.toLowerCase() === desc) return true
           return false
         })
-        if (homMatch) {
-          prodMatch = productos.find((p) => String(p.id) === String(homMatch.producto_id)) || null
-          if (prodMatch) {
-            presMatch =
-              (homMatch.presentacion_id &&
-                prodMatch.presentaciones?.find((pr) => String(pr.id) === String(homMatch.presentacion_id))) ||
-              prodMatch.presentaciones?.[0] ||
-              null
-          }
+        presMatch = prodMatch?.presentaciones?.[0] || null
+      }
+
+      // Nivel 3 (Capa 1): Sugerencias por similitud cuando queda sin emparejar
+      const sugerencias = !prodMatch
+        ? buscarSugerenciasProducto(docItem.descripcion_proveedor, prodPresOptions, 3)
+        : []
+
+      return {
+        producto_id: prodMatch?.id || '',
+        presentacion_id: presMatch?.id || null,
+        nombre: prodMatch?.nombre || docItem.descripcion_proveedor || 'Sin emparejar',
+        presentacion_nombre: presMatch?.nombre || '',
+        tipo_afectacion_igv_id: docItem.tipo_afectacion_igv_id || '10',
+        es_bonificacion: Boolean(docItem.es_bonificacion),
+        cantidad: String(docItem.cantidad || 1),
+        precio_unitario: String(docItem.precio_unitario || 0),
+        precio_venta: presMatch ? String(Number(presMatch.precio_venta || 0)) : '',
+        descripcion_proveedor: docItem.descripcion_proveedor || '',
+        codigo_sku_proveedor: docItem.codigo_sku_proveedor || '',
+        sugerencias,
+      }
+    })
+
+    setItems(mapped)
+    toast.success(
+      origen === 'PDF' ? 'PDF analizado con IA' : 'XML UBL 2.1 importado',
+      `${parsed.serie || 'S/N'}-${parsed.correlativo || 'S/N'} · ${mapped.length} ítems cargados. Verifique el emparejamiento de productos.`
+    )
+  }
+
+  const handleImportArchivo = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const fileNameLower = String(file.name || '').toLowerCase()
+    const isPdf = file.type === 'application/pdf' || fileNameLower.endsWith('.pdf')
+
+    try {
+      if (isPdf) {
+        if (file.size > 10 * 1024 * 1024) {
+          toast.warning('Archivo muy grande', 'El PDF no debe superar los 10 MB.')
+          return
         }
-
-        // Nivel 2: Coincidencia exacta en catálogo local
-        if (!prodMatch) {
-          prodMatch = productos.find((p) => {
-            if (sku) {
-              const tokensClave = String(p.palabra_clave || '')
-                .split(',')
-                .map((t) => t.trim().toLowerCase())
-                .filter(Boolean)
-              if (
-                String(p.codigo || '').toLowerCase() === sku ||
-                String(p.codigo_barra || '').toLowerCase() === sku ||
-                tokensClave.includes(sku)
-              ) {
-                return true
-              }
-            }
-            if (desc && p.nombre.toLowerCase() === desc) return true
-            return false
-          })
-          presMatch = prodMatch?.presentaciones?.[0] || null
+        setParsingPdfName(file.name)
+        setIsParsingPdf(true)
+        const pdfBase64 = await leerArchivoComoBase64(file)
+        const res = await comprasController.parsearPdf({
+          filename: file.name,
+          pdfBase64,
+        })
+        if (!res.success || !res.data) {
+          toast.error('Error al analizar PDF', res.message || 'No se pudo extraer la información del comprobante.')
+          return
         }
-
-        // Nivel 3 (Capa 1): Sugerencias por similitud cuando queda sin emparejar
-        const sugerencias = !prodMatch
-          ? buscarSugerenciasProducto(xmlItem.descripcion_proveedor, prodPresOptions, 3)
-          : []
-
-        return {
-          producto_id: prodMatch?.id || '',
-          presentacion_id: presMatch?.id || null,
-          nombre: prodMatch?.nombre || xmlItem.descripcion_proveedor || 'Sin emparejar',
-          presentacion_nombre: presMatch?.nombre || '',
-          tipo_afectacion_igv_id: xmlItem.tipo_afectacion_igv_id || '10',
-          es_bonificacion: Boolean(xmlItem.es_bonificacion),
-          cantidad: String(xmlItem.cantidad || 1),
-          precio_unitario: String(xmlItem.precio_unitario || 0),
-          precio_venta: presMatch ? String(Number(presMatch.precio_venta || 0)) : '',
-          descripcion_proveedor: xmlItem.descripcion_proveedor || '',
-          codigo_sku_proveedor: xmlItem.codigo_sku_proveedor || '',
-          sugerencias,
-        }
-      })
-
-      setItems(mapped)
-      toast.success(
-        'XML UBL 2.1 importado',
-        `${parsed.serie}-${parsed.correlativo} · ${mapped.length} ítems cargados. Verifique el emparejamiento de productos.`
-      )
+        await aplicarDocumentoParseado(res.data, { origen: 'PDF', nombreArchivo: file.name })
+      } else {
+        const xmlText = await file.text()
+        const parsed = parseSunatXmlUbl(xmlText)
+        await aplicarDocumentoParseado(parsed, { origen: 'XML', nombreArchivo: file.name })
+      }
     } catch (err) {
-      toast.error('Error al leer XML', err.message)
+      toast.error(isPdf ? 'Error al analizar PDF' : 'Error al leer XML', err.message)
     } finally {
+      setIsParsingPdf(false)
+      setParsingPdfName('')
       e.target.value = ''
     }
   }
@@ -800,6 +851,7 @@ export default function CompraFormModal({
   }
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -814,32 +866,42 @@ export default function CompraFormModal({
       onConfirm={handleSubmit}
       isProcessing={isSubmitting}
       extraHeader={
-        !compraEdit && !archivoXml && (
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-[#01a59c]/40 text-[#01a59c] text-xs font-bold cursor-pointer hover:bg-teal-100/70 transition-colors">
+        !compraEdit && !archivoXml && !archivoPdf && (
+          <label
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-[#01a59c]/40 text-[#01a59c] text-xs font-bold transition-colors ${
+              isParsingPdf ? 'opacity-60 cursor-wait' : 'cursor-pointer hover:bg-teal-100/70'
+            }`}
+          >
             <DocumentArrowUpIcon className="h-4 w-4" />
-            Importar XML UBL
-            <input type="file" accept=".xml" onChange={handleImportXml} className="hidden" />
+            {isParsingPdf ? 'Analizando PDF...' : 'Importar XML / PDF'}
+            <input
+              type="file"
+              accept=".xml,.pdf"
+              disabled={isParsingPdf}
+              onChange={handleImportArchivo}
+              className="hidden"
+            />
           </label>
         )
       }
     >
       <div className="space-y-6">
-        {archivoXml && (
+        {(archivoXml || archivoPdf) && (
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/20 border border-[#01a59c]/40 text-xs">
             <div className="flex items-center gap-2 min-w-0">
               <CheckBadgeIcon className="h-5 w-5 text-[#01a59c] shrink-0" />
               <div className="min-w-0">
                 <span className="font-bold text-slate-800 dark:text-slate-100">
-                  Compra importada desde XML:
+                  {archivoXml ? 'Compra importada desde XML:' : 'Compra importada desde PDF:'}
                 </span>{' '}
-                <span className="font-semibold text-[#01a59c] truncate">{archivoXml}</span>
+                <span className="font-semibold text-[#01a59c] truncate">{archivoXml || archivoPdf}</span>
               </div>
             </div>
             {!compraEdit && (
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={handleDesvincularXml}
+                  onClick={handleDesvincularArchivo}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors cursor-pointer"
                 >
                   <XMarkIcon className="h-3.5 w-3.5" />
@@ -1296,8 +1358,8 @@ export default function CompraFormModal({
                                     }
                                     placeholder="0.00"
                                     className={`${compactInputCls} text-right ${ventaError
-                                        ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
-                                        : ''
+                                      ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
+                                      : ''
                                       }`}
                                   />
                                   {ventaError && (
@@ -1424,5 +1486,23 @@ export default function CompraFormModal({
         </div>
       </div>
     </Modal>
+
+    <Modal
+      isOpen={isParsingPdf}
+      onClose={() => {}}
+      variant="modal"
+      size="sm"
+      title="Leyendo y extrayendo datos del PDF"
+      subtitle={parsingPdfName || 'Procesando comprobante...'}
+      showFooter={false}
+    >
+      <div className="flex items-center gap-3 py-3 text-xs text-slate-600 dark:text-slate-300">
+        <ArrowPathIcon className="w-5 h-5 text-[#01a59c] animate-spin shrink-0" />
+        <span>
+          Analizando el comprobante con IA y preparando cabecera, proveedor e ítems para cargar el formulario...
+        </span>
+      </div>
+    </Modal>
+    </>
   )
 }

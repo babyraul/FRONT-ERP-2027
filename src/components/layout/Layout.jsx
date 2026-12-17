@@ -12,7 +12,7 @@ export default function Layout() {
   const location = useLocation()
 
   // Desktop: sidebar expandido/colapsado. Mobile: drawer abierto/cerrado.
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   // Cerrar el drawer al navegar en mobile
