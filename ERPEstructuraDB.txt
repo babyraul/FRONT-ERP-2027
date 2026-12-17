@@ -2075,6 +2075,10 @@ Table compras_sire {
   archivo_xml text
   archivo_pdf text
   estado_descarga_archivos varchar(20) [default: `'PENDIENTE'`]
+
+  indexes {
+    (branch_id, proveedor_ruc, tipo_comprobante, serie, correlativo) [unique, name: "uq_compras_sire_comprobante", note: 'Clave única crítica para UPSERT idempotente de Compras SIRE (R226)']
+  }
 }
 
 Table compra_flujo {
@@ -2266,5 +2270,26 @@ Table mensajeticket {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid
   mensaje varchar(250) [not null]
+}
+
+Table sire_sync_jobs {
+  id uuid [pk, not null, default: `gen_random_uuid()`]
+  branch_id uuid [not null, note: 'Aislamiento multi-tenant por sucursal']
+  periodo varchar(6) [not null, note: 'Período tributario AAAAMM (ej. 202612)']
+  estado varchar(30) [not null, default: `'EN_COLA'`, note: 'EN_COLA | AUTENTICANDO | GENERANDO_TICKET | ESPERANDO_SUNAT | DESCARGANDO | GUARDANDO | COMPLETADO | ERROR']
+  num_ticket varchar(100) [note: 'Ticket masivo devuelto por SUNAT SIRE']
+  total_descargados integer [not null, default: 0]
+  ingresados integer [not null, default: 0]
+  actualizados integer [not null, default: 0]
+  error_mensaje text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (branch_id, periodo) [name: "idx_sire_sync_jobs_branch_periodo"]
+    (created_at) [name: "idx_sire_sync_jobs_created_at"]
+  }
+
+  Note: 'Cola y seguimiento asíncrono de sincronizaciones de Propuesta RCE contra API SUNAT SIRE (R225).'
 }
 

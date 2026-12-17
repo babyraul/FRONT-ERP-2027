@@ -3125,6 +3125,67 @@
 //         y nunca con `new Date().toISOString().slice(0, 10)`.
 //
 // ============================================================================
+// BLOQUE SIRE RCE — SINCRONIZACIÓN AUTOMÁTICA, PARSEO Y ARCHIVOS SUNAT (R224-R229)
+// ============================================================================
+//
+// R224. Compuerta de Credenciales SIRE (`PERFIL_SIRE_DEVOPS` vs Sucursal DB, sin cifrado):
+//       - El servicio `sireConfig.service.js` resuelve las credenciales SUNAT SIRE sin cifrado:
+//         1) Si `PERFIL_SIRE_DEVOPS=TRUE` en `.env` (modo desarrollo/pruebas), ignora la BD
+//            y toma las credenciales estáticas del entorno: `PERFIL_SIRE_RUC`,
+//            `PERFIL_SIRE_USUARIO_SOL`, `PERFIL_SIRE_CLAVE_SOL`, `PERFIL_SIRE_CLIENT_ID`,
+//            `PERFIL_SIRE_SECRET` y `PERFIL_SIRE_SCOPE`.
+//         2) Si `PERFIL_SIRE_DEVOPS=FALSE` (o no está definida, modo producción multi-tenant),
+//            consulta las credenciales propias del cliente/sucursal desde la tabla `sucursales`
+//            filtrando por `branch_id` (`sire_ruc`, `sire_usuario_sol`, `sire_clave_sol`,
+//            `sire_client_id`, `sire_client_secret`) y usa `PERFIL_SIRE_SCOPE` (fallback
+//            `https://api-sire.sunat.gob.pe`).
+//       - En ambos modos valida los 5 campos obligatorios (incluyendo RUC de 11 dígitos); si falta
+//         alguno, rechaza la operación con HTTP 400 (`SIRE_CONFIG_INCOMPLETA`).
+//
+// R225. Sincronización Asíncrona SIRE RCE con Lock de Concurrencia y Polling (`sire_sync_jobs`):
+//       - `POST /api/compras-sire/sunat-descargar` valida el formato `AAAAMM` y un lock de
+//         concurrencia por `branch_id + periodo` (HTTP 409 `SIRE_SYNC_IN_PROGRESS` si ya existe
+//         una sincronización activa). Crea un registro en `sire_sync_jobs`, dispara el flujo en
+//         background y responde inmediatamente `202 Accepted` con `{ jobId }`.
+//       - El flujo oficial de 4 pasos (`sireSunat.service.js`) actualiza el estado del job
+//         (`EN_COLA` -> `AUTENTICANDO` -> `GENERANDO_TICKET` -> `ESPERANDO_SUNAT` ->
+//         `DESCARGANDO` -> `GUARDANDO` -> `COMPLETADO` | `ERROR`), consulta el ticket cada 6s
+//         (máx. 80 intentos) tolerando el typo oficial de SUNAT (`codTipoAchivoReporte`),
+//         maneja HTTP 429 y caídas HTML, actualiza `sucursales.sire_ultimo_sync` al concluir y
+//         libera el lock siempre en `finally`.
+//
+// R226. UPSERT Idempotente y Preservación de Conciliación/Archivos en `compras_sire`:
+//       - Toda importación (desde SUNAT o `.txt` manual en `POST /api/compras-sire/importar`)
+//         escala los montos (`monto_neto`, `monto_igv`, `monto_total`) con `toPrecioInt` y
+//         ejecuta `INSERT ... ON CONFLICT (branch_id, proveedor_ruc, tipo_comprobante, serie,
+//         correlativo) DO UPDATE` dentro de una transacción.
+//       - El `DO UPDATE` actualiza montos, fechas, moneda y detracciones, pero NUNCA sobrescribe
+//         `estado_reconciliacion`, `orden_compra_id`, `archivo_pdf` ni `archivo_xml`.
+//
+// R227. Parseo de Propuesta RCE (ZIP/TXT) y Detección de Detracciones (SPOT):
+//       - `sireParser.service.js` descomprime el ZIP en memoria (`adm-zip`) con lectura UTF-8 y
+//         fallback automático a Latin-1 si detecta caracteres inválidos (`\uFFFD`).
+//       - Parsea líneas delimitadas por `|` (`cols.length >= 20`) normalizando fechas a `YYYY-MM-DD`,
+//         RUC de 11 dígitos, tipo de comprobante a 2 dígitos y correlativo sin ceros a la izquierda.
+//       - Detección SPOT: Prioridad 1 por indicadores SUNAT (`cols[30]`, `cols[31]` o `cols[37]`
+//         en `'D'`/`'1'`); Prioridad 2 por reglas configurables por monto y rubro (ej. transporte
+//         > S/ 400 al 4%, servicios > S/ 700 al 10%).
+//
+// R228. Descarga Aislada de PDF/XML desde SUNAT SOL (`sunatScraper.service.js`):
+//       - `POST /api/compras-sire/descargar-archivos` ejecuta Puppeteer bajo un semáforo de
+//         concurrencia (default 2), timeout de 60s, `--disable-http2` y cierre garantizado del
+//         navegador en `finally`, guardando los archivos por `branch_id/periodo` y actualizando
+//         `archivo_pdf`, `archivo_xml` y `estado_descarga_archivos` (`PENDIENTE` | `COMPLETADO` | `FALLIDO`).
+//
+// R229. Integración Unificada y RBAC en Frontend (`Compras.jsx` + `SirePanel.jsx`):
+//       - La vista SIRE opera dentro de la pestaña `Conciliación SIRE` de `Compras.jsx` con un
+//         único `<PageHeader>`, un único `<KpiSummary>` dinámico (sin duplicar controles ni
+//         mostrar el botón `Nueva Compra` manual en el tab SIRE) y filtros directos en `<DataTable />`.
+//       - Toda acción operativa SIRE (Sincronizar SUNAT, Importar `.txt`, Traer PDF/XML de SUNAT y
+//         Conciliar) exige el permiso `listcompras.sire_sync` / `compras.sire_sync`, y Convertir a
+//         Compra exige además `listcompras.crear` / `compras.crear`.
+//
+// ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
 //      Toda nueva regla de seguridad, cálculo fiscal, inventario o flujo de caja

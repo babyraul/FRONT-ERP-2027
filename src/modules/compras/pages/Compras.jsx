@@ -1,8 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import {
+  ArrowPathIcon,
   ArrowUpTrayIcon,
-  LinkIcon,
-  ArrowRightCircleIcon,
   CreditCardIcon,
   TruckIcon,
   ClipboardDocumentListIcon,
@@ -15,8 +14,8 @@ import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
 import {
-  ActionCell,
   ExportExcelButton,
+  ExportPdfButton,
   NewButton,
   RefreshButton,
   ToolbarActionButton,
@@ -25,14 +24,20 @@ import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import Can from '../../../components/ui/Can.jsx'
+import Modal from '../../../components/ui/Modal.jsx'
 import { comprasController } from '../controllers/comprasController.js'
+import { sireController } from '../controllers/sireController.js'
 import CompraFormModal from '../components/CompraFormModal.jsx'
 import ProcesarCompraModal from '../components/ProcesarCompraModal.jsx'
 import DetalleCompraModal from '../components/DetalleCompraModal.jsx'
 import AuditoriaCompraModal from '../components/AuditoriaCompraModal.jsx'
 import RecepcionCompraModal from '../components/RecepcionCompraModal.jsx'
 import AnularCompraModal from '../components/AnularCompraModal.jsx'
-import { ImportarSireModal, ConciliarSireModal } from '../components/SireModals.jsx'
+import { ConciliarSireModal } from '../components/SireModals.jsx'
+import SirePanel from '../components/SirePanel.jsx'
+import SireStatsCards from '../components/SireStatsCards.jsx'
+import { useComprasSire } from '../hooks/useComprasSire.js'
+import { exportarSireExcel, exportarSirePdf } from '../utils/sireHelpers.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast.js'
 import { formatearFechaHora } from '../../../utils/Operaciones.js'
@@ -40,11 +45,6 @@ import { formatearFechaHora } from '../../../utils/Operaciones.js'
 const getInicioMesStr = () => {
   const hoy = new Date()
   return toDateStr(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
-}
-
-const getPeriodoActual = () => {
-  const hoy = new Date()
-  return `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}`
 }
 
 const BADGE_CLASSES = {
@@ -66,7 +66,6 @@ export default function Compras() {
   const [filtroRapido, setFiltroRapido] = useState('TODOS')
   const [compras, setCompras] = useState([])
   const [filteredCompras, setFilteredCompras] = useState([])
-  const [sireRows, setSireRows] = useState([])
   const [auditoriaRows, setAuditoriaRows] = useState([])
   const [catalogos, setCatalogos] = useState({
     almacenes: [],
@@ -78,7 +77,6 @@ export default function Compras() {
 
   const [fechaDesde, setFechaDesde] = useState(getInicioMesStr)
   const [fechaHasta, setFechaHasta] = useState(getTodayStr)
-  const [periodoSire, setPeriodoSire] = useState(getPeriodoActual)
 
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [compraEdit, setCompraEdit] = useState(null)
@@ -88,22 +86,45 @@ export default function Compras() {
   const [compraProcesar, setCompraProcesar] = useState(null)
   const [compraRecepcion, setCompraRecepcion] = useState(null)
   const [compraAnular, setCompraAnular] = useState(null)
-  const [isImportSireOpen, setIsImportSireOpen] = useState(false)
   const [sireConciliar, setSireConciliar] = useState(null)
+  const [sireExtrayendo, setSireExtrayendo] = useState(null)
+
+  const sire = useComprasSire()
+
+  const handleConvertirSireACompra = useCallback(async (s) => {
+    if (!s?.id) return
+    setSireExtrayendo(s)
+    let xmlContent = ''
+    try {
+      if (!s.archivo_xml) {
+        await sireController.descargarArchivos({ id: s.id })
+      }
+      const xmlRes = await sireController.obtenerArchivoTexto({ id: s.id, tipo: 'xml' })
+      if (xmlRes.success && xmlRes.text) {
+        xmlContent = xmlRes.text
+      } else {
+        toast.warning(
+          'Sin XML disponible',
+          'No se pudo obtener el XML desde SUNAT. Se abrirá el formulario con los datos de cabecera SIRE.'
+        )
+      }
+    } finally {
+      setSireExtrayendo(null)
+      setCompraEdit(null)
+      setSireInicial({ ...s, xmlContent })
+      setIsFormOpen(true)
+    }
+  }, [])
 
   const loadData = useCallback(async () => {
     setLoading(true)
-    const [resCompras, resCat, resSire, resAud] = await Promise.all([
+    const [resCompras, resCat, resAud] = await Promise.all([
       comprasController.listar({
         fecha_desde: fechaDesde || undefined,
         fecha_hasta: fechaHasta || undefined,
         limit: 100,
       }),
       comprasController.obtenerCatalogos(),
-      comprasController.listarSire({
-        periodo: periodoSire || undefined,
-        limit: 200,
-      }),
       comprasController.listarAuditoria({ limit: 100 }),
     ])
 
@@ -115,11 +136,10 @@ export default function Compras() {
       toast.error('Error al cargar compras', resCompras.message)
     }
     if (resCat.success) setCatalogos(resCat.data)
-    if (resSire.success) setSireRows(resSire.data || [])
     if (resAud.success) setAuditoriaRows(resAud.data || [])
 
     setLoading(false)
-  }, [fechaDesde, fechaHasta, periodoSire])
+  }, [fechaDesde, fechaHasta])
 
   useEffect(() => {
     loadData()
@@ -168,25 +188,11 @@ export default function Compras() {
 
   const handleExportExcel = () => {
     if (tab === 'sire') {
-      if (sireRows.length === 0) {
+      if (sire.filteredDocs.length === 0) {
         toast.info('Sin datos', 'No hay registros SIRE para exportar.')
         return
       }
-      const rows = sireRows.map((s) => ({
-        Periodo: s.periodo,
-        RUC: s.proveedor_ruc,
-        Proveedor: s.proveedor_nombre,
-        Tipo: s.tipo_comprobante,
-        Serie: s.serie,
-        Correlativo: s.correlativo,
-        Emisión: formatearFechaHora(s.fecha_emision),
-        Moneda: s.moneda,
-        Neto: Number(s.monto_neto || 0).toFixed(2),
-        IGV: Number(s.monto_igv || 0).toFixed(2),
-        Total: Number(s.monto_total || 0).toFixed(2),
-        Conciliación: s.estado_reconciliacion,
-      }))
-      exportToExcel(rows, `Compras_SIRE_${periodoSire || getTodayStr()}`, 'SIRE')
+      exportarSireExcel(sire.filteredDocs, sire.periodoMMAAAA)
       return
     }
 
@@ -308,8 +314,8 @@ export default function Compras() {
                   : 'No tiene permiso para procesar pagos de compras'
               }
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${puedeProcesar
-                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
-                  : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
+                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
+                : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
                 }`}
             >
               <CreditCardIcon className="h-3.5 w-3.5" />
@@ -461,110 +467,6 @@ export default function Compras() {
     [handleOpenRecepcion, hasPermission]
   )
 
-  const sireColumns = useMemo(
-    () => [
-      {
-        id: 'acciones',
-        header: 'Acciones',
-        cell: ({ row }) => {
-          const s = row.original
-          const conciliado = s.estado_reconciliacion === 'CONCILIADO'
-          return (
-            <ActionCell>
-              {!conciliado && (
-                <Can I="sire_sync" a="listcompras">
-                  <Can I="crear" a="listcompras">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCompraEdit(null)
-                        setSireInicial(s)
-                        setIsFormOpen(true)
-                      }}
-                      title="Convertir propuesta SIRE a Compra"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
-                    >
-                      <ArrowRightCircleIcon className="h-3.5 w-3.5" />
-                      Convertir
-                    </button>
-                  </Can>
-                </Can>
-              )}
-              {!conciliado && (
-                <Can I="sire_sync" a="listcompras">
-                  <button
-                    type="button"
-                    onClick={() => setSireConciliar(s)}
-                    title="Conciliar con compra existente"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 text-[11px] font-bold hover:bg-blue-100 cursor-pointer"
-                  >
-                    <LinkIcon className="h-3.5 w-3.5" />
-                    Conciliar
-                  </button>
-                </Can>
-              )}
-            </ActionCell>
-          )
-        },
-        enableColumnFilter: false,
-        enableSorting: false,
-      },
-      { accessorKey: 'periodo', header: 'Periodo' },
-      {
-        accessorKey: 'proveedor_nombre',
-        header: 'Proveedor SUNAT',
-        cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-semibold text-xs">{row.original.proveedor_nombre}</span>
-            <span className="text-[10px]  text-slate-500">{row.original.proveedor_ruc}</span>
-          </div>
-        ),
-      },
-      {
-        id: 'comprobante',
-        header: 'Comprobante',
-        accessorFn: (r) => `${r.tipo_comprobante} ${r.serie}-${r.correlativo}`,
-        cell: ({ row }) => (
-          <span className=" text-xs font-bold">
-            {row.original.tipo_comprobante} · {row.original.serie}-{row.original.correlativo}
-          </span>
-        ),
-      },
-      {
-        accessorKey: 'fecha_emision',
-        header: 'Emisión',
-        cell: ({ row }) => <span className=" text-xs">{formatearFechaHora(row.original.fecha_emision)}</span>,
-      },
-      {
-        accessorKey: 'monto_total',
-        header: 'Total SUNAT',
-        cell: ({ row }) => (
-          <div className="text-right  font-bold text-xs">
-            {row.original.moneda} {Number(row.original.monto_total || 0).toFixed(2)}
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'estado_reconciliacion',
-        header: 'Conciliación',
-        meta: {
-          filterVariant: 'select',
-          filterOptions: [
-            { value: 'PENDIENTE', label: 'PENDIENTE' },
-            { value: 'CONCILIADO', label: 'CONCILIADO' },
-            { value: 'DISCREPANCIA', label: 'DISCREPANCIA' },
-          ],
-        },
-        cell: ({ row }) => (
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[row.original.estado_reconciliacion] || BADGE_CLASSES.PENDIENTE}`}>
-            {row.original.estado_reconciliacion}
-          </span>
-        ),
-      },
-    ],
-    []
-  )
-
   const auditoriaColumns = useMemo(
     () => [
       {
@@ -612,97 +514,131 @@ export default function Compras() {
     return ''
   }, [])
 
+  const activeLoading = tab === 'sire' ? sire.isLoading : isLoading
+
   const exportDisabled =
-    isLoading ||
+    activeLoading ||
     (tab === 'compras'
       ? filteredCompras.length === 0
       : tab === 'sire'
-        ? sireRows.length === 0
+        ? sire.filteredDocs.length === 0
         : auditoriaRows.length === 0)
 
   const hasInlineOpen = isFormOpen || Boolean(selectedCompraId) || Boolean(selectedAuditoriaCompraId)
+  const syncBadgeLabel = sire.sireUltimoSync ? formatearFechaHora(sire.sireUltimoSync) : 'Nunca'
 
   return (
     <div className="space-y-6 p-6">
       <PageHeader
         title="Compras"
-        dateRange={{
-          from: fechaDesde,
-          to: fechaHasta,
-          onChange: ({ from, to }) => {
-            setFechaDesde(from)
-            setFechaHasta(to)
-          },
-        }}
+        subtitle={
+          tab === 'sire' ? (
+            <span className="inline-flex items-center gap-2 flex-wrap">
+              <span>Registro de Compras Electrónicas SUNAT (SIRE RCE)</span>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                Último sync: {syncBadgeLabel}
+              </span>
+            </span>
+          ) : undefined
+        }
+        dateRange={
+          tab !== 'sire'
+            ? {
+              from: fechaDesde,
+              to: fechaHasta,
+              onChange: ({ from, to }) => {
+                setFechaDesde(from)
+                setFechaHasta(to)
+              },
+            }
+            : undefined
+        }
         actions={
           <>
-            <RefreshButton loading={isLoading} onClick={handleRefresh} title="Actualizar compras" />
+            <RefreshButton
+              loading={activeLoading}
+              onClick={tab === 'sire' ? sire.handleRefresh : handleRefresh}
+              title={tab === 'sire' ? 'Actualizar SIRE' : 'Actualizar compras'}
+            />
             <ExportExcelButton disabled={exportDisabled} onClick={handleExportExcel} label="Excel" />
             {tab === 'sire' && (
               <Can I="sire_sync" a="listcompras">
                 <ToolbarActionButton
+                  variant="primary"
+                  icon={ArrowPathIcon}
+                  onClick={sire.iniciarSyncSunat}
+                  label="Sincronizar SUNAT"
+                  title="Sincronizar Propuesta RCE desde SUNAT"
+                />
+                <ToolbarActionButton
                   icon={ArrowUpTrayIcon}
-                  onClick={() => setIsImportSireOpen(true)}
-                  label="Importar SIRE"
-                  title="Importar comprobantes desde SIRE"
+                  onClick={() => sire.setIsImportModalOpen(true)}
+                  label="Importar .txt"
+                  title="Importar Propuesta RCE SIRE (.txt)"
                 />
               </Can>
             )}
-            <Can I="crear" a="listcompras">
-              <NewButton
-                label="Nueva Compra"
-                onClick={() => {
-                  setCompraEdit(null)
-                  setSireInicial(null)
-                  setIsFormOpen(true)
-                }}
-              />
-            </Can>
+            {tab !== 'sire' && (
+              <Can I="crear" a="listcompras">
+                <NewButton
+                  label="Nueva Compra"
+                  onClick={() => {
+                    setCompraEdit(null)
+                    setSireInicial(null)
+                    setIsFormOpen(true)
+                  }}
+                />
+              </Can>
+            )}
           </>
         }
       />
 
       {!hasInlineOpen && (
         <>
-          <KpiSummary
-            items={[
-              {
-                label: 'Total Compras',
-                value: kpis.totalMonto,
-                currency: true,
-                tone: 'default',
-                active: filtroRapido === 'TODOS',
-                onClick: () => setFiltroRapido('TODOS'),
-              },
-              {
-                label: 'Pendientes de Pago',
-                value: kpis.pendientesPago,
-                tone: 'danger',
-                active: filtroRapido === 'PENDIENTE_PAGO',
-                onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_PAGO' ? 'TODOS' : 'PENDIENTE_PAGO')),
-              },
-              {
-                label: 'Pendientes de Recepción',
-                value: kpis.pendientesRecepcion,
-                tone: 'muted',
-                active: filtroRapido === 'PENDIENTE_RECEPCION',
-                onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_RECEPCION' ? 'TODOS' : 'PENDIENTE_RECEPCION')),
-              },
-              {
-                label: 'Conciliadas SIRE',
-                value: kpis.conciliadasSire,
-                tone: 'teal',
-                active: filtroRapido === 'SIRE',
-                onClick: () => setFiltroRapido((prev) => (prev === 'SIRE' ? 'TODOS' : 'SIRE')),
-              },
-            ]}
-          />
+          {tab === 'sire' ? (
+            <SireStatsCards kpis={sire.kpis} periodoMMAAAA={sire.periodoMMAAAA} />
+          ) : (
+            <KpiSummary
+              items={[
+                {
+                  label: 'Total Compras',
+                  value: kpis.totalMonto,
+                  currency: true,
+                  tone: 'default',
+                  active: filtroRapido === 'TODOS',
+                  onClick: () => setFiltroRapido('TODOS'),
+                },
+                {
+                  label: 'Pendientes de Pago',
+                  value: kpis.pendientesPago,
+                  tone: 'danger',
+                  active: filtroRapido === 'PENDIENTE_PAGO',
+                  onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_PAGO' ? 'TODOS' : 'PENDIENTE_PAGO')),
+                },
+                {
+                  label: 'Pendientes de Recepción',
+                  value: kpis.pendientesRecepcion,
+                  tone: 'muted',
+                  active: filtroRapido === 'PENDIENTE_RECEPCION',
+                  onClick: () => setFiltroRapido((prev) => (prev === 'PENDIENTE_RECEPCION' ? 'TODOS' : 'PENDIENTE_RECEPCION')),
+                },
+                {
+                  label: 'Conciliadas SIRE',
+                  value: kpis.conciliadasSire,
+                  tone: 'teal',
+                  active: filtroRapido === 'SIRE',
+                  onClick: () => setFiltroRapido((prev) => (prev === 'SIRE' ? 'TODOS' : 'SIRE')),
+                },
+              ]}
+            />
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="flex flex-wrap gap-2">
               {[
                 { key: 'compras', label: `Compras (${comprasVisibles.length})` },
-                { key: 'sire', label: `Conciliación SIRE (${sireRows.length})` },
+                { key: 'sire', label: `Conciliación SIRE (${sire.documentos.length})` },
                 { key: 'auditoria', label: `Auditoría (${auditoriaRows.length})` },
               ].map((t) => (
                 <button
@@ -718,20 +654,6 @@ export default function Compras() {
                 </button>
               ))}
             </div>
-
-            {tab === 'sire' && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-500">Periodo:</span>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={periodoSire}
-                  onChange={(e) => setPeriodoSire(e.target.value.replace(/\D/g, ''))}
-                  placeholder="202612"
-                  className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs  font-semibold text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-[#01a59c]"
-                />
-              </div>
-            )}
           </div>
         </>
       )}
@@ -747,7 +669,10 @@ export default function Compras() {
           compraEdit={compraEdit}
           sireInicial={sireInicial}
           catalogos={catalogos}
-          onSuccess={loadData}
+          onSuccess={() => {
+            loadData()
+            sire.fetchDocumentos()
+          }}
         />
       ) : selectedCompraId ? (
         <DetalleCompraModal
@@ -779,12 +704,10 @@ export default function Compras() {
           emptyMessage="No se encontraron compras en el rango seleccionado."
         />
       ) : tab === 'sire' ? (
-        <DataTable
-          data={sireRows}
-          columns={sireColumns}
-          pagination={true}
-          loading={isLoading}
-          emptyMessage="No hay registros SIRE importados para este periodo."
+        <SirePanel
+          sire={sire}
+          onConvertirACompra={handleConvertirSireACompra}
+          onConciliar={(s) => setSireConciliar(s)}
         />
       ) : (
         <DataTable
@@ -819,20 +742,35 @@ export default function Compras() {
         onSuccess={loadData}
       />
 
-      <ImportarSireModal
-        isOpen={isImportSireOpen}
-        onClose={() => setIsImportSireOpen(false)}
-        periodoInicial={periodoSire}
-        onSuccess={loadData}
-      />
-
       <ConciliarSireModal
         isOpen={Boolean(sireConciliar)}
         onClose={() => setSireConciliar(null)}
         sireRow={sireConciliar}
         compras={compras}
-        onSuccess={loadData}
+        onSuccess={() => {
+          loadData()
+          sire.fetchDocumentos()
+        }}
       />
+
+      <Modal
+        isOpen={Boolean(sireExtrayendo)}
+        onClose={() => {}}
+        variant="modal"
+        size="sm"
+        title="Extrayendo datos del comprobante"
+        subtitle={
+          sireExtrayendo
+            ? `${sireExtrayendo.serie || ''}-${sireExtrayendo.correlativo || ''} · ${sireExtrayendo.proveedor_nombre || ''}`
+            : ''
+        }
+        showFooter={false}
+      >
+        <div className="flex items-center gap-3 py-3 text-xs text-slate-600 dark:text-slate-300">
+          <ArrowPathIcon className="w-5 h-5 text-[#01a59c] animate-spin shrink-0" />
+          <span>Consultando XML en SUNAT y extrayendo productos para precargar el formulario...</span>
+        </div>
+      </Modal>
     </div>
   )
 }

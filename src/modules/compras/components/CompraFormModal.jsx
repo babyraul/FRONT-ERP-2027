@@ -230,11 +230,60 @@ export default function CompraFormModal({
       setMontoFlete('0')
       setTotalDeclarado(sireInicial.monto_total ? String(Number(sireInicial.monto_total).toFixed(2)) : '')
       setObservacion(`Conversión desde SIRE ${sireInicial.periodo || ''}`.trim())
-      setArchivoXml(null)
-      setArchivoPdf('')
+      setArchivoXml(sireInicial.archivo_xml || null)
+      setArchivoPdf(sireInicial.archivo_pdf || '')
       setAplicaDetraccion(Boolean(sireInicial.aplica_detraccion))
       setCodigoDetraccion('')
-      setItems([])
+
+      if (sireInicial.xmlContent) {
+        try {
+          const parsed = parseSunatXmlUbl(sireInicial.xmlContent)
+          const mapped = (parsed.items || []).map((xmlItem) => {
+            const sku = String(xmlItem.codigo_sku_proveedor || '').trim().toLowerCase()
+            const desc = String(xmlItem.descripcion_proveedor || '').trim().toLowerCase()
+            const prodMatch = productos.find((p) => {
+              if (sku) {
+                const tokensClave = String(p.palabra_clave || '')
+                  .split(',')
+                  .map((t) => t.trim().toLowerCase())
+                  .filter(Boolean)
+                if (
+                  String(p.codigo || '').toLowerCase() === sku ||
+                  String(p.codigo_barra || '').toLowerCase() === sku ||
+                  tokensClave.includes(sku)
+                ) {
+                  return true
+                }
+              }
+              return Boolean(desc && p.nombre?.toLowerCase() === desc)
+            })
+            const presMatch = prodMatch?.presentaciones?.[0] || null
+            const sugerencias = !prodMatch
+              ? buscarSugerenciasProducto(xmlItem.descripcion_proveedor, prodPresOptions, 3)
+              : []
+
+            return {
+              producto_id: prodMatch?.id || '',
+              presentacion_id: presMatch?.id || null,
+              nombre: prodMatch?.nombre || xmlItem.descripcion_proveedor || 'Sin emparejar',
+              presentacion_nombre: presMatch?.nombre || '',
+              tipo_afectacion_igv_id: xmlItem.tipo_afectacion_igv_id || '10',
+              es_bonificacion: Boolean(xmlItem.es_bonificacion),
+              cantidad: String(xmlItem.cantidad || 1),
+              precio_unitario: String(xmlItem.precio_unitario || 0),
+              precio_venta: presMatch ? String(Number(presMatch.precio_venta || 0)) : '',
+              descripcion_proveedor: xmlItem.descripcion_proveedor || '',
+              codigo_sku_proveedor: xmlItem.codigo_sku_proveedor || '',
+              sugerencias,
+            }
+          })
+          setItems(mapped)
+        } catch {
+          setItems([])
+        }
+      } else {
+        setItems([])
+      }
       return
     }
 
@@ -1022,7 +1071,7 @@ export default function CompraFormModal({
                                     <div className="text-[11px] text-slate-500">{it.presentacion_nombre}</div>
                                   )}
                                   {it.descripcion_proveedor && (
-                                    <div className="text-[10px] text-slate-400">XML: {it.descripcion_proveedor}</div>
+                                    <div className="text-[10px] text-slate-500">XML: {it.descripcion_proveedor}</div>
                                   )}
                                 </div>
                               ) : it.crear_nuevo ? (
@@ -1246,11 +1295,10 @@ export default function CompraFormModal({
                                       )
                                     }
                                     placeholder="0.00"
-                                    className={`${compactInputCls} text-right ${
-                                      ventaError
+                                    className={`${compactInputCls} text-right ${ventaError
                                         ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
                                         : ''
-                                    }`}
+                                      }`}
                                   />
                                   {ventaError && (
                                     <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">

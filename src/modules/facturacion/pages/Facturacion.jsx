@@ -790,7 +790,6 @@ export default function Facturacion() {
     <div className="p-4 mx-auto space-y-5">
       <PageHeader
         title="Facturación Electrónica (SUNAT)"
-        subtitle="Boletas, Facturas, Notas de Crédito y Notas de Débito con seguimiento fiscal SUNAT."
         dateRange={canCambiarFechas ? {
           from: fechaInicio,
           to: fechaFin,
