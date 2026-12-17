@@ -35,6 +35,7 @@ import MovimientoSalidaModal from '../components/MovimientoSalidaModal.jsx'
 import MovimientoTransferenciaModal from '../components/MovimientoTransferenciaModal.jsx'
 import RecepcionTransitoModal from '../components/RecepcionTransitoModal.jsx'
 import CreditFormModal from '../components/CreditFormModal.jsx'
+import AuditoriaMovimientoModal from '../components/AuditoriaMovimientoModal.jsx'
 import {
   exportarExcelMovimientos,
   imprimirPdfMovimiento,
@@ -211,10 +212,14 @@ export default function MovimientosAlmacen() {
   const handleConfirmarProcesarEgreso = async () => {
     if (!egresoConfirmMov) return
     setIsProcesandoEgreso(true)
-    const res = await movalmacenController.procesar(egresoConfirmMov.id, { id_tipo_pago: '12' })
+    const payload = egresoConfirmMov.id_compra ? {} : { id_tipo_pago: '12' }
+    const res = await movalmacenController.procesar(egresoConfirmMov.id, payload)
     setIsProcesandoEgreso(false)
     if (!res.success) return toast.error('Error', res.message)
-    toast.success('Salida procesada', 'El stock del almacén fue actualizado correctamente.')
+    toast.success(
+      egresoConfirmMov.id_compra ? 'Ingreso procesado' : 'Salida procesada',
+      'El stock y kárdex del almacén fueron actualizados correctamente.'
+    )
     setEgresoConfirmMov(null)
     loadAll()
     if (res.data) handleOpenAuditoria(res.data)
@@ -389,19 +394,18 @@ export default function MovimientosAlmacen() {
               onClick={() => {
                 if (esTransferencia) {
                   setDespachoConfirmMov(m)
-                } else if (m.tipo_movimiento === 1) {
+                } else if (m.tipo_movimiento === 1 && !m.id_compra) {
                   setCreditModal({ open: true, mov: m, total: m.total })
                 } else {
                   setEgresoConfirmMov(m)
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                puedeProcesar
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${puedeProcesar
                   ? esTransferencia
                     ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60 cursor-pointer'
                     : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
                   : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
-              }`}
+                }`}
             >
               {esTransferencia ? <PaperAirplaneIcon className="h-4 w-4" /> : <CheckCircleIcon className="h-4 w-4" />}
               <span>{esTransferencia ? 'Despachar' : 'Procesar'}</span>
@@ -572,11 +576,10 @@ export default function MovimientosAlmacen() {
                   key={est}
                   type="button"
                   onClick={() => setEstadoFilter(est)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    active
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${active
                       ? 'bg-[#01a59c] text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                  }`}
+                    }`}
                 >
                   {est}
                 </button>
@@ -620,143 +623,13 @@ export default function MovimientosAlmacen() {
           onRequestDespachar={(mov) => setDespachoConfirmMov(mov)}
         />
       ) : auditoriaState.mov ? (
-        <Modal
+        <AuditoriaMovimientoModal
           isOpen={Boolean(auditoriaState.mov)}
           onClose={() => setAuditoriaState({ mov: null, rows: [], loading: false })}
-          title="Auditoría de Stock del Movimiento"
-          subtitle={`Movimiento: ${auditoriaState.mov?.nro_documento_sunat || auditoriaState.mov?.numero || '-'}`}
-          size="5xl"
-          variant="inline"
-          hideConfirm
-          cancelText="Volver"
-        >
-          <div className="space-y-4">
-            {(() => {
-              const head = auditoriaState.rows[0] || {}
-              const mov = auditoriaState.mov || {}
-              const esIngreso = (head.tipo_movimiento ?? mov.tipo_movimiento) === 1
-              const esTransferencia = Boolean(mov.id_almacen_origen)
-              const fechaProc = head.fecha_procesamiento || mov.updated_at || head.created_at
-              return (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                  <div>
-                    <span className="text-slate-400 block">Tipo / Documento</span>
-                    <span className={`font-bold ${esTransferencia ? 'text-indigo-600 dark:text-indigo-400' : esIngreso ? 'text-[#01a59c]' : 'text-amber-600 dark:text-amber-400'}`}>
-                      {esTransferencia ? 'Transferencia' : esIngreso ? 'Ingreso' : 'Salida'}
-                    </span>{' '}
-                    <span className="font-semibold text-slate-800 dark:text-white">
-                      · {head.numero_documento || mov.nro_documento_sunat || mov.numero || '-'}
-                    </span>
-                    <span className="block text-[11px] text-slate-500">{head.tipo_comprobante_desc || mov.tipo_comprobante_desc || '-'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">{esTransferencia ? 'Ruta' : 'Almacén / Proveedor'}</span>
-                    <span className="font-bold text-slate-800 dark:text-white block truncate">
-                      {esTransferencia
-                        ? `${mov.almacen_origen_nombre || '-'} → ${mov.almacen_destino_nombre || '-'}`
-                        : head.almacen_nombre || mov.almacen_nombre || '-'}
-                    </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
-                      {esTransferencia
-                        ? 'Transferencia interna'
-                        : `${head.proveedor_nombre || mov.proveedor_nombre || '-'}${head.proveedor_ruc ? ` (${head.proveedor_ruc})` : ''}`}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Fechas</span>
-                    <span className="font-semibold text-slate-800 dark:text-white block">
-                      Mov: {formatearFechaHora(head.fecha_movimiento || mov.fecha_movimiento)}
-                    </span>
-                    <span className="text-[11px] text-slate-500 block">
-                      Proc: {formatearFechaHora(fechaProc)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block">Responsables</span>
-                    <span className="font-semibold text-slate-800 dark:text-white block truncate">
-                      Reg: {head.usuario_creador_nombre || '-'}
-                    </span>
-                    <span className="text-[11px] text-slate-500 block truncate">
-                      Aprob: {head.usuario_aprobador_nombre || '-'}
-                    </span>
-                  </div>
-                  {(head.observacion || mov.observacion) && (
-                    <div className="col-span-2 md:col-span-4 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px] text-slate-600 dark:text-slate-300">
-                      <span className="font-bold text-slate-500">Glosa:</span> {head.observacion || mov.observacion}
-                    </div>
-                  )}
-                </div>
-              )
-            })()}
-
-            <div className="table-container max-h-[55vh] overflow-auto">
-              <table className="w-full text-xs">
-                <thead className="table-thead">
-                  <tr>
-                    <th className="px-3 py-2.5 text-left">Producto / Presentación</th>
-                    <th className="px-3 py-2.5 text-left">Transacción</th>
-                    <th className="px-3 py-2.5 text-left">Lote / F. Venc.</th>
-                    <th className="px-3 py-2.5 text-right">Cant. Mov.</th>
-                    <th className="px-3 py-2.5 text-right">Stock Anterior</th>
-                    <th className="px-3 py-2.5 text-right">Variación</th>
-                    <th className="px-3 py-2.5 text-right">Stock Actual</th>
-                    <th className="px-3 py-2.5 text-right">Grabado</th>
-                    <th className="px-3 py-2.5 text-right">Costo / Total</th>
-                    <th className="px-3 py-2.5 text-left">Registro</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-slate-700/60">
-                  {auditoriaState.loading ? (
-                    <tr><td colSpan={10} className="px-3 py-6 text-center text-slate-500">Cargando auditoría...</td></tr>
-                  ) : auditoriaState.rows.length === 0 ? (
-                    <tr><td colSpan={10} className="px-3 py-6 text-center text-slate-500">Sin registros de auditoría.</td></tr>
-                  ) : (
-                    auditoriaState.rows.map((r) => {
-                      const mod = Number(r.cantidad_modificada || 0)
-                      return (
-                        <tr key={r.id} className="odd:bg-white/70 even:bg-slate-50/80 dark:odd:bg-slate-900/40 dark:even:bg-slate-800/40">
-                          <td className="px-3 py-2">
-                            <span className="font-bold text-slate-800 dark:text-white block">{r.producto_nombre || '-'}</span>
-                            <span className="text-[11px] text-slate-500 block">
-                              {r.producto_codigo ? `${r.producto_codigo} · ` : ''}
-                              {r.presentacion_nombre || '-'}
-                              {r.multiplica_por && Number(r.multiplica_por) > 1 ? ` (x${r.multiplica_por})` : ''}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 text-slate-600 dark:text-slate-300 font-medium">{r.tipo_transaccion_nombre || '-'}</td>
-                          <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
-                            {r.codigo_lote ? (
-                              <>
-                                <span className="font-semibold block">{r.codigo_lote}</span>
-                                {r.fecha_vencimiento && (
-                                  <span className="text-[11px] text-slate-400">{formatearFechaHora(r.fecha_vencimiento)}</span>
-                                )}
-                              </>
-                            ) : '-'}
-                          </td>
-                          <td className="px-3 py-2 text-right font-semibold">{Number(r.cantidad_movimiento || 0)}</td>
-                          <td className="px-3 py-2 text-right">{Number(r.cantidad_anterior || 0)}</td>
-                          <td className={`px-3 py-2 text-right font-bold ${mod >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
-                            {mod >= 0 ? `+${mod}` : mod}
-                          </td>
-                          <td className="px-3 py-2 text-right font-semibold">{Number(r.cantidad_actual || 0)}</td>
-                          <td className="px-3 py-2 text-right font-bold text-[#01a59c] dark:text-teal-400">{Number(r.cantidad_grabada || 0)}</td>
-                          <td className="px-3 py-2 text-right">
-                            <span className="block">S/ {Number(r.precio_costo || 0).toFixed(2)}</span>
-                            <span className="text-[11px] text-slate-400 block">Tot: S/ {Number(r.total_linea || 0).toFixed(2)}</span>
-                          </td>
-                          <td className="px-3 py-2 text-[11px] text-slate-500 whitespace-nowrap">
-                            {formatearFechaHora(r.created_at)}
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </Modal>
+          mov={auditoriaState.mov}
+          rows={auditoriaState.rows}
+          loading={auditoriaState.loading}
+        />
       ) : (
         <DataTable
           data={filteredItems}
@@ -830,10 +703,20 @@ export default function MovimientosAlmacen() {
       <Modal
         isOpen={Boolean(egresoConfirmMov)}
         onClose={() => !isProcesandoEgreso && setEgresoConfirmMov(null)}
-        title="Confirmar Procesamiento de Salida"
+        title={
+          egresoConfirmMov?.id_compra
+            ? 'Confirmar Procesamiento de Ingreso desde Compra'
+            : 'Confirmar Procesamiento de Salida'
+        }
         size="md"
         variant="modal"
-        confirmText={isProcesandoEgreso ? 'Procesando...' : 'Sí, procesar salida'}
+        confirmText={
+          isProcesandoEgreso
+            ? 'Procesando...'
+            : egresoConfirmMov?.id_compra
+              ? 'Sí, procesar ingreso'
+              : 'Sí, procesar salida'
+        }
         cancelText="Cancelar"
         isProcessing={isProcesandoEgreso}
         onConfirm={handleConfirmarProcesarEgreso}
@@ -842,8 +725,16 @@ export default function MovimientosAlmacen() {
           <div className="flex items-start gap-3.5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50">
             <ExclamationTriangleIcon className="h-6 w-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-              <p className="font-bold">¿Está seguro de confirmar y procesar esta salida de almacén?</p>
-              <p className="mt-1">Se descontará el stock correspondiente del almacén y el movimiento pasará a estado Procesado (al contado, sin registro de pagos).</p>
+              <p className="font-bold">
+                {egresoConfirmMov?.id_compra
+                  ? '¿Está seguro de procesar este ingreso vinculado a una compra?'
+                  : '¿Está seguro de confirmar y procesar esta salida de almacén?'}
+              </p>
+              {/* <p className="mt-1">
+                {egresoConfirmMov?.id_compra
+                  ? 'Se ingresará el stock y kárdex al almacén sin solicitar ni duplicar pagos (regla R64: la obligación ya vive en Compras / Cuentas por Pagar).'
+                  : 'Se descontará el stock correspondiente del almacén y el movimiento pasará a estado Procesado (al contado, sin registro de pagos).'}
+              </p> */}
             </div>
           </div>
           {egresoConfirmMov && (

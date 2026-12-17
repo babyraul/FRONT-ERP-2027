@@ -14,6 +14,10 @@ import { productoController } from '../../productos/controllers/producto.js'
 import tablasFijasService from '../../../utils/tablasFijas.js'
 import { parseSunatXmlUbl } from '../utils/xmlUblParser.js'
 import {
+  buscarSugerenciasProducto,
+  normalizarTextoProducto,
+} from '../utils/productMatcher.js'
+import {
   calcularTotalesVenta,
   getFechaLimaIso,
 } from '../../../utils/Operaciones.js'
@@ -162,6 +166,7 @@ export default function CompraFormModal({
             es_bonificacion: Boolean(d.es_bonificacion),
             cantidad: String(d.cantidad || 1),
             precio_unitario: String(d.precio_unitario || 0),
+            precio_venta: String(Number(d.precio_venta || 0)),
             descripcion_proveedor: d.descripcion_proveedor || '',
             codigo_sku_proveedor: d.codigo_sku_proveedor || '',
           }))
@@ -179,6 +184,7 @@ export default function CompraFormModal({
                 es_bonificacion: Boolean(d.es_bonificacion),
                 cantidad: String(d.cantidad || 1),
                 precio_unitario: String(d.precio_unitario || 0),
+                precio_venta: String(Number(d.precio_venta || 0)),
                 descripcion_proveedor: d.descripcion_proveedor || '',
                 codigo_sku_proveedor: d.codigo_sku_proveedor || '',
               }))
@@ -421,10 +427,15 @@ export default function CompraFormModal({
         setTotalDeclarado(String(parsed.total_declarado.toFixed(2)))
       }
 
+      let homologacionesProv = []
       if (parsed.proveedor_ruc) {
         const prov = proveedores.find((p) => p.ruc === parsed.proveedor_ruc)
         if (prov) {
           setProveedorSeleccionado({ ...prov, isNuevo: false, source: 'local' })
+          const resHom = await comprasController.obtenerHomologacionProveedor(prov.id)
+          if (resHom.success && Array.isArray(resHom.data)) {
+            homologacionesProv = resHom.data
+          }
         } else if (/^\d{11}$/.test(String(parsed.proveedor_ruc).trim())) {
           const rucXml = String(parsed.proveedor_ruc).trim()
           const resSunat = await proveedorController.consultarRuc(rucXml)
@@ -449,28 +460,60 @@ export default function CompraFormModal({
         }
       }
 
-      // Auto-emparejar ítems con catálogo local por SKU/código/nombre
+      // Auto-emparejar ítems: 1) Homologación proveedor, 2) Exacto catálogo, 3) Sugerencias fuzzy
       const mapped = parsed.items.map((xmlItem) => {
         const sku = String(xmlItem.codigo_sku_proveedor || '').trim().toLowerCase()
         const desc = String(xmlItem.descripcion_proveedor || '').trim().toLowerCase()
-        const prodMatch = productos.find((p) => {
-          if (sku) {
-            const tokensClave = String(p.palabra_clave || '')
-              .split(',')
-              .map((t) => t.trim().toLowerCase())
-              .filter(Boolean)
-            if (
-              String(p.codigo || '').toLowerCase() === sku ||
-              String(p.codigo_barra || '').toLowerCase() === sku ||
-              tokensClave.includes(sku)
-            ) {
-              return true
-            }
-          }
-          if (desc && p.nombre.toLowerCase() === desc) return true
+        const descNorm = normalizarTextoProducto(xmlItem.descripcion_proveedor || '')
+
+        // Nivel 1 (Capa 2): Memoria proveedor + SKU / descripción previa
+        let prodMatch = null
+        let presMatch = null
+        const homMatch = homologacionesProv.find((h) => {
+          const hSku = String(h.codigo_sku_proveedor || '').trim().toLowerCase()
+          const hDesc = normalizarTextoProducto(h.descripcion_proveedor || '')
+          if (sku && hSku && hSku === sku) return true
+          if (descNorm && hDesc && hDesc === descNorm) return true
           return false
         })
-        const presMatch = prodMatch?.presentaciones?.[0]
+        if (homMatch) {
+          prodMatch = productos.find((p) => String(p.id) === String(homMatch.producto_id)) || null
+          if (prodMatch) {
+            presMatch =
+              (homMatch.presentacion_id &&
+                prodMatch.presentaciones?.find((pr) => String(pr.id) === String(homMatch.presentacion_id))) ||
+              prodMatch.presentaciones?.[0] ||
+              null
+          }
+        }
+
+        // Nivel 2: Coincidencia exacta en catálogo local
+        if (!prodMatch) {
+          prodMatch = productos.find((p) => {
+            if (sku) {
+              const tokensClave = String(p.palabra_clave || '')
+                .split(',')
+                .map((t) => t.trim().toLowerCase())
+                .filter(Boolean)
+              if (
+                String(p.codigo || '').toLowerCase() === sku ||
+                String(p.codigo_barra || '').toLowerCase() === sku ||
+                tokensClave.includes(sku)
+              ) {
+                return true
+              }
+            }
+            if (desc && p.nombre.toLowerCase() === desc) return true
+            return false
+          })
+          presMatch = prodMatch?.presentaciones?.[0] || null
+        }
+
+        // Nivel 3 (Capa 1): Sugerencias por similitud cuando queda sin emparejar
+        const sugerencias = !prodMatch
+          ? buscarSugerenciasProducto(xmlItem.descripcion_proveedor, prodPresOptions, 3)
+          : []
+
         return {
           producto_id: prodMatch?.id || '',
           presentacion_id: presMatch?.id || null,
@@ -480,8 +523,10 @@ export default function CompraFormModal({
           es_bonificacion: Boolean(xmlItem.es_bonificacion),
           cantidad: String(xmlItem.cantidad || 1),
           precio_unitario: String(xmlItem.precio_unitario || 0),
+          precio_venta: presMatch ? String(Number(presMatch.precio_venta || 0)) : '',
           descripcion_proveedor: xmlItem.descripcion_proveedor || '',
           codigo_sku_proveedor: xmlItem.codigo_sku_proveedor || '',
+          sugerencias,
         }
       })
 
@@ -529,7 +574,6 @@ export default function CompraFormModal({
     }
     if (canInsertaPVenta) {
       for (const i of items) {
-        if (!i.crear_nuevo) continue
         const costo = i.es_bonificacion ? 0 : Number(i.precio_unitario || 0)
         const venta = Number(i.precio_venta)
         if (!Number.isFinite(venta) || venta <= 0) {
@@ -885,7 +929,7 @@ export default function CompraFormModal({
 
         {/* Sección 2: Buscador Rápido y Detalle de Productos */}
         <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <h3 className="text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
                 Detalle de Productos
@@ -916,7 +960,7 @@ export default function CompraFormModal({
 
           <div className="table-container overflow-x-auto">
             {(() => {
-              const showColPrecioVenta = canInsertaPVenta && items.some((i) => i.crear_nuevo)
+              const showColPrecioVenta = canInsertaPVenta
               return (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="table-thead">
@@ -948,7 +992,7 @@ export default function CompraFormModal({
                         const costoItem = it.es_bonificacion ? 0 : Number(it.precio_unitario || 0)
                         const ventaItem = Number(it.precio_venta)
                         const ventaError =
-                          it.crear_nuevo && canInsertaPVenta
+                          canInsertaPVenta
                             ? it.precio_venta === '' || it.precio_venta === undefined
                               ? 'Requerido'
                               : !Number.isFinite(ventaItem) || ventaItem <= 0
@@ -1022,7 +1066,14 @@ export default function CompraFormModal({
                                     </div>
                                     <button
                                       type="button"
-                                      onClick={() =>
+                                      onClick={() => {
+                                        const topSug = (it.sugerencias || []).find((s) => s.score >= 55)
+                                        if (topSug) {
+                                          toast.warning(
+                                            'Posible producto duplicado',
+                                            `Existe un producto parecido (${topSug.score}%): "${topSug.option.label}". Verifique antes de crear uno nuevo.`
+                                          )
+                                        }
                                         setItems((prev) =>
                                           prev.map((row, i) =>
                                             i === idx
@@ -1035,12 +1086,56 @@ export default function CompraFormModal({
                                               : row
                                           )
                                         )
-                                      }
+                                      }}
                                       className="px-2 py-0.5 rounded-md bg-[#01a59c] hover:bg-[#018e86] text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
                                     >
                                       + Crear nuevo
                                     </button>
                                   </div>
+                                  {Array.isArray(it.sugerencias) && it.sugerencias.length > 0 && (
+                                    <div className="space-y-1 pt-0.5">
+                                      <p className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                        Sugerencias parecidas (evita duplicados):
+                                      </p>
+                                      <div className="flex flex-col gap-1">
+                                        {it.sugerencias.map((sug, sIdx) => (
+                                          <div
+                                            key={sug.option.value || sIdx}
+                                            className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60"
+                                          >
+                                            <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                              <span className="text-[#01a59c] font-bold mr-1">{sug.score}%</span>
+                                              {sug.option.label}
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const f = sug.option
+                                                setItems((prev) =>
+                                                  prev.map((row, i) =>
+                                                    i === idx
+                                                      ? {
+                                                        ...row,
+                                                        producto_id: f.producto.id,
+                                                        presentacion_id: f.presentacion?.id || null,
+                                                        nombre: f.producto.nombre,
+                                                        presentacion_nombre: f.presentacion?.nombre || '',
+                                                        precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
+                                                        crear_nuevo: false,
+                                                      }
+                                                      : row
+                                                  )
+                                                )
+                                              }}
+                                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
+                                            >
+                                              Vincular
+                                            </button>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                   <SearchableSelect
                                     options={prodPresOptions}
                                     value=""
@@ -1056,6 +1151,7 @@ export default function CompraFormModal({
                                               presentacion_id: f.presentacion?.id || null,
                                               nombre: f.producto.nombre,
                                               presentacion_nombre: f.presentacion?.nombre || '',
+                                              precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
                                               crear_nuevo: false,
                                             }
                                             : row
@@ -1129,36 +1225,32 @@ export default function CompraFormModal({
                             </td>
                             {showColPrecioVenta && (
                               <td className="px-3 py-2 text-right">
-                                {it.crear_nuevo ? (
-                                  <div>
-                                    <input
-                                      type="number"
-                                      min="0.01"
-                                      step="0.01"
-                                      value={it.precio_venta ?? ''}
-                                      onChange={(e) =>
-                                        setItems((prev) =>
-                                          prev.map((row, i) =>
-                                            i === idx ? { ...row, precio_venta: e.target.value } : row
-                                          )
+                                <div>
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    value={it.precio_venta ?? ''}
+                                    onChange={(e) =>
+                                      setItems((prev) =>
+                                        prev.map((row, i) =>
+                                          i === idx ? { ...row, precio_venta: e.target.value } : row
                                         )
-                                      }
-                                      placeholder="0.00"
-                                      className={`${compactInputCls} text-right ${
-                                        ventaError
-                                          ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
-                                          : ''
-                                      }`}
-                                    />
-                                    {ventaError && (
-                                      <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">
-                                        {ventaError}
-                                      </p>
-                                    )}
-                                  </div>
-                                ) : (
-                                  <span className="text-slate-400">—</span>
-                                )}
+                                      )
+                                    }
+                                    placeholder="0.00"
+                                    className={`${compactInputCls} text-right ${
+                                      ventaError
+                                        ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
+                                        : ''
+                                    }`}
+                                  />
+                                  {ventaError && (
+                                    <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">
+                                      {ventaError}
+                                    </p>
+                                  )}
+                                </div>
                               </td>
                             )}
                             <td className="px-3 py-2 text-right font-bold text-slate-900 dark:text-white">

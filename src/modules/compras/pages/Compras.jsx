@@ -6,22 +6,24 @@ import {
   CreditCardIcon,
   TruckIcon,
   ClipboardDocumentListIcon,
+  EyeIcon,
+  PencilSquareIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
+import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
 import {
   ActionCell,
   ExportExcelButton,
   NewButton,
   RefreshButton,
   ToolbarActionButton,
-  ViewRowButton,
-  EditRowButton,
-  DeleteRowButton,
 } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
 import { useRefresh } from '../../../hooks/useRefresh.js'
+import { usePermission } from '../../../hooks/usePermission.js'
 import Can from '../../../components/ui/Can.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import CompraFormModal from '../components/CompraFormModal.jsx'
@@ -59,6 +61,7 @@ const BADGE_CLASSES = {
 }
 
 export default function Compras() {
+  const { hasPermission } = usePermission()
   const [tab, setTab] = useState('compras')
   const [filtroRapido, setFiltroRapido] = useState('TODOS')
   const [compras, setCompras] = useState([])
@@ -239,68 +242,79 @@ export default function Compras() {
         cell: ({ row }) => {
           const c = row.original
           const puedeEditarOAnular = c.estado !== 'ANULADO' && c.estado_recepcion === 'PENDIENTE' && c.estado_pago !== 'PAGADO'
+          const actions = [
+            {
+              label: 'Ver Detalle',
+              icon: EyeIcon,
+              tone: 'teal',
+              visible: true,
+              onClick: () => setSelectedCompraId(c.id),
+            },
+            {
+              label: 'Recepcionar',
+              icon: TruckIcon,
+              tone: 'emerald',
+              visible: c.estado === 'ACEPTADO' && c.estado_recepcion !== 'RECIBIDO' && hasPermission('listcompras.recepcionar'),
+              onClick: () => handleOpenRecepcion(c),
+            },
+            {
+              label: 'Auditar',
+              icon: ClipboardDocumentListIcon,
+              tone: 'blue',
+              visible: true,
+              onClick: () => setSelectedAuditoriaCompraId(c.id),
+            },
+            {
+              label: 'Editar',
+              icon: PencilSquareIcon,
+              tone: 'blue',
+              visible: puedeEditarOAnular && hasPermission('listcompras.editar'),
+              onClick: () => {
+                setSireInicial(null)
+                setCompraEdit(c)
+                setIsFormOpen(true)
+              },
+            },
+            {
+              label: 'Anular',
+              icon: TrashIcon,
+              tone: 'rose',
+              visible: puedeEditarOAnular && hasPermission('listcompras.anular'),
+              onClick: () => setCompraAnular(c),
+            },
+          ]
+          return <RowActionMenu items={actions} />
+        },
+        enableColumnFilter: false,
+        enableSorting: false,
+      },
+      {
+        id: 'procesar',
+        header: 'Procesar',
+        cell: ({ row }) => {
+          const c = row.original
+          if (c.estado !== 'PENDIENTE') {
+            return <span className="text-xs text-slate-400">—</span>
+          }
+          const puedeProcesar = hasPermission('listcompras.pagar')
           return (
-            <ActionCell>
-              <ViewRowButton
-                onClick={() => setSelectedCompraId(c.id)}
-                title="Ver detalle, recepcionar, NC y auditoría"
-              />
-              <button
-                type="button"
-                onClick={() => setSelectedAuditoriaCompraId(c.id)}
-                title="Ver auditoría detallada de la compra"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-              >
-                <ClipboardDocumentListIcon className="h-3.5 w-3.5" />
-                Auditoría
-              </button>
-              {c.estado === 'PENDIENTE' && (
-                <Can I="pagar" a="listcompras">
-                  <button
-                    type="button"
-                    onClick={() => setCompraProcesar(c)}
-                    title="Procesar compra (registrar pago y generar CxP)"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/30 text-[#01a59c] text-[11px] font-bold hover:bg-teal-100 cursor-pointer"
-                  >
-                    <CreditCardIcon className="h-3.5 w-3.5" />
-                    Procesar
-                  </button>
-                </Can>
-              )}
-              {c.estado === 'ACEPTADO' && c.estado_recepcion !== 'RECIBIDO' && (
-                <Can I="recepcionar" a="listcompras">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenRecepcion(c)}
-                    title="Recepcionar en almacén"
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 cursor-pointer"
-                  >
-                    <TruckIcon className="h-3.5 w-3.5" />
-                    Recepcionar
-                  </button>
-                </Can>
-              )}
-              {puedeEditarOAnular && (
-                <Can I="editar" a="listcompras">
-                  <EditRowButton
-                    onClick={() => {
-                      setSireInicial(null)
-                      setCompraEdit(c)
-                      setIsFormOpen(true)
-                    }}
-                    title="Editar compra"
-                  />
-                </Can>
-              )}
-              {puedeEditarOAnular && (
-                <Can I="anular" a="listcompras">
-                  <DeleteRowButton
-                    onClick={() => setCompraAnular(c)}
-                    title="Anular compra"
-                  />
-                </Can>
-              )}
-            </ActionCell>
+            <button
+              type="button"
+              disabled={!puedeProcesar}
+              onClick={() => setCompraProcesar(c)}
+              title={
+                puedeProcesar
+                  ? 'Procesar compra (registrar pago y generar CxP)'
+                  : 'No tiene permiso para procesar pagos de compras'
+              }
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${puedeProcesar
+                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
+                }`}
+            >
+              <CreditCardIcon className="h-3.5 w-3.5" />
+              Procesar
+            </button>
           )
         },
         enableColumnFilter: false,
@@ -315,7 +329,7 @@ export default function Compras() {
           return (
             <div className="flex flex-col">
               <span className=" font-bold text-xs text-slate-900 dark:text-white">
-                {c.tipo_comprobante_id} · {c.serie}-{c.correlativo}
+                {c.serie}-{c.correlativo}
               </span>
               <span className="text-[10px] text-slate-500">
                 {c.es_formal ? 'Formal' : 'Informal'} · {c.tipo_origen}
@@ -389,7 +403,6 @@ export default function Compras() {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASSES[c.estado_pago] || BADGE_CLASSES.PENDIENTE}`}>
                 {c.estado_pago}
               </span>
-              <span className="text-[10px] text-slate-400">{c.tipo_pago === '6' ? 'Crédito' : 'Contado'}</span>
             </div>
           )
         },
@@ -697,8 +710,8 @@ export default function Compras() {
                   type="button"
                   onClick={() => setTab(t.key)}
                   className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer transition-colors ${tab === t.key
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                 >
                   {t.label}

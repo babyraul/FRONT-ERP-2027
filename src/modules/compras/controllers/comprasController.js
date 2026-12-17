@@ -41,6 +41,16 @@ export const comprasController = {
     }
   },
 
+  obtenerHomologacionProveedor: async (proveedorId) => {
+    if (!proveedorId) return { success: true, data: [] }
+    try {
+      const response = await api.get(`/compras/homologacion/${proveedorId}`)
+      return { success: true, data: response.data?.data || [] }
+    } catch {
+      return { success: false, data: [] }
+    }
+  },
+
   obtenerPorId: async (id) => {
     try {
       const response = await api.get(`/compras/${id}`)

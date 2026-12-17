@@ -573,6 +573,9 @@ Table productos_proveedores {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   IdProducto uuid [not null]
   IdProveedor uuid [not null]
+  presentacion_id uuid
+  codigo_sku_proveedor varchar(100)
+  descripcion_proveedor varchar(255)
   sincronizado boolean [default: true]
   created_at timestamp [default: `now()`]
   updated_at timestamp [default: `now()`]

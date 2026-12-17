@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronUpDownIcon, CheckIcon, MagnifyingGlassIcon } from '@heroicons/react/20/solid'
 
 /**
@@ -19,18 +20,62 @@ export default function SearchableSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [coords, setCoords] = useState(null)
   const containerRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
 
-  // Cerrar al hacer click fuera
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      setCoords(null)
+      return
+    }
+    const updatePosition = () => {
+      const el = triggerRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const menuHeight = menuRef.current?.offsetHeight || 280
+      const openUp = rect.bottom + menuHeight + 8 > window.innerHeight && rect.top > menuHeight
+      const top = openUp ? Math.max(8, rect.top - menuHeight - 6) : rect.bottom + 6
+      const width = Math.max(rect.width, 220)
+      const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8)
+      setCoords({ top, left, width })
+    }
+    updatePosition()
+    const raf = requestAnimationFrame(updatePosition)
+    return () => cancelAnimationFrame(raf)
+  }, [isOpen, search])
+
+  // Cerrar al hacer click fuera, Escape o resize
   useEffect(() => {
+    if (!isOpen) return
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target) &&
+        (!menuRef.current || !menuRef.current.contains(e.target))
+      ) {
         setIsOpen(false)
       }
     }
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false)
+    }
+    const handleScrollOrResize = (e) => {
+      if (menuRef.current && menuRef.current.contains(e.target)) return
+      setIsOpen(false)
+    }
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+    document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', handleScrollOrResize)
+    window.addEventListener('scroll', handleScrollOrResize, true)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleScrollOrResize)
+      window.removeEventListener('scroll', handleScrollOrResize, true)
+    }
+  }, [isOpen])
 
   // Filtrar opciones
   const filteredOptions = options.filter(opt => {
@@ -60,6 +105,7 @@ export default function SearchableSelect({
 
       {/* Botón Disparador */}
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
@@ -85,9 +131,19 @@ export default function SearchableSelect({
         <ChevronUpDownIcon className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0 ml-1.5" />
       </button>
 
-      {/* Menú Desplegable */}
-      {isOpen && (
-        <div className="absolute z-50 mt-1.5 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+      {/* Menú Desplegable en Portal para evitar recortes de overflow en tablas */}
+      {isOpen && createPortal(
+        <div
+          ref={menuRef}
+          style={{
+            position: 'fixed',
+            top: `${coords?.top ?? -9999}px`,
+            left: `${coords?.left ?? -9999}px`,
+            width: coords?.width ? `${coords.width}px` : undefined,
+            zIndex: 99999,
+          }}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden ring-1 ring-black/10 dark:ring-white/10"
+        >
           {/* Caja de Búsqueda Escrita */}
           <div className="p-2 border-b border-slate-100 dark:border-slate-800 relative bg-slate-50/70 dark:bg-slate-800/40">
             <MagnifyingGlassIcon className="h-4 w-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
@@ -148,7 +204,8 @@ export default function SearchableSelect({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

@@ -42,11 +42,27 @@ export function parseSunatXmlUbl(xmlText) {
     throw new Error('Contenido XML vacío o inválido.')
   }
 
+  // Sanitizar problemas comunes de XML emitidos por proveedores SUNAT
+  const sanitizedXml = xmlText
+    .replace(/^\uFEFF/, '')
+    .trimStart()
+    .replace(/\bxmlns:schemaLocation=/g, 'xsi:schemaLocation=')
+    .replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;')
+
   const parser = new DOMParser()
-  const doc = parser.parseFromString(xmlText, 'application/xml')
+  const doc = parser.parseFromString(sanitizedXml, 'application/xml')
   const parserError = doc.getElementsByTagName('parsererror')
   if (parserError && parserError.length > 0) {
-    throw new Error('El archivo seleccionado no es un XML válido.')
+    const rawMsg = (parserError[0].textContent || '').replace(/\s+/g, ' ').trim()
+    const detail = rawMsg
+      .replace(/^This page contains the following errors:\s*/i, '')
+      .replace(/\s*Below is a rendering of the page up to the first error\.?$/i, '')
+      .slice(0, 220)
+    throw new Error(
+      detail
+        ? `XML inválido: ${detail}`
+        : 'El archivo seleccionado no es un XML válido.'
+    )
   }
 
   const root = doc.documentElement

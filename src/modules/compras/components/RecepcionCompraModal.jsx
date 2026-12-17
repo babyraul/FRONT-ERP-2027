@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { comprasController } from '../controllers/comprasController.js'
@@ -14,6 +15,7 @@ export default function RecepcionCompraModal({
   almacenes = [],
   onSuccess,
 }) {
+  const navigate = useNavigate()
   const [almacenId, setAlmacenId] = useState('')
   const [modoProrrateo, setModoProrrateo] = useState('VALOR')
   const [permitirExcedente, setPermitirExcedente] = useState(false)
@@ -96,6 +98,7 @@ export default function RecepcionCompraModal({
       )
       onSuccess?.()
       onClose?.()
+      navigate('/movalmacen')
     } else {
       toast.error('Error al recepcionar', res.message)
     }

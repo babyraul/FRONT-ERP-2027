@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   CheckCircleIcon,
   BuildingLibraryIcon,
@@ -23,6 +24,7 @@ export default function ProcesarCompraModal({
   catalogos = { almacenes: [], bancos: [] },
   onSuccess,
 }) {
+  const navigate = useNavigate()
   const { hasPermission } = usePermission()
   const canCajaTurno = hasPermission('cuepagar.pagar_desde_caja_turno')
   const canRecepcionar =
@@ -219,6 +221,7 @@ export default function ProcesarCompraModal({
       )
       onSuccess?.()
       onClose?.()
+      navigate('/movalmacen')
     } else {
       toast.error('Error al generar ingreso', res.message)
     }
