@@ -294,7 +294,7 @@ export default function Facturacion() {
         producto_id: it.producto_id,
         presentacion_id: it.presentacion_id || null,
         nombre_producto: it.producto_nombre || 'PRODUCTO',
-        nombre_presentacion: it.presentacion_nombre || 'UNIDAD',
+        nombre_presentacion: it.presentacion_nombre || 'PRINCIPAL',
         nombre_completo: `${it.producto_nombre || 'PRODUCTO'} ${it.presentacion_nombre || ''}`.trim().toUpperCase(),
         precio: Number(it.precio_unitario || 0),
         precio_unitario: Number(it.precio_unitario || 0),

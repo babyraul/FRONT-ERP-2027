@@ -271,7 +271,7 @@ export default function CompraFormModal({
   const prodPresOptions = useMemo(() => {
     const opts = []
     productos.forEach((p) => {
-      const presList = Array.isArray(p.presentaciones) && p.presentaciones.length > 0 ? p.presentaciones : [{ id: null, nombre: 'Unidad', precio_costo: 0, multiplica_por: 1 }]
+      const presList = Array.isArray(p.presentaciones) && p.presentaciones.length > 0 ? p.presentaciones : [{ id: null, nombre: 'PRINCIPAL', precio_costo: 0, multiplica_por: 1 }]
       presList.forEach((pres) => {
         opts.push({
           value: `${p.id}::${pres.id || ''}`,
@@ -659,7 +659,7 @@ export default function CompraFormModal({
           es_vendible: canInsertaPVenta,
           presentaciones: [
             {
-              nombre: 'Unidad',
+              nombre: 'PRINCIPAL',
               multiplica_por: 1,
               precio_costo: precioBase,
               precio_venta: precioVentaFinal,

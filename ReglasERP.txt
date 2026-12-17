@@ -3113,6 +3113,17 @@
 //         si no existe fila previa). Cuando no está activa, el backend rechaza la venta con
 //         HTTP 409 (`Stock insuficiente...`).
 //
+// R223. Timestamps Operativos y de Auditoría Asignados por Base de Datos (PostgreSQL `NOW()`):
+//       - Todo timestamp automático de registro, auditoría o movimiento (`created_at`,
+//         `updated_at`, `fecha_registro`, `fecha_anulacion`, `fecha_movimiento` automático)
+//         debe ser asignado por PostgreSQL mediante `DEFAULT now()` (omitiendo el campo
+//         en el `INSERT` de Drizzle) o `sql\`now()\``, nunca generado en Node.js con
+//         `new Date().toISOString()` (que escribe UTC y provoca desfases de fecha
+//         respecto a hora Perú después de las 19:00).
+//       - Cuando se requiera un fallback de fecha calendario (`YYYY-MM-DD`, ej.
+//         `fecha_emision`) en Node.js, debe obtenerse en zona horaria `America/Lima`
+//         y nunca con `new Date().toISOString().slice(0, 10)`.
+//
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

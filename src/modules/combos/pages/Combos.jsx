@@ -107,7 +107,7 @@ export default function Combos() {
       codigo: combo.codigo || '',
       codigo_barra: combo.codigo_barra || combo.CodigoBarras || '',
       presentacion_id: combo.presentacion_id || null,
-      presentacion_nombre: 'UNIDAD',
+      presentacion_nombre: 'PRINCIPAL',
       unidad_medida_id: combo.unidad_medida_id || 'NIU',
       stock_actual: Number(combo.stock ?? combo.Stock ?? 0)
     }
