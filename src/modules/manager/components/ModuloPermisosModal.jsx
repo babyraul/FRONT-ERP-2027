@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useCallback, useState, useEffect, useMemo } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import { permisoController } from '../controllers/permiso.js'
 import { toast } from '../../../utils/toast.js'
@@ -31,14 +31,8 @@ export default function ModuloPermisosModal({
   const [nombre, setNombre] = useState('')
   const [descripcion, setDescripcion] = useState('')
 
-  useEffect(() => {
-    if (isOpen && modulo) {
-      loadPermisos()
-      resetForm()
-    }
-  }, [isOpen, modulo])
-
-  const loadPermisos = async () => {
+  const loadPermisos = useCallback(async () => {
+    if (!modulo?.id) return
     setLoading(true)
     const res = await permisoController.getAll()
     if (res.success) {
@@ -48,15 +42,22 @@ export default function ModuloPermisosModal({
       toast.error('Error', res.message || 'No se pudieron cargar los permisos')
     }
     setLoading(false)
-  }
+  }, [modulo?.id])
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setEditingPermiso(null)
     setSufijo('')
     setNombre('')
     setDescripcion('')
     setIsAdding(false)
-  }
+  }, [])
+
+  useEffect(() => {
+    if (isOpen && modulo) {
+      loadPermisos()
+      resetForm()
+    }
+  }, [isOpen, modulo, loadPermisos, resetForm])
 
   // Clasificación entre CRUD y Especiales
   const { crudList, especialesList } = useMemo(() => {

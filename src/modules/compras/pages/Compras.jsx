@@ -21,7 +21,7 @@ import {
   RefreshButton,
   ToolbarActionButton,
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import Can from '../../../components/ui/Can.jsx'
@@ -458,7 +458,7 @@ export default function Compras() {
         ),
       },
     ],
-    [handleOpenRecepcion]
+    [handleOpenRecepcion, hasPermission]
   )
 
   const sireColumns = useMemo(
@@ -562,7 +562,7 @@ export default function Compras() {
         ),
       },
     ],
-    [handleOpenRecepcion]
+    []
   )
 
   const auditoriaColumns = useMemo(
@@ -602,7 +602,7 @@ export default function Compras() {
       { accessorKey: 'estado_nuevo', header: 'Estado Nuevo' },
       { accessorKey: 'motivo', header: 'Motivo / Sustento' },
     ],
-    [handleOpenRecepcion]
+    []
   )
 
   const getRowClassName = useCallback((rowData) => {

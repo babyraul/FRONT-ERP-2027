@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import {
   MagnifyingGlassIcon,
   PlusIcon,
@@ -49,7 +49,7 @@ export default function Combos() {
   const [comboAInactivar, setComboAInactivar] = useState(null)
   const [isInactivating, setIsInactivating] = useState(false)
 
-  const fetchCombos = async () => {
+  const fetchCombos = useCallback(async () => {
     setLoading(true)
     const res = await combosService.fetchAll()
     if (res.success) {
@@ -58,11 +58,11 @@ export default function Combos() {
       toast.error('Error', res.error || 'No se pudo obtener el listado de combos.')
     }
     setLoading(false)
-  }
+  }, [])
 
   useEffect(() => {
     fetchCombos()
-  }, [])
+  }, [fetchCombos])
 
   const { isLoading, handleRefresh } = useRefresh(fetchCombos, loading)
 
@@ -140,7 +140,7 @@ export default function Combos() {
   }
 
   // Reactivar combo directamente
-  const handleReactivar = async (combo) => {
+  const handleReactivar = useCallback(async (combo) => {
     const comboId = combo.id || combo.IdCombo
     const res = await combosService.toggleState(comboId, 'Activo')
     if (res.success) {
@@ -149,7 +149,7 @@ export default function Combos() {
     } else {
       toast.error('Error', res.error || 'No se pudo reactivar el combo.')
     }
-  }
+  }, [fetchCombos])
 
   // Columnas TanStack DataTable respetando contrato unificado y ActionButtons
   const columns = useMemo(
@@ -286,7 +286,7 @@ export default function Combos() {
         }
       }
     ],
-    []
+    [handleReactivar]
   )
 
   return (

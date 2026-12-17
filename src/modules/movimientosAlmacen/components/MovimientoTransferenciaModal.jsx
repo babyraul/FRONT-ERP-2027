@@ -7,7 +7,7 @@ import {
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { ActionCell, DeleteRowButton, NewButton } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { toast } from '../../../utils/toast'
 import api from '../../../utils/api'
 import { movalmacenController } from '../controllers/movalmacen'
@@ -96,6 +96,11 @@ export default function MovimientoTransferenciaModal({
     setProductosOptions(opts)
   }
 
+  const defaultsRef = useRef({ almacenId, almacenesOrigen })
+  useEffect(() => {
+    defaultsRef.current = { almacenId, almacenesOrigen }
+  }, [almacenId, almacenesOrigen])
+
   useEffect(() => {
     if (!isOpen) return
     setCurrentId(movimientoId)
@@ -107,8 +112,9 @@ export default function MovimientoTransferenciaModal({
       setItems([])
       setLotesDisponibles([])
       setActiveTab('cabecera')
+      const { almacenId: almId, almacenesOrigen: origenes } = defaultsRef.current
       const defaultOrigen =
-        (almacenId && almacenesOrigen.some((a) => a.id === almacenId) ? almacenId : almacenesOrigen[0]?.id) || ''
+        (almId && origenes.some((a) => a.id === almId) ? almId : origenes[0]?.id) || ''
       setForm({
         id_almacen_origen: defaultOrigen,
         id_almacen_destino: '',

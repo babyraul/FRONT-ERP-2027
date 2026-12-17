@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import CobrarCuotaModal from './CobrarCuotaModal.jsx'
 import ReprogramarCuotasModal from './ReprogramarCuotasModal.jsx'
@@ -23,7 +23,7 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
   const [motivoExtorno, setMotivoExtorno] = useState('')
   const [extornando, setExtornando] = useState(false)
 
-  const loadDetalle = async () => {
+  const loadDetalle = useCallback(async () => {
     if (!cuentaId) return
     setLoading(true)
     const [resDet, resAud] = await Promise.all([
@@ -33,14 +33,14 @@ export default function DetalleCuentaCobrarModal({ isOpen, onClose, cuentaId, on
     if (resDet.success) setCuenta(resDet.data)
     if (resAud.success) setAuditoria(resAud.data || [])
     setLoading(false)
-  }
+  }, [cuentaId])
 
   useEffect(() => {
     if (isOpen && cuentaId) {
       setTab('cuotas')
       loadDetalle()
     }
-  }, [isOpen, cuentaId])
+  }, [isOpen, cuentaId, loadDetalle])
 
   const handleExtornar = async () => {
     if (!extornoTarget || !motivoExtorno.trim()) {

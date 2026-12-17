@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { XMarkIcon, ArrowLeftIcon } from '@heroicons/react/24/outline'
 
 /**
@@ -60,13 +60,13 @@ export default function ActionSection({
     return () => clearTimeout(timer)
   }, [isOpen])
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (!active) return
     setActive(false)
     setTimeout(() => {
       onClose?.()
     }, 250)
-  }
+  }, [active, onClose])
 
   // Soporte de tecla Escape para regresar con animación
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function ActionSection({
     }
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
-  }, [isOpen, active])
+  }, [isOpen, handleClose])
 
   if (!mounted) return null
 

@@ -53,7 +53,7 @@ export async function printTicket(DetallesVenta, Venta, options = {}) {
   try {
     extraInfo = JSON.parse(window.localStorage.getItem('extraConf'))
   } catch {
-    extraInfo = null
+    // Ignorar error de parseo en localStorage
   }
   const showExtraInfo = extraInfo ? extraInfo.showExtraInfo : false
   const showTwoDecimals = extraInfo ? extraInfo.showTwoDecimals : false

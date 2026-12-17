@@ -287,7 +287,7 @@ export function Comunicaciones() {
     }
   }
 
-  const handleInactivarConfig = async (row) => {
+  const handleInactivarConfig = useCallback(async (row) => {
     if (!confirm(`¿Inactivar la instancia "${row.instancia}"?`)) return
     const res = await comunicacionesController.deleteConfiguracion(row.id)
     if (res.success) {
@@ -296,9 +296,9 @@ export function Comunicaciones() {
     } else {
       toast.error(res.message || 'Error al inactivar la instancia')
     }
-  }
+  }, [loadData])
 
-  const handleReactivarConfig = async (row) => {
+  const handleReactivarConfig = useCallback(async (row) => {
     const res = await comunicacionesController.updateConfiguracion(row.id, { activo: true })
     if (res.success) {
       toast.success('Instancia reactivada correctamente')
@@ -306,7 +306,7 @@ export function Comunicaciones() {
     } else {
       toast.error(res.message || 'Error al reactivar la instancia')
     }
-  }
+  }, [loadData])
 
   // Acciones de cola de envíos
   const handleProcesarCola = async () => {
@@ -339,7 +339,7 @@ export function Comunicaciones() {
     }
   }
 
-  const handleReintentarEnvio = async (envio) => {
+  const handleReintentarEnvio = useCallback(async (envio) => {
     const res = await comunicacionesController.reintentarEnvio(envio.id)
     if (res.success) {
       if (res.data?.success === false) {
@@ -351,9 +351,9 @@ export function Comunicaciones() {
     } else {
       toast.error('No se pudo reintentar', res.message)
     }
-  }
+  }, [loadData])
 
-  const handleCancelarEnvio = async (envio) => {
+  const handleCancelarEnvio = useCallback(async (envio) => {
     if (!confirm(`¿Cancelar el envío pendiente a +${envio.destinatario_whatsapp}?`)) return
     const res = await comunicacionesController.cancelarEnvio(envio.id)
     if (res.success) {
@@ -362,9 +362,9 @@ export function Comunicaciones() {
     } else {
       toast.error('No se pudo cancelar el envío', res.message)
     }
-  }
+  }, [loadData])
 
-  const handleSincronizarEnvio = async (envio) => {
+  const handleSincronizarEnvio = useCallback(async (envio) => {
     const res = await comunicacionesController.sincronizarEstadoEnvio(envio.id)
     if (res.success) {
       toast.success(
@@ -374,7 +374,7 @@ export function Comunicaciones() {
     } else {
       toast.error('Error al consultar estado remoto', res.message)
     }
-  }
+  }, [loadData])
 
   const handleExport = () => {
     if (activeSection === 'instancias') {
@@ -532,7 +532,7 @@ export function Comunicaciones() {
         enableColumnFilter: false
       }
     ],
-    [resolveAlcance, canConfigurar, canEliminarConfig]
+    [resolveAlcance, canConfigurar, canEliminarConfig, handleInactivarConfig, handleReactivarConfig]
   )
 
   const envioColumns = useMemo(
@@ -666,7 +666,7 @@ export function Comunicaciones() {
         enableColumnFilter: false
       }
     ],
-    [canEnviar]
+    [canEnviar, handleReintentarEnvio, handleCancelarEnvio, handleSincronizarEnvio]
   )
 
   const activeCount = activeSection === 'instancias' ? filteredConfigs.length : filteredEnvios.length

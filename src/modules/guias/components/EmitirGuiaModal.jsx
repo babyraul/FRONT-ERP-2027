@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { PlusIcon, TrashIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { guiasController } from '../controllers/guiasController.js'
 import { toast } from '../../../utils/toast.js'
 

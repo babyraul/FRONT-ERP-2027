@@ -68,6 +68,11 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
   }
 
   // Cargar combo en modo edición o limpiar en modo registro
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
   useEffect(() => {
     if (!isOpen) return
 
@@ -94,7 +99,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
             setDetalles(loadedDetalles)
           } else {
             toast.error('Error', res.error || 'No se puede obtener información en este momento. Intentelo en unos minutos.')
-            onClose()
+            onCloseRef.current?.()
           }
         })
         .finally(() => setLoading(false))

@@ -7,7 +7,7 @@ import {
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { ActionCell, DeleteRowButton, NewButton } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { usePermission } from '../../../hooks/usePermission'
 import { toast } from '../../../utils/toast'
 import api from '../../../utils/api'

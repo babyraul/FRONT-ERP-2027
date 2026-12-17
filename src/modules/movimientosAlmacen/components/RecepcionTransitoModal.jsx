@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ExclamationTriangleIcon, ShieldCheckIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import { toast } from '../../../utils/toast'
@@ -20,6 +20,11 @@ export default function RecepcionTransitoModal({ isOpen, onClose, movimientoId, 
   const [movimiento, setMovimiento] = useState(null)
   const [items, setItems] = useState([])
   const [motivoFaltante, setMotivoFaltante] = useState('')
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!isOpen || !movimientoId) return
@@ -32,7 +37,7 @@ export default function RecepcionTransitoModal({ isOpen, onClose, movimientoId, 
       setLoading(false)
       if (!res.success) {
         toast.error('Error', res.message)
-        onClose?.()
+        onCloseRef.current?.()
         return
       }
       setMovimiento(res.data?.movimiento || null)

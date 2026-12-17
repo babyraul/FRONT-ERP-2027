@@ -22,7 +22,7 @@ import {
   DuplicateRowButton,
   DeleteRowButton
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
@@ -263,7 +263,7 @@ export default function Vales() {
   }
 
   // Duplicar Vale hacia Pre-Venta (RN-10)
-  const handleDuplicar = (vale) => {
+  const handleDuplicar = useCallback((vale) => {
     navigate('/vender', {
       state: {
         preventaId: null,
@@ -278,7 +278,7 @@ export default function Vales() {
         cartItems: []
       }
     })
-  }
+  }, [navigate])
 
   // Solicitar Anulación
   const handleSolicitarAnulacion = (vale) => {
@@ -634,7 +634,7 @@ export default function Vales() {
     }
 
     return cols
-  }, [canSeeTotalColumnVales, canShowPaymentInfo, selectedIds, hasEditPerm, hasDeletePerm])
+  }, [canSeeTotalColumnVales, canShowPaymentInfo, selectedIds, hasEditPerm, hasDeletePerm, handleDuplicar])
 
   // Resaltado de filas anuladas con fondo rojo suave (#ffcccc)
   const getRowClassName = useCallback((rowData) => {

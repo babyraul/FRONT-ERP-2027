@@ -150,12 +150,12 @@ export function DataTable({
   }, [currentPageIndex])
 
   // Notificar al componente padre cuando cambien los datos filtrados en la tabla
+  const filteredRows = table.getFilteredRowModel().rows
   React.useEffect(() => {
     if (onFilteredData) {
-      const filteredRows = table.getFilteredRowModel().rows.map(r => r.original)
-      onFilteredData(filteredRows)
+      onFilteredData(filteredRows.map(r => r.original))
     }
-  }, [table.getFilteredRowModel().rows, onFilteredData])
+  }, [filteredRows, onFilteredData])
 
   return (
     <div className={`w-full flex flex-col glass-card bg-white/45 dark:bg-slate-900/50 backdrop-blur-md rounded-3xl border border-white/70 dark:border-slate-800/80 overflow-hidden transition-all ${className}`}>

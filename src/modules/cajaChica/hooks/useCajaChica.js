@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js'
 import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { imprimirHojaRendicion } from '../utils/rendicionPrint.js'
 import { exportSheetsToExcel } from '../../../utils/exportExcel.js'
@@ -178,7 +178,7 @@ export function useCajaChica() {
   )
 
   const movimientos = detalle?.movimientos || []
-  const vales = detalle?.vales || []
+  const vales = useMemo(() => detalle?.vales || [], [detalle?.vales])
   const arqueos = detalle?.arqueos || []
   const totales = detalle?.totales || []
   const saldosPorMetodo = detalle?.saldos_por_metodo || cajaActiva?.saldos_por_metodo || []

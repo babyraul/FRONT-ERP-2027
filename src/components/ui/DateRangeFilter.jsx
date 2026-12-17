@@ -1,14 +1,5 @@
 import { CalendarIcon } from '@heroicons/react/24/outline'
-
-/** Fecha local en formato YYYY-MM-DD (evita desfase UTC de toISOString). */
-export const toDateStr = (d = new Date()) => {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-export const getTodayStr = () => toDateStr(new Date())
+import { toDateStr } from './dateRangeUtils.js'
 
 const buildPresets = () => {
   const today = new Date()

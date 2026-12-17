@@ -151,22 +151,17 @@ export default function Pagar() {
   useEffect(() => {
     if (!authUser) return
     ensurePrintContext(authUser).catch(() => {})
-  }, [
-    authUser?.empresa_id,
-    authUser?.branch_id,
-    authUser?.active_acceso?.empresa_id,
-    authUser?.active_acceso?.branch_id,
-    ensurePrintContext
-  ])
+  }, [authUser, ensurePrintContext])
 
   // Sincronizar en background con store global ante cualquier edición
   useEffect(() => {
     if (ventaProcesada) return
-    store.setCartItems(cartItems)
-    store.setCliente(cliente)
-    store.setTipoDocumento(tipoDocumento)
-    store.setPlaca(placa)
-    if (preventaId) store.setPreventaId(preventaId)
+    const ventaStore = useVentaActivaStore.getState()
+    ventaStore.setCartItems(cartItems)
+    ventaStore.setCliente(cliente)
+    ventaStore.setTipoDocumento(tipoDocumento)
+    ventaStore.setPlaca(placa)
+    if (preventaId) ventaStore.setPreventaId(preventaId)
   }, [cartItems, cliente, tipoDocumento, placa, preventaId, ventaProcesada])
 
   const handleNuevaPreventa = useCallback(() => {
@@ -195,25 +190,24 @@ export default function Pagar() {
 
   // Si cambia el total estando en Crédito, recalcular automáticamente el cronograma
   useEffect(() => {
-    if (!tieneCredito || !creditoConfig) return
-    if (totales.total <= 0) {
-      setCreditoConfig(null)
-      return
-    }
-    const recalc = calcularCronogramaCredito({
-      totalVisual: totales.total,
-      cantDiasCredito: creditoConfig.cant_dias_credito,
-      cantCuotas: creditoConfig.cant_cuotas,
-      fechaEmision: getFechaLimaIso()
-    })
-    if (recalc.valid) {
-      setCreditoConfig({
+    if (!tieneCredito) return
+    setCreditoConfig((prev) => {
+      if (!prev) return prev
+      if (totales.total <= 0) return null
+      const recalc = calcularCronogramaCredito({
+        totalVisual: totales.total,
+        cantDiasCredito: prev.cant_dias_credito,
+        cantCuotas: prev.cant_cuotas,
+        fechaEmision: getFechaLimaIso()
+      })
+      if (!recalc.valid) return prev
+      return {
         cant_dias_credito: recalc.cant_dias_credito,
         cant_cuotas: recalc.cant_cuotas,
         fecha_vencimiento: recalc.fecha_vencimiento,
         cuotas: recalc.cuotas
-      })
-    }
+      }
+    })
   }, [totales.total, tieneCredito])
 
   const totalPagado = useMemo(() => {

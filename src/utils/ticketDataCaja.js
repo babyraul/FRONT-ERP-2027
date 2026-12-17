@@ -1,5 +1,4 @@
 import jsPDF from "jspdf";
-import { loadLogoByRUC } from "../../helpers/funcionesGlobales";
 import { Section, Style } from "../../pages/RegistroVentas/ClasesImpresion";
 import { decimalAdjust, TIPO_MOV_CAJA } from "../../Global";
 import moment from "moment";
@@ -59,8 +58,6 @@ export const ticketProductoPDF = async (product) => {
         unit: "mm",
         format: ptPageSize
     });
-    const pageHeight = doc.internal.pageSize.height || doc.internal.pageSize.getHeight();
-    const pageWidth = doc.internal.pageSize.width || doc.internal.pageSize.getWidth();
     const ProductoStyle = new Style(TextoPrincipalTamano, "bold", 0.5, SeccionPrincipalAlineacion);
     const ProductoSection = new Section(
         doc,
@@ -101,9 +98,6 @@ export const registroMovCajaPDF = async (data, isCopy = false) => {
         format: ptPageSize
     });
 
-    let nombreArchivo = `${moment(new Date()).format('YYYY_MM_DD-HH_mm')}` + "-" + `${infoPdf[0][0][0].NombreCaja}`;
-
-    const pageHeight = doc.internal.pageSize.height || doc.internal.pageSize.getHeight();
     const pageWidth = doc.internal.pageSize.width || doc.internal.pageSize.getWidth();
 
     //const logoP = loadLogoByRUC(infoPdf[0][0][0].Ruc, 'logo', data.extImg);
@@ -232,8 +226,6 @@ export const handleSavePDF = async (data) => {
         format: ptPageSize
     });
 
-    let nombreArchivo = `${moment(new Date()).format('YYYY_MM_DD-HH_mm')}` + "-" + `${infoPdf[0][0][0].NombreCaja}`;
-
     const confEmpresa = await (async () => {
         try {
             const req = await fetch(`/api/config/emp`);
@@ -330,7 +322,6 @@ export const handleSavePDF = async (data) => {
         section.write(_mtos)
     }
 
-    const pageHeight = doc.internal.pageSize.height || doc.internal.pageSize.getHeight();
     const pageWidth = doc.internal.pageSize.width || doc.internal.pageSize.getWidth();
 
     const ComprobanteStyle = new Style(10, "bold", 1.3, 'center');
@@ -1072,7 +1063,7 @@ async function TraerInfoPDF(idTurno) {
     try {
         const response = await fetch(url);
         return await response.json();
-    } catch (error) {
+    } catch {
         return [];
     }
 }
@@ -1082,7 +1073,7 @@ export async function numeroALetras(total) {
         const response = await fetch(`/api/cajas/numero-letras?total=${total}`);
         let data = await response.json();
         return data.desc;
-    } catch (error) {
+    } catch {
         return '';
     }
 }

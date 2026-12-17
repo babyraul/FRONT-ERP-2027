@@ -11,7 +11,8 @@ import {
   DeleteRowButton,
   PayRowButton
 } from '../../../components/ui/ActionButtons.jsx'
-import DateRangeFilter, { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import DateRangeFilter from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
@@ -83,24 +84,6 @@ export default function Preventas() {
 
   const { isLoading, handleRefresh } = useRefresh(loadPreventas, loading)
 
-  // RN-16: Escaneo global de código de barras PV-<n>
-  const handleBarcodeScan = useCallback((rawCode) => {
-    const found = preventas.find((p) => {
-      const cod = (p.codigo || '').toUpperCase()
-      const formatted = `PV-${String(p.id).slice(0, 4)}`.toUpperCase()
-      return cod === rawCode || formatted === rawCode
-    })
-
-    if (found) {
-      toast.info('Código detectado', `Abriendo pre-venta ${rawCode}`)
-      handleEditar(found)
-    } else {
-      toast.warning('Código no encontrado', `No se encontró una preventa activa con código ${rawCode}`)
-    }
-  }, [preventas])
-
-  useBarcodeScanner(handleBarcodeScan, true)
-
   // Métricas rápidas
   const metricas = useMemo(() => {
     let totalMonto = 0
@@ -140,7 +123,7 @@ export default function Preventas() {
   }
 
   // Cobrar preventa en el módulo de ventas (RN-05)
-  const handleCobrar = async (preventa) => {
+  const handleCobrar = useCallback(async (preventa) => {
     let preventaCompleta = preventa
     if (!preventaCompleta.detalles && !preventaCompleta.items) {
       const res = await ventaController.getPreventaById(preventa.id)
@@ -177,10 +160,10 @@ export default function Preventas() {
         }))
       }
     })
-  }
+  }, [navigate])
 
   // Editar preventa en /vender
-  const handleEditar = async (preventa) => {
+  const handleEditar = useCallback(async (preventa) => {
     let preventaCompleta = preventa
     if (!preventaCompleta.detalles && !preventaCompleta.items) {
       const res = await ventaController.getPreventaById(preventa.id)
@@ -216,7 +199,25 @@ export default function Preventas() {
         }))
       }
     })
-  }
+  }, [navigate])
+
+  // RN-16: Escaneo global de código de barras PV-<n>
+  const handleBarcodeScan = useCallback((rawCode) => {
+    const found = preventas.find((p) => {
+      const cod = (p.codigo || '').toUpperCase()
+      const formatted = `PV-${String(p.id).slice(0, 4)}`.toUpperCase()
+      return cod === rawCode || formatted === rawCode
+    })
+
+    if (found) {
+      toast.info('Código detectado', `Abriendo pre-venta ${rawCode}`)
+      handleEditar(found)
+    } else {
+      toast.warning('Código no encontrado', `No se encontró una preventa activa con código ${rawCode}`)
+    }
+  }, [preventas, handleEditar])
+
+  useBarcodeScanner(handleBarcodeScan, true)
 
   // Solicitar anulación (abre modal de confirmación)
   const handleSolicitarAnulacion = (preventa) => {
@@ -416,7 +417,7 @@ export default function Preventas() {
       },
       size: 100
     }
-  ], [tienePermisoCaja, canUpdate, canDelete, navigate])
+  ], [tienePermisoCaja, canUpdate, canDelete, handleCobrar, handleEditar])
 
   return (
     <div className="space-y-6 p-6">

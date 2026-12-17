@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowsPointingOutIcon,
   ArrowsPointingInIcon,
@@ -34,11 +34,11 @@ export default function ConsultadorPrecios() {
   const timerRef = useRef(null)
   const containerRef = useRef(null)
 
-  const focusInput = () => {
+  const focusInput = useCallback(() => {
     setTimeout(() => inputRef.current?.focus(), 20)
-  }
+  }, [])
 
-  const cargarCatalogo = async () => {
+  const cargarCatalogo = useCallback(async () => {
     setLoading(true)
     const res = await productoController.getPrecios({ activo: true, limit: 500 })
     setLoading(false)
@@ -48,14 +48,14 @@ export default function ConsultadorPrecios() {
       toast.error('Error al cargar lista de precios', res.error)
     }
     focusInput()
-  }
+  }, [focusInput])
 
   useEffect(() => {
     cargarCatalogo()
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
-  }, [])
+  }, [cargarCatalogo])
 
   const { isLoading, handleRefresh } = useRefresh(cargarCatalogo, loading)
 
@@ -66,9 +66,9 @@ export default function ConsultadorPrecios() {
     }
     document.addEventListener('fullscreenchange', onFsChange)
     return () => document.removeEventListener('fullscreenchange', onFsChange)
-  }, [])
+  }, [focusInput])
 
-  const programarAutoLimpieza = () => {
+  const programarAutoLimpieza = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
     if (!autoLimpiar) return
     timerRef.current = setTimeout(() => {
@@ -77,7 +77,7 @@ export default function ConsultadorPrecios() {
       setQuery('')
       focusInput()
     }, 6000)
-  }
+  }, [autoLimpiar, focusInput])
 
   const buscar = async (texto) => {
     const term = texto.trim()
@@ -120,12 +120,12 @@ export default function ConsultadorPrecios() {
     }
   }
 
-  const seleccionarDestacado = (item) => {
+  const seleccionarDestacado = useCallback((item) => {
     setResultados([item])
     setHasSearched(true)
     programarAutoLimpieza()
     focusInput()
-  }
+  }, [programarAutoLimpieza, focusInput])
 
   const columns = useMemo(() => [
     {
@@ -181,7 +181,7 @@ export default function ConsultadorPrecios() {
         </ActionCell>
       )
     }
-  ], [])
+  ], [seleccionarDestacado])
 
   const destacado = hasSearched ? (resultados[0] || null) : null
   const tablaItems = hasSearched ? resultados.slice(1) : catalogo

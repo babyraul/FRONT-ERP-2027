@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { cajaChicaController, createIdempotencyKey } from '../controllers/cajaChicaController.js'
 import { toast } from '../../../utils/toast.js'
 

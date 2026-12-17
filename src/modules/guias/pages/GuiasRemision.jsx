@@ -11,7 +11,7 @@ import {
   ViewRowButton,
   DeleteRowButton,
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { guiasController } from '../controllers/guiasController.js'

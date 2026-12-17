@@ -281,8 +281,8 @@ export default function ProductoCargaMasivaModal({
     return detalleFiltrado.slice(start, start + PAGE_SIZE)
   }, [detalleFiltrado, validacionPage])
 
-  const creadosList = importResult?.creados || []
-  const rechazadosResultList = importResult?.rechazados || []
+  const creadosList = useMemo(() => importResult?.creados || [], [importResult?.creados])
+  const rechazadosResultList = useMemo(() => importResult?.rechazados || [], [importResult?.rechazados])
 
   const creadosPaginados = useMemo(() => {
     const start = (resultadoPage - 1) * PAGE_SIZE

@@ -9,7 +9,7 @@ import {
   PrintRowButton,
   DuplicateRowButton
 } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import VentaDetalleModal from '../components/VentaDetalleModal.jsx'
@@ -128,7 +128,7 @@ export default function Ventas() {
   }
 
   // Duplicar Venta hacia POS con re-hidratación viva desde catálogo/sucursal (R164 / R177)
-  const handleDuplicar = async (venta) => {
+  const handleDuplicar = useCallback(async (venta) => {
     try {
       setLoading(true)
       const res = await ventaController.getVentaById(venta.id)
@@ -223,7 +223,7 @@ export default function Ventas() {
       console.error('Error al duplicar venta:', err)
       toast.error('Error al duplicar', 'No se pudieron recuperar los productos de la venta.')
     }
-  }
+  }, [navigate])
 
   // Exportar a Excel (estrictamente sobre filteredVentas R179 y crédito exacto R178)
   const handleExportExcel = () => {
@@ -588,7 +588,7 @@ export default function Ventas() {
     )
 
     return cols
-  }, [canVerColumnaTotal, canVerInfoPagos])
+  }, [canVerColumnaTotal, canVerInfoPagos, handleDuplicar])
 
   // Resaltado de filas anuladas con fondo rojo claro (RN-08)
   const getRowClassName = useCallback((rowData) => {

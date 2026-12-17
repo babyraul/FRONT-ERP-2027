@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import {
   MagnifyingGlassIcon,
   ArrowDownTrayIcon,
@@ -193,7 +193,7 @@ export default function Productos() {
     }
   }
 
-  const handleReactivar = async (prod) => {
+  const handleReactivar = useCallback(async (prod) => {
     const res = await activarProducto(prod.id)
     if (res.success) {
       toast.success('Producto reactivado', `"${prod.nombre}" vuelve a estar activo en el catálogo.`)
@@ -201,7 +201,7 @@ export default function Productos() {
     } else {
       toast.error('Error al reactivar', res.error || 'No se pudo reactivar el producto.')
     }
-  }
+  }, [activarProducto, fetchProductos, queryParams])
 
   const [expandedRows, setExpandedRows] = useState({})
 
@@ -526,7 +526,7 @@ export default function Productos() {
         )
       }
     }
-  ], [expandedRows, hasPermission])
+  ], [expandedRows, hasPermission, handleReactivar])
 
   return (
     <div className="space-y-6 p-6">

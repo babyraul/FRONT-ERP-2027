@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import { rolController } from '../controllers/rol'
 import { moduloController } from '../controllers/modulo'
@@ -39,13 +39,8 @@ export default function RolPermisosModal({ isOpen, onClose, rol, variant = 'moda
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (isOpen && rol) {
-      loadData()
-    }
-  }, [isOpen, rol])
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (!rol?.id) return
     setLoading(true)
 
     const [resModulos, resPermisos, resAssigned] = await Promise.all([
@@ -59,7 +54,13 @@ export default function RolPermisosModal({ isOpen, onClose, rol, variant = 'moda
     if (resAssigned.success) setAssignedIds(new Set(resAssigned.data))
 
     setLoading(false)
-  }
+  }, [rol?.id])
+
+  useEffect(() => {
+    if (isOpen && rol) {
+      loadData()
+    }
+  }, [isOpen, rol, loadData])
 
   // Obtener todos los IDs de permisos descendientes de un módulo
   const getMenuPermissions = (moduloId) => {

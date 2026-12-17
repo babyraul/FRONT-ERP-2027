@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   DocumentArrowUpIcon,
   TrashIcon,
@@ -117,6 +117,13 @@ export default function CompraFormModal({
     }
   }, [isOpen])
 
+  const proveedoresRef = useRef(proveedores)
+  const tipoCambioDefaultRef = useRef(tipoCambioDefault)
+  useEffect(() => {
+    proveedoresRef.current = proveedores
+    tipoCambioDefaultRef.current = tipoCambioDefault
+  }, [proveedores, tipoCambioDefault])
+
   // Inicializar formulario según modo (Nuevo / Editar / Convertir SIRE)
   useEffect(() => {
     if (!isOpen) return
@@ -126,7 +133,7 @@ export default function CompraFormModal({
       setEsFormal(Boolean(compraEdit.es_formal))
       setTipoOrigen(compraEdit.tipo_origen || 'MANUAL')
       setSireId(compraEdit.sire_id || null)
-      const provMatchEdit = proveedores.find((p) => String(p.id) === String(compraEdit.id_proveedor))
+      const provMatchEdit = proveedoresRef.current.find((p) => String(p.id) === String(compraEdit.id_proveedor))
       setProveedorSeleccionado(
         provMatchEdit
           ? { ...provMatchEdit, isNuevo: false, source: 'local' }
@@ -196,7 +203,7 @@ export default function CompraFormModal({
     }
 
     if (sireInicial) {
-      const provMatch = proveedores.find((p) => p.ruc === sireInicial.proveedor_ruc)
+      const provMatch = proveedoresRef.current.find((p) => p.ruc === sireInicial.proveedor_ruc)
       setEsFormal(true)
       setTipoOrigen('SIRE')
       setSireId(sireInicial.id)
@@ -219,7 +226,7 @@ export default function CompraFormModal({
       setFechaEmision(String(sireInicial.fecha_emision || getFechaLimaIso()).slice(0, 10))
       setFechaVencimiento(String(sireInicial.fecha_vencimiento || sireInicial.fecha_emision || getFechaLimaIso()).slice(0, 10))
       setIdMoneda(sireInicial.moneda || 'PEN')
-      setTipoCambio(sireInicial.moneda && sireInicial.moneda !== 'PEN' ? String(tipoCambioDefault) : '1')
+      setTipoCambio(sireInicial.moneda && sireInicial.moneda !== 'PEN' ? String(tipoCambioDefaultRef.current) : '1')
       setMontoFlete('0')
       setTotalDeclarado(sireInicial.monto_total ? String(Number(sireInicial.monto_total).toFixed(2)) : '')
       setObservacion(`Conversión desde SIRE ${sireInicial.periodo || ''}`.trim())

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNotificationStore } from '../../store/useNotificationStore'
 import {
   CheckCircleIcon,
@@ -51,6 +51,13 @@ function ToastItem({ toast, onRemove }) {
   // Referencias para control de tiempo exacto y pausa
   const lastTickRef = useRef(Date.now())
 
+  const handleClose = useCallback(() => {
+    setIsClosing(true)
+    setTimeout(() => {
+      onRemove(toast.id)
+    }, 250)
+  }, [onRemove, toast.id])
+
   useEffect(() => {
     if (isPaused || isClosing) return
 
@@ -72,14 +79,7 @@ function ToastItem({ toast, onRemove }) {
     }, 40)
 
     return () => clearInterval(interval)
-  }, [isPaused, isClosing])
-
-  const handleClose = () => {
-    setIsClosing(true)
-    setTimeout(() => {
-      onRemove(toast.id)
-    }, 250)
-  }
+  }, [isPaused, isClosing, handleClose])
 
   const progressPercent = Math.max(0, Math.min(100, (remainingTime / duration) * 100))
 

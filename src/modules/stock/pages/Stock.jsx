@@ -169,29 +169,6 @@ export default function Stock() {
     setIsKardexOpen(true)
   }, [canViewKardex, almacenId])
 
-  // Abrir Kárdex específico para una presentación seleccionada
-  const handleAbrirKardexPresentacion = useCallback((pres, prod) => {
-    if (!canViewKardex) {
-      toast.error('Acceso restringido', 'No cuenta con el permiso para consultar el Kárdex de la presentación.')
-      return
-    }
-    setSelectedItem({
-      ...pres,
-      producto_id: prod.producto_id,
-      codigo: pres.codigo || prod.codigo,
-      producto_nombre: prod.producto_nombre,
-      presentacion_id: pres.presentacion_id,
-      presentacion_nombre: pres.presentacion_nombre,
-      unidad_medida_id: prod.unidad_medida_id,
-      multiplica_por: pres.multiplica_por || 1,
-      almacen_id: pres.almacen_id || almacenId || prod.almacen_id,
-      almacen_nombre: pres.almacen_nombre || prod.almacen_nombre,
-      saldo_actual: pres.saldo_actual,
-      stock_minimo: prod.stock_minimo
-    })
-    setIsKardexOpen(true)
-  }, [canViewKardex, almacenId])
-
   // Obtener todas las presentaciones del producto actualmente seleccionado en el modal
   const presentacionesDelProductoActivo = useMemo(() => {
     if (!selectedItem?.producto_id) return []
@@ -694,7 +671,7 @@ export default function Stock() {
         </div>
       )
     },
-    [canViewKardex, handleAbrirKardexPresentacion, handleAbrirKardexProducto]
+    []
   )
 
   return (

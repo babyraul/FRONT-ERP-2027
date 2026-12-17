@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
 import { empresaController } from '../controllers/empresa.js'
 import { configuracionController } from '../controllers/configuracion.js'
@@ -52,14 +52,8 @@ export default function EmpresaConfiguracionesModal({
   const [nuevoModulo, setNuevoModulo] = useState('VENTAS')
   const [nuevaDescripcion, setNuevaDescripcion] = useState('')
 
-  useEffect(() => {
-    if (isOpen && empresa) {
-      loadData()
-      setIsAdding(false)
-    }
-  }, [isOpen, empresa])
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (!empresa?.id) return
     setLoading(true)
     const [resCatalog, resAssigned] = await Promise.all([
       configuracionController.getAll(),
@@ -76,7 +70,14 @@ export default function EmpresaConfiguracionesModal({
       setAssignedIds(new Set(resAssigned.data || []))
     }
     setLoading(false)
-  }
+  }, [empresa?.id])
+
+  useEffect(() => {
+    if (isOpen && empresa) {
+      loadData()
+      setIsAdding(false)
+    }
+  }, [isOpen, empresa, loadData])
 
   // Agrupar configuraciones por módulo
   const groupedConfiguraciones = useMemo(() => {

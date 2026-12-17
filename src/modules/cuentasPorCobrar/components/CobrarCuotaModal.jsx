@@ -54,7 +54,7 @@ export default function CobrarCuotaModal({
     cuentasPorCobrarController.listarBancos().then((res) => {
       if (res.success) setBancos(res.data || [])
     })
-  }, [isOpen, detalle, canCajaTurno])
+  }, [isOpen, detalle, canCajaTurno, saldoCuota])
 
   if (!detalle) return null
 

@@ -93,6 +93,8 @@ export default function Vender() {
   const userChangedDocRef = useRef(false)
   const clienteRef = useRef(cliente)
   clienteRef.current = cliente
+  const userRef = useRef(user)
+  userRef.current = user
   const branchId = user?.active_acceso?.branch_id
 
   // Sincronizar estado cuando se navega con datos nuevos (ej. Duplicar venta desde Reporte de Ventas)
@@ -112,14 +114,14 @@ export default function Vender() {
     } else if (!userChangedDocRef.current && docDefectoConfig && tipoDocumento !== docDefectoConfig) {
       setTipoDocumento(docDefectoConfig)
     }
-  }, [location.state, docDefectoConfig, setTipoDocumento, setCliente, setPlaca, setCartItems, setPreventaId])
+  }, [location.state, docDefectoConfig, tipoDocumento, setTipoDocumento, setCliente, setPlaca, setCartItems, setPreventaId])
 
   // Cargar muestra inicial ligera de productos activos, precalentar caché de impresión y verificar turno de caja al montar
   useEffect(() => {
     let cancelled = false
     buscarProductosPos('')
-    if (user) {
-      usePrintCacheStore.getState().ensureContext(user).catch(() => {})
+    if (userRef.current) {
+      usePrintCacheStore.getState().ensureContext(userRef.current).catch(() => {})
     }
 
     const verificarCajaActiva = async () => {
@@ -182,7 +184,7 @@ export default function Vender() {
     if (nuevoTipo === 'factura' && clienteRef.current?.tipo_documento_id !== '6') {
       toast.info('Factura seleccionada', 'Recuerde ingresar o buscar un cliente con RUC (11 dígitos).')
     }
-  }, [])
+  }, [setTipoDocumento])
 
   // Helper para procesar código de balanza Magellan EAN-13 (prefijo 6663 en chars 3 a 7)
   const procesarItemBalanza = (rawItem) => {
@@ -624,7 +626,7 @@ export default function Vender() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [setTipoDocumento])
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] -m-4 sm:-m-6 overflow-hidden relative">

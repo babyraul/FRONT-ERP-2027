@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { empresaController } from '../controllers/empresa'
 import { moduloController } from '../controllers/modulo'
 import { toast } from '../../../utils/toast'
@@ -39,13 +39,8 @@ export default function EmpresaModulosModal({ isOpen, onClose, empresa, variant 
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (isOpen && empresa) {
-      loadData()
-    }
-  }, [isOpen, empresa])
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
+    if (!empresa?.id) return
     setLoading(true)
 
     const resModulos = await moduloController.getAll()
@@ -59,7 +54,13 @@ export default function EmpresaModulosModal({ isOpen, onClose, empresa, variant 
     }
 
     setLoading(false)
-  }
+  }, [empresa?.id])
+
+  useEffect(() => {
+    if (isOpen && empresa) {
+      loadData()
+    }
+  }, [isOpen, empresa, loadData])
 
   // --- LOGICA DE CASCADA ---
   const getDescendants = (moduloId, allModulos) => {

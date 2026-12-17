@@ -22,7 +22,7 @@ import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
 import { ExportExcelButton, NewButton, RefreshButton, ToolbarActionButton } from '../../../components/ui/ActionButtons.jsx'
-import { getTodayStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { usePermission } from '../../../hooks/usePermission'
 import { useRefresh } from '../../../hooks/useRefresh.js'
 import { useAuthStore } from '../../../store/useAuthStore'
@@ -260,7 +260,7 @@ export default function MovimientosAlmacen() {
     loadAll()
   }
 
-  const handlePrint = async (mov, mode = 'ticket') => {
+  const handlePrint = useCallback(async (mov, mode = 'ticket') => {
     const res = await movalmacenController.getById(mov.id)
     if (!res.success) return toast.error('Error', res.message)
     const payload = {
@@ -275,7 +275,7 @@ export default function MovimientosAlmacen() {
     }
     if (mode === 'pdf') imprimirPdfMovimiento(payload)
     else imprimirTicketMovimiento(payload)
-  }
+  }, [hasConfig, user?.active_acceso?.empresa_nombre])
 
   const canRecepcionar = hasPermission('movalmacen.aprobar') || hasPermission('movalmacen.procesar')
   const canRevertirTransito = hasPermission('movalmacen.aprobar') || hasPermission('movalmacen.eliminar')
@@ -469,7 +469,7 @@ export default function MovimientosAlmacen() {
       { accessorKey: 'tipo_pago_desc', header: 'Tipo Pago', cell: ({ row }) => row.original.tipo_pago_desc || '-' },
       { accessorKey: 'observacion', header: 'Descripción' }
     ],
-    [hasPermission, canRecepcionar, canRevertirTransito]
+    [hasPermission, canRecepcionar, canRevertirTransito, handlePrint]
   )
 
   const hasInlineModalOpen = Boolean(

@@ -11,8 +11,7 @@ const TIPO_BADGE = {
 }
 
 export default function NotificacionesBell({ className = '' }) {
-  const { user, isAuthenticated } = useAuthStore()
-  const branchId = user?.active_acceso?.branch_id
+  const { isAuthenticated } = useAuthStore()
 
   const [open, setOpen] = useState(false)
   const [noLeidas, setNoLeidas] = useState(0)
@@ -27,7 +26,7 @@ export default function NotificacionesBell({ className = '' }) {
       setNoLeidas(Number(res.data.no_leidas || 0))
       setUltimas(Array.isArray(res.data.ultimas) ? res.data.ultimas : [])
     }
-  }, [isAuthenticated, branchId])
+  }, [isAuthenticated])
 
   useEffect(() => {
     cargarResumen()

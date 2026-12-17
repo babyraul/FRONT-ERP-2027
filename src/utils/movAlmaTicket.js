@@ -68,7 +68,7 @@ export async function printTicket(detalles, movimiento, extImg = 'png') {
 }
 
 
-export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png', movAlmacenJustPrecioVenta = false, showSalePriceOnNotaEgreso = false) {
+export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png', movAlmacenJustPrecioVenta = false, _showSalePriceOnNotaEgreso = false) {
     const DetalleVentaFormateado = detalles.map(item => {
         return {
             ...item,
@@ -87,8 +87,6 @@ export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png
         format: ptPageSize
     });
 
-    const pageHeight =
-        doc.internal.pageSize.height || doc.internal.pageSize.getHeight();
     const pageWidth =
         doc.internal.pageSize.width || doc.internal.pageSize.getWidth();
 
@@ -141,8 +139,6 @@ export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png
     doc.setDrawColor(0, 0, 0);
     doc.line(4, ComprobanteSection.y + 0.5, 76, ComprobanteSection.y + 0.5);
 
-    const negritaStyle = new Style(8, "bold", 1);
-    const newLineStyle = new Style(4, "bold");
     const clienteStyle = new Style(8, "normal", 1);
     const clienteSection = new Section(
         doc,
@@ -159,7 +155,7 @@ export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png
     clienteSection.write(`TIPO DE MOVIMIENTO: ${movimiento.NomTipoMovimiento}`);
     clienteSection.write(`DOC. ASOCIADO: ${movimiento.NomTipoDocumentoSunat.toUpperCase()}`);
 
-    const nroDocumentoSunat = !!movimiento.NroDocumentoSunat ? movimiento.NroDocumentoSunat.toUpperCase() : "";
+    const nroDocumentoSunat = movimiento.NroDocumentoSunat ? movimiento.NroDocumentoSunat.toUpperCase() : "";
     clienteSection.write(`NRO. DOCUMENTO: ${nroDocumentoSunat}`);
 
     doc.setDrawColor(0, 0, 0);
@@ -262,7 +258,7 @@ export async function printNotaIngresoEgreso(detalles, movimiento, extImg = 'png
 }
 
 
-export async function printMovimientoAlmacen(detalles, movimiento, extImg = 'png', movAlmacenJustPrecioVenta = false, showSalePriceOnNotaEgreso = false) {
+export async function printMovimientoAlmacen(detalles, movimiento, extImg = 'png', movAlmacenJustPrecioVenta = false, _showSalePriceOnNotaEgreso = false) {
     const DetalleVentaFormateado = detalles.map(item => {
         return {
             ...item,
@@ -282,8 +278,6 @@ export async function printMovimientoAlmacen(detalles, movimiento, extImg = 'png
         format: ptPageSize
     });
 
-    const pageHeight =
-        doc.internal.pageSize.height || doc.internal.pageSize.getHeight();
     const pageWidth =
         doc.internal.pageSize.width || doc.internal.pageSize.getWidth();
 
@@ -336,8 +330,6 @@ export async function printMovimientoAlmacen(detalles, movimiento, extImg = 'png
     doc.setDrawColor(0, 0, 0);
     doc.line(4, ComprobanteSection.y + 0.5, 76, ComprobanteSection.y + 0.5);
 
-    const negritaStyle = new Style(8, "bold", 1);
-    const newLineStyle = new Style(4, "bold");
     const clienteStyle = new Style(8, "normal", 1);
     const clienteSection = new Section(
         doc,
@@ -354,7 +346,7 @@ export async function printMovimientoAlmacen(detalles, movimiento, extImg = 'png
     clienteSection.write(`TIPO DE MOVIMIENTO: ${movimiento.NomTipoMovimiento}`);
     clienteSection.write(`DOC. ASOCIADO: ${movimiento.NomTipoDocumentoSunat.toUpperCase()}`);
 
-    const nroDocumentoSunat = !!movimiento.NroDocumentoSunat ? movimiento.NroDocumentoSunat.toUpperCase() : "";
+    const nroDocumentoSunat = movimiento.NroDocumentoSunat ? movimiento.NroDocumentoSunat.toUpperCase() : "";
     clienteSection.write(`NRO. DOCUMENTO: ${nroDocumentoSunat}`);
 
     doc.setDrawColor(0, 0, 0);

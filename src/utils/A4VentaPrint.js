@@ -28,7 +28,7 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
   try {
     extraConf = JSON.parse(window.localStorage.getItem('extraConf'))
   } catch {
-    extraConf = null
+    // Ignorar error de parseo en localStorage
   }
   const showExtraInfo = extraConf ? extraConf.showExtraInfo : false
   const showTwoDecimals = extraConf ? extraConf.showTwoDecimals : false
@@ -55,7 +55,6 @@ export async function crearDocPdfV2(DetallesVenta, Venta, options = {}) {
     format: 'a4'
   })
 
-  const pageHeight = doc.internal.pageSize.getHeight()
   const pageWidth = doc.internal.pageSize.getWidth()
   const nombreArchivo = `${Venta.Serie || 'COMP'}-${Venta.NumeroComprobante || '00000001'}`
 

@@ -110,7 +110,7 @@ export function Bancos() {
     }
   }
 
-  const handleReactivate = async (item) => {
+  const handleReactivate = useCallback(async (item) => {
     const res = await bancoController.update(item.id, { activo: true })
     if (res.success) {
       toast.success('Cuenta bancaria reactivada correctamente')
@@ -118,7 +118,7 @@ export function Bancos() {
     } else {
       toast.error(res.message || 'Error al reactivar la cuenta bancaria')
     }
-  }
+  }, [loadBancos])
 
   const kpiItems = useMemo(() => {
     const total = bancos.length
@@ -353,7 +353,7 @@ export function Bancos() {
         enableColumnFilter: false
       }
     ],
-    []
+    [handleReactivate]
   )
 
   return (

@@ -22,7 +22,7 @@ import {
   ToolbarActionButton
 } from '../../../components/ui/ActionButtons.jsx'
 import RowActionMenu from '../../../components/ui/RowActionMenu.jsx'
-import { getTodayStr, toDateStr } from '../../../components/ui/DateRangeFilter.jsx'
+import { getTodayStr, toDateStr } from '../../../components/ui/dateRangeUtils.js'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -284,7 +284,7 @@ export default function Facturacion() {
     }
   }
 
-  const handleDuplicar = async (venta) => {
+  const handleDuplicar = useCallback(async (venta) => {
     try {
       setLoading(true)
       const res = await ventaController.getVentaById(venta.id)
@@ -324,7 +324,7 @@ export default function Facturacion() {
       setLoading(false)
       toast.error('Error al duplicar comprobante')
     }
-  }
+  }, [navigate])
 
   const handleTransmitirIndividual = useCallback(async (doc) => {
     if (inFlightDocId || sendingBulk) return
@@ -397,7 +397,7 @@ export default function Facturacion() {
     }
   }
 
-  const handleConsultarBaja = async (doc) => {
+  const handleConsultarBaja = useCallback(async (doc) => {
     const res = await facturacionController.consultarBaja(doc.id)
     if (res?.baja_cdr_url) {
       toast.success('CDR de baja recuperado', `Ticket ${res.ticket}`)
@@ -405,7 +405,7 @@ export default function Facturacion() {
     } else {
       toast.info('Ticket en proceso', res?.message || 'El CDR de baja aún no está disponible.')
     }
-  }
+  }, [loadDocumentos])
 
   const handleExportExcel = () => {
     const dataset = filteredDocumentos.length > 0 || documentosVisibles.length === 0 ? filteredDocumentos : documentosVisibles
@@ -698,7 +698,7 @@ export default function Facturacion() {
       },
       size: 220
     }
-  ], [canSeeTotalColumnVentas, canShowPaymentInfo, canComunicarBajaPerm, inFlightDocId, sendingBulk, sunatConfig, handleTransmitirIndividual])
+  ], [canSeeTotalColumnVentas, canShowPaymentInfo, canComunicarBajaPerm, inFlightDocId, sendingBulk, sunatConfig, handleTransmitirIndividual, handleConsultarBaja, handleDuplicar])
 
   const renderRespuestaSunatExpandida = useCallback(({ row }) => {
     const doc = row.original

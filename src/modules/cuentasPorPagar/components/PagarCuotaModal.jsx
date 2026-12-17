@@ -66,7 +66,7 @@ export default function PagarCuotaModal({
         if (abiertas.length === 1) setCajaChicaId(abiertas[0].id)
       }
     })
-  }, [isOpen, detalle, canCajaTurno])
+  }, [isOpen, detalle, canCajaTurno, saldoCuota])
 
   const cajasChicasOptions = useMemo(
     () =>
