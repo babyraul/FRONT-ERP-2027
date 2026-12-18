@@ -1,3 +1,5 @@
+import { formatearMoneda } from '../../utils/Operaciones.js'
+
 const TONE_CLASSES = {
   default: 'text-slate-800 dark:text-slate-100',
   teal: 'text-teal-700 dark:text-teal-400',
@@ -15,10 +17,7 @@ const GRID_CLASSES = {
 
 function formatKpiValue(value, currency) {
   if (currency && typeof value === 'number' && !Number.isNaN(value)) {
-    return value.toLocaleString('es-PE', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    })
+    return formatearMoneda(value)
   }
   return value
 }

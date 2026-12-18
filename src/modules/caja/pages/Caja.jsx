@@ -10,6 +10,7 @@ import {
 import AperturaTurnoModal from '../components/AperturaTurnoModal.jsx'
 import CierreTurnoModal from '../components/CierreTurnoModal.jsx'
 import MovimientoModal from '../components/MovimientoModal.jsx'
+import AnularMovimientoModal from '../components/AnularMovimientoModal.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
@@ -25,7 +26,7 @@ import {
   ViewRowButton
 } from '../../../components/ui/ActionButtons.jsx'
 import { imprimirTicketMovimiento } from '../../../utils/ticketPrint.js'
-import { formatearFechaHora } from '../../../utils/Operaciones.js'
+import { formatearFechaHora, formatearMoneda } from '../../../utils/Operaciones.js'
 import { useCajaTurno } from '../hooks/useCajaTurno.js'
 
 export default function Caja() {
@@ -34,7 +35,8 @@ export default function Caja() {
     puedeVerTotales,
     puedeAperturarCaja,
     puedeListarCajasAbiertas,
-    canEditar,
+    puedeAnularMovimiento,
+    puedeVerAuditoria,
     turnoActivo,
     cajasConfiguradas,
     cajasAbiertasOtros,
@@ -100,7 +102,7 @@ export default function Caja() {
                 }}
                 title="Reimprimir Ticket 80mm"
               />
-              {canEditar && m.estado !== 'ANULADO' && (
+              {puedeAnularMovimiento && m.estado !== 'ANULADO' && (
                 <DeleteRowButton
                   onClick={() => abrirModalAnular(m)}
                   title="Anular movimiento"
@@ -177,13 +179,13 @@ export default function Caja() {
           const m = row.original
           return (
             <span className={m.tipo_movimiento === 'INGRESO' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-              {m.tipo_movimiento === 'INGRESO' ? '+' : '-'} S/ {Number(m.monto_total || 0).toFixed(2)}
+              {m.tipo_movimiento === 'INGRESO' ? '+' : '-'} {formatearMoneda(m.monto_total, { withSymbol: true })}
             </span>
           )
         }
       }
     ],
-    [canEditar, turnoActivo?.identificador_caja, user, toggleVerArqueo, abrirModalAnular]
+    [puedeAnularMovimiento, turnoActivo?.identificador_caja, user, toggleVerArqueo, abrirModalAnular]
   )
 
   const ventasColumns = useMemo(
@@ -248,7 +250,7 @@ export default function Caja() {
         header: 'Total',
         headerClassName: 'text-right',
         cellClassName: 'text-right font-bold text-xs',
-        cell: ({ getValue }) => `S/ ${Number(getValue() || 0).toFixed(2)}`
+        cell: ({ getValue }) => formatearMoneda(getValue(), { withSymbol: true })
       }
     ],
     []
@@ -286,14 +288,14 @@ export default function Caja() {
         headerClassName: 'text-right',
         cellClassName: 'text-right text-xs',
         cell: ({ getValue }) =>
-          getValue() === null || getValue() === undefined ? '••••••' : `S/ ${Number(getValue()).toFixed(2)}`
+          getValue() === null || getValue() === undefined ? '••••••' : formatearMoneda(getValue(), { withSymbol: true })
       },
       {
         accessorKey: 'monto_afectado',
         header: 'Operado',
         headerClassName: 'text-right',
         cellClassName: 'text-right font-bold text-xs',
-        cell: ({ getValue }) => `S/ ${Number(getValue() || 0).toFixed(2)}`
+        cell: ({ getValue }) => formatearMoneda(getValue(), { withSymbol: true })
       },
       {
         accessorKey: 'saldo_nuevo',
@@ -301,7 +303,7 @@ export default function Caja() {
         headerClassName: 'text-right',
         cellClassName: 'text-right font-bold text-xs',
         cell: ({ getValue }) =>
-          getValue() === null || getValue() === undefined ? '••••••' : `S/ ${Number(getValue()).toFixed(2)}`
+          getValue() === null || getValue() === undefined ? '••••••' : formatearMoneda(getValue(), { withSymbol: true })
       }
     ],
     []
@@ -313,11 +315,6 @@ export default function Caja() {
     <div className="space-y-6 p-6 mx-auto">
       <PageHeader
         title="Gestión de Caja"
-        subtitle={
-          turnoActivo
-            ? `Turno Abierto: ${turnoActivo.identificador_caja} • Cajero: ${turnoActivo.usuario_nombre || user?.nombre || 'Usuario'}`
-            : 'Control de turnos, arqueos y movimientos de gaveta'
-        }
         actions={
           <div className="flex items-center gap-2">
             <RefreshButton
@@ -436,7 +433,12 @@ export default function Caja() {
                 {[
                   { id: 'movimientos', label: `Movimientos de Gaveta (${movimientosTurno.length})`, icon: ArrowTrendingUpIcon },
                   { id: 'ventas', label: `Comprobantes del Turno (${ventasTurno.length})`, icon: ShoppingBagIcon },
-                  { id: 'auditoria', label: `Auditoría (${auditoriaTurno.length})`, icon: ClipboardDocumentListIcon }
+                  ...(puedeVerAuditoria
+                    ? [{ id: 'auditoria', label: `Auditoría (${auditoriaTurno.length})`, icon: ClipboardDocumentListIcon }]
+                    : []),
+                  ...(puedeListarCajasAbiertas
+                    ? [{ id: 'cajas_abiertas', label: `Cajas Abiertas (${cajasAbiertasOtros.length})`, icon: LockOpenIcon }]
+                    : [])
                 ].map((t) => {
                   const Icon = t.icon
                   return (
@@ -478,7 +480,7 @@ export default function Caja() {
                 />
               )}
 
-              {activeTab === 'auditoria' && (
+              {activeTab === 'auditoria' && puedeVerAuditoria && (
                 <DataTable
                   data={auditoriaTurno}
                   columns={audColumns}
@@ -486,6 +488,51 @@ export default function Caja() {
                   loading={isLoading}
                   emptyMessage="Sin eventos de auditoría registrados en este turno."
                 />
+              )}
+
+              {activeTab === 'cajas_abiertas' && puedeListarCajasAbiertas && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <LockOpenIcon className="h-5 w-5 text-[#01a59c]" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Cajas Abiertas en esta Sucursal
+                      </h3>
+                    </div>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      {cajasAbiertasOtros.length} {cajasAbiertasOtros.length === 1 ? 'sesión' : 'sesiones'}
+                    </span>
+                  </div>
+
+                  {cajasAbiertasOtros.length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      No hay otras cajas abiertas en esta sucursal.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {cajasAbiertasOtros.map((sesion) => (
+                        <div
+                          key={sesion.id}
+                          className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {sesion.identificador_caja}
+                            </span>
+                            <span className="text-slate-400">•</span>
+                            <span className="text-slate-600 dark:text-slate-300">
+                              {sesion.usuario_nombre || sesion.usuario || 'Usuario'}
+                            </span>
+                          </div>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Apertura: {formatearFechaHora(sesion.fecha_apertura)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -542,51 +589,6 @@ export default function Caja() {
         </div>
       )}
 
-      {!isLoading && puedeListarCajasAbiertas && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <LockOpenIcon className="h-5 w-5 text-[#01a59c]" />
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Cajas Abiertas en esta Sucursal
-              </h3>
-            </div>
-            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              {cajasAbiertasOtros.length} {cajasAbiertasOtros.length === 1 ? 'sesión' : 'sesiones'}
-            </span>
-          </div>
-
-          {cajasAbiertasOtros.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              No hay otras cajas abiertas en esta sucursal.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {cajasAbiertasOtros.map((sesion) => (
-                <div
-                  key={sesion.id}
-                  className="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {sesion.identificador_caja}
-                    </span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-slate-600 dark:text-slate-300">
-                      {sesion.usuario_nombre || sesion.usuario || 'Usuario'}
-                    </span>
-                  </div>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Apertura: {formatearFechaHora(sesion.fecha_apertura)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       {expandedMovimientoId && (
         <Modal
           isOpen={Boolean(expandedMovimientoId)}
@@ -603,7 +605,7 @@ export default function Caja() {
             <div className="space-y-3 text-xs">
               <div className="flex justify-between font-bold text-slate-700 dark:text-slate-200">
                 <span>Subtotal registrado</span>
-                <span>S/ {Number(arqSeleccionado.subtotal || 0).toFixed(2)}</span>
+                <span>{formatearMoneda(arqSeleccionado.subtotal, { withSymbol: true })}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -623,7 +625,7 @@ export default function Caja() {
                   .map((i) => (
                     <div key={i.label} className="flex justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
                       <span>{i.label} (x{i.cant})</span>
-                      <span className="font-bold">S/ {(i.cant * i.val).toFixed(2)}</span>
+                      <span className="font-bold">{formatearMoneda(i.cant * i.val, { withSymbol: true })}</span>
                     </div>
                   ))}
               </div>
@@ -634,31 +636,16 @@ export default function Caja() {
         </Modal>
       )}
 
-      {anularTarget && (
-        <Modal
-          isOpen={Boolean(anularTarget)}
-          onClose={cerrarModalAnular}
-          variant="modal"
-          size="md"
-          title="Anular Movimiento de Gaveta"
-          confirmText="Confirmar Anulación"
-          onConfirm={handleConfirmAnular}
-          isProcessing={anulando}
-        >
-          <div className="space-y-2 text-xs">
-            <p className="text-slate-600 dark:text-slate-300">
-              Se anulará lógicamente el movimiento <strong>{anularTarget.concepto}</strong> (S/ {Number(anularTarget.monto_total || 0).toFixed(2)}) y se actualizará el saldo en gaveta.
-            </p>
-            <input
-              type="text"
-              value={motivoAnulacion}
-              onChange={(e) => setMotivoAnulacion(e.target.value)}
-              placeholder="Motivo obligatorio de anulación..."
-              className="w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none"
-            />
-          </div>
-        </Modal>
-      )}
+      <AnularMovimientoModal
+        isOpen={Boolean(anularTarget)}
+        onClose={cerrarModalAnular}
+        movimiento={anularTarget}
+        motivo={motivoAnulacion}
+        onMotivoChange={setMotivoAnulacion}
+        onConfirm={handleConfirmAnular}
+        isProcessing={anulando}
+        identificadorCaja={turnoActivo?.identificador_caja}
+      />
     </div>
   )
 }

@@ -62,9 +62,9 @@ export function RefreshButton({ loading = false, title = 'Actualizar', label, ..
   )
 }
 
-export function NewButton({ label = 'Nuevo', ...props }) {
+export function NewButton({ label = 'Nuevo', size = 'md', ...props }) {
   return (
-    <Button variant="primary" size="sm" icon={PlusIcon} {...props}>
+    <Button variant="primary" size={size} icon={PlusIcon} {...props}>
       {label}
     </Button>
   )
@@ -105,7 +105,7 @@ export function SearchButton({ loading = false, label, title = 'Buscar', classNa
     <Button
       type="button"
       variant="primary"
-      size={label ? 'sm' : 'icon'}
+      size={label ? 'md' : 'icon'}
       icon={MagnifyingGlassIcon}
       iconClassName={loading ? 'animate-spin' : ''}
       disabled={loading}

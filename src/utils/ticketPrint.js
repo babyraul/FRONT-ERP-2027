@@ -1,244 +1,370 @@
 /**
- * Utilidad para Generación e Impresión de Tickets Térmicos de 80mm
- * Cumple con especificación:
- * 1. Ticket de Movimiento de Caja (Ingreso / Egreso con copia de firma)
+ * Utilidad para Generación e Impresión de Tickets Térmicos de 80mm para el módulo de Caja
+ * usando el mismo diseño PDF térmico (jsPDF + autoTable + ClasesImpresion + printBlob)
+ * que `ticketVentaPrint.js`.
+ *
+ * 1. Ticket de Movimiento de Caja (Ingreso / Egreso con firma)
  * 2. Ticket de Cierre de Caja / Arqueo (Totales Sistema vs Físico, Diferencias y Desglose)
  */
+import { jsPDF } from 'jspdf'
+import autoTable from 'jspdf-autotable'
+import { Style, Section } from './ClasesImpresion.js'
+import printBlob from './printBlob.js'
+import {
+  formatFechaPe,
+  loadLogoByRUC,
+  fetchContextoImpresion
+} from './ventaPrintMapper.js'
+import { useAuthStore } from '../store/useAuthStore.js'
+import { toast } from './toast.js'
 
-function abrirVentanaImpresion(contenidoHtml, titulo = 'Ticket 80mm') {
-  const iframe = document.createElement('iframe')
-  iframe.style.position = 'fixed'
-  iframe.style.right = '0'
-  iframe.style.bottom = '0'
-  iframe.style.width = '0'
-  iframe.style.height = '0'
-  iframe.style.border = '0'
-  document.body.appendChild(iframe)
+async function resolverContextoEmpresa(infoEmpresa = {}) {
+  let empresaInfo = null
+  let sucursalInfo = null
 
-  const doc = iframe.contentWindow.document
-  doc.open()
-  doc.write(`
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>${titulo}</title>
-      <style>
-        @page {
-          size: 80mm auto;
-          margin: 0;
-        }
-        body {
-          font-family: 'Courier New', Courier, monospace, monospace;
-          font-size: 11px;
-          line-height: 1.25;
-          margin: 0;
-          padding: 8px 6px;
-          color: #000;
-          background: #fff;
-          width: 72mm;
-          max-width: 72mm;
-        }
-        .text-center { text-align: center; }
-        .text-right { text-align: right; }
-        .text-left { text-align: left; }
-        .font-bold { font-weight: bold; }
-        .border-t { border-top: 1px dashed #000; margin-top: 5px; padding-top: 5px; }
-        .border-b { border-bottom: 1px dashed #000; margin-bottom: 5px; padding-bottom: 5px; }
-        .divider { border-bottom: 1px dashed #000; margin: 4px 0; }
-        .table-full { width: 100%; border-collapse: collapse; }
-        .table-full td { padding: 1.5px 0; }
-        .signature-line { margin-top: 35px; border-top: 1px solid #000; text-align: center; font-size: 10px; padding-top: 3px; }
-        .copia-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; }
-      </style>
-    </head>
-    <body>
-      ${contenidoHtml}
-    </body>
-    </html>
-  `)
-  doc.close()
+  try {
+    const authUser = useAuthStore.getState().user
+    const contexto = await fetchContextoImpresion(authUser)
+    empresaInfo = contexto?.empresaInfo || null
+    sucursalInfo = contexto?.sucursalInfo || null
+  } catch {
+    // Fallback a infoEmpresa si el contexto no está disponible
+  }
 
-  iframe.contentWindow.focus()
-  setTimeout(() => {
-    iframe.contentWindow.print()
-    setTimeout(() => {
-      document.body.removeChild(iframe)
-    }, 1500)
-  }, 300)
+  return {
+    ruc: empresaInfo?.ruc || infoEmpresa.ruc || '',
+    razonSocial:
+      empresaInfo?.razon_social ||
+      empresaInfo?.nombre ||
+      infoEmpresa.razon_social ||
+      'MIFACTURAPERU',
+    direccion: empresaInfo?.direccion || infoEmpresa.direccion || '',
+    direccionSucursal: sucursalInfo?.direccion || '',
+    sucursal: sucursalInfo?.nombre || '',
+    telefonoDos: sucursalInfo?.telefono || empresaInfo?.telefono || 0,
+    telefonoTres: 0
+  }
+}
+
+async function dibujarEncabezadoTicket(doc, ctx, titulo, subtitulo, extImg = 'png') {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const logo = await loadLogoByRUC(ctx.ruc, 'logo', extImg)
+
+  let topY = 2
+  if (logo) {
+    try {
+      doc.addImage(logo, 'PNG', 25, 1, 30, 19)
+      topY = 20
+    } catch {
+      topY = 3
+    }
+  }
+
+  doc.setDrawColor(0, 0, 0)
+  doc.line(4, topY, pageWidth - 4, topY)
+
+  const empresaTittleStyle = new Style(9, 'bold', 1.15, 'center')
+  const empresaTittleSection = new Section(doc, 10, topY + 1, empresaTittleStyle, pageWidth - 20)
+
+  if (ctx.ruc) {
+    empresaTittleSection.write(ctx.ruc, empresaTittleStyle)
+  }
+  empresaTittleSection.write(String(ctx.razonSocial || 'MIFACTURAPERU').toUpperCase(), empresaTittleStyle)
+
+  const empresaDataStyle = new Style(7, 'normal', 1.15, 'center')
+  const empresaDataSection = new Section(
+    doc,
+    empresaTittleSection.x,
+    empresaTittleSection.y + 0.5,
+    empresaDataStyle,
+    empresaTittleSection.width
+  )
+  if (ctx.direccion) empresaDataSection.write(String(ctx.direccion).toUpperCase())
+  if (ctx.direccionSucursal) {
+    empresaDataSection.write(String(ctx.direccionSucursal).toUpperCase())
+  } else if (ctx.sucursal) {
+    empresaDataSection.write(String(ctx.sucursal).toUpperCase())
+  }
+  if (ctx.telefonoDos && ctx.telefonoTres) {
+    empresaDataSection.write(`TELEFONOS: ${ctx.telefonoDos} | ${ctx.telefonoTres}`)
+  } else if (ctx.telefonoDos) {
+    empresaDataSection.write(`TELEFONO: ${ctx.telefonoDos}`)
+  } else if (ctx.telefonoTres) {
+    empresaDataSection.write(`TELEFONO: ${ctx.telefonoTres}`)
+  }
+
+  const afterEmpresaY = Math.max(empresaTittleSection.y, empresaDataSection.y) + 1
+  doc.line(4, afterEmpresaY, pageWidth - 4, afterEmpresaY)
+
+  const comprobanteStyle = new Style(10, 'bold', 1.15, 'center')
+  const comprobanteSection = new Section(doc, 10, afterEmpresaY + 1, comprobanteStyle, pageWidth - 20)
+  comprobanteSection.write(String(titulo || '').toUpperCase())
+
+  const comprobanteSection2 = new Section(
+    doc,
+    10,
+    comprobanteSection.y + 0.5,
+    comprobanteStyle,
+    comprobanteSection.width
+  )
+  if (subtitulo) {
+    comprobanteSection2.write(String(subtitulo).toUpperCase())
+  }
+
+  const afterComprobanteY = (subtitulo ? comprobanteSection2.y : comprobanteSection.y) + 1
+  doc.setDrawColor(0, 0, 0)
+  doc.line(4, afterComprobanteY, pageWidth - 4, afterComprobanteY)
+
+  return afterComprobanteY
 }
 
 /**
  * 1. Imprime Ticket de Movimiento de Caja (Ingreso / Egreso)
  */
-export function imprimirTicketMovimiento(movimiento, infoEmpresa = {}) {
-  if (!movimiento) return
+export async function imprimirTicketMovimiento(movimiento, infoEmpresa = {}, options = {}) {
+  if (!movimiento) return null
+  const { doPrint = true, anchoMm = 80, extImg = 'png' } = options
 
-  const fechaHora = movimiento.created_at
-    ? new Date(movimiento.created_at).toLocaleString()
-    : new Date().toLocaleString()
-  const tipo = String(movimiento.tipo_movimiento || 'MOVIMIENTO').toUpperCase()
-  const monto = Number(movimiento.monto_total || movimiento.monto || 0).toFixed(2)
-  const concepto = movimiento.concepto || 'Sin concepto'
-  const obs = movimiento.observacion || 'Ninguna'
-  const usuario = movimiento.usuario_nombre || 'Cajero'
-  const caja = movimiento.identificador_caja || infoEmpresa.identificador_caja || 'CAJA'
+  try {
+    const ctx = await resolverContextoEmpresa(infoEmpresa)
+    const tipo = String(movimiento.tipo_movimiento || 'MOVIMIENTO').toUpperCase()
+    const monto = Number(movimiento.monto_total ?? movimiento.monto ?? 0).toFixed(2)
+    const concepto = String(movimiento.concepto || 'Sin concepto')
+    const obs = String(movimiento.observacion || '').trim()
+    const usuario = String(movimiento.usuario_nombre || 'Cajero')
+    const caja = String(movimiento.identificador_caja || infoEmpresa.identificador_caja || 'CAJA')
+    const fechaTexto = formatFechaPe(movimiento.created_at, 'DD-MM-YYYY HH:mm')
 
-  const html = `
-    <div class="text-center">
-      <div class="font-bold" style="font-size: 13px;">${infoEmpresa.razon_social || 'SISTEMA MARKET'}</div>
-      <div>RUC: ${infoEmpresa.ruc || '20000000001'}</div>
-      <div>${infoEmpresa.direccion || 'SEDE PRINCIPAL'}</div>
-      <div class="divider"></div>
-      <div class="font-bold" style="font-size: 12px;">MOVIMIENTO DE CAJA</div>
-      <div class="copia-tag">[ ${tipo} ]</div>
-    </div>
+    const extraConcepto = Math.ceil(concepto.length / 36) * 4.5
+    const extraObs = obs && obs !== 'Ninguna' ? Math.ceil(obs.length / 36) * 4.5 + 6 : 0
+    const alturaDinamica = Math.max(145, Math.ceil(135 + extraConcepto + extraObs))
 
-    <div class="divider"></div>
-    <table class="table-full">
-      <tr><td><strong>Caja:</strong></td><td class="text-right">${caja}</td></tr>
-      <tr><td><strong>Fecha:</strong></td><td class="text-right">${fechaHora}</td></tr>
-      <tr><td><strong>Usuario:</strong></td><td class="text-right">${usuario}</td></tr>
-    </table>
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [anchoMm, alturaDinamica]
+    })
+    const pageWidth = doc.internal.pageSize.getWidth()
 
-    <div class="divider"></div>
-    <table class="table-full">
-      <tr>
-        <td><strong>CONCEPTO:</strong></td>
-      </tr>
-      <tr>
-        <td colspan="2" style="padding-left: 4px;">${concepto}</td>
-      </tr>
-      ${obs && obs !== 'Ninguna' ? `
-      <tr>
-        <td><strong>OBSERVACIÓN:</strong></td>
-      </tr>
-      <tr>
-        <td colspan="2" style="padding-left: 4px; font-style: italic;">${obs}</td>
-      </tr>` : ''}
-    </table>
+    const afterHeaderY = await dibujarEncabezadoTicket(
+      doc,
+      ctx,
+      'MOVIMIENTO DE CAJA',
+      `[ ${tipo} ]`,
+      extImg
+    )
 
-    <div class="divider"></div>
-    <table class="table-full" style="font-size: 13px;">
-      <tr>
-        <td><strong>TOTAL ${tipo}:</strong></td>
-        <td class="text-right font-bold">S/ ${monto}</td>
-      </tr>
-    </table>
+    const infoStyle = new Style(8, 'normal', 1.1)
+    const boldStyle = new Style(8, 'bold', 1.1)
+    const infoSection = new Section(doc, 4, afterHeaderY + 1.5, infoStyle, pageWidth - 8)
+    infoSection.write(`CAJA - ${caja.toUpperCase()}`)
+    infoSection.write(`FECHA: ${fechaTexto}`)
+    infoSection.write(`USUARIO: ${usuario.toUpperCase()}`, boldStyle)
 
-    <div class="signature-line">
-      Firma Responsable / Cajero
-    </div>
-    <div class="text-center" style="font-size: 9px; margin-top: 8px; color: #555;">
-      Ticket de control interno de gaveta
-    </div>
-  `
+    const afterInfoY = infoSection.y + 1
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, afterInfoY, pageWidth - 4, afterInfoY)
 
-  abrirVentanaImpresion(html, `Ticket_Movimiento_${tipo}_${Date.now()}`)
+    const detalleSection = new Section(doc, 4, afterInfoY + 1.5, infoStyle, pageWidth - 8)
+    detalleSection.write('CONCEPTO:', boldStyle)
+    detalleSection.write(concepto)
+
+    if (obs && obs !== 'Ninguna') {
+      detalleSection.write('OBSERVACIÓN:', boldStyle)
+      detalleSection.write(obs)
+    }
+
+    const afterDetalleY = detalleSection.y + 1.5
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, afterDetalleY, pageWidth - 4, afterDetalleY)
+
+    const totalStyle = new Style(10, 'bold', 1.15, 'right')
+    const totalSection = new Section(doc, 4, afterDetalleY + 1.5, totalStyle, pageWidth - 8)
+    totalSection.write(`TOTAL ${tipo}:  S/ ${monto}`)
+
+    const afterTotalY = totalSection.y + 2
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, afterTotalY, pageWidth - 4, afterTotalY)
+
+    const sigY = afterTotalY + 16
+    doc.line(14, sigY, pageWidth - 14, sigY)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.text('Firma Responsable / Cajero', pageWidth / 2, sigY + 3.5, { align: 'center' })
+
+    doc.setFontSize(7)
+    doc.text('Ticket de control interno de gaveta', pageWidth / 2, sigY + 9, { align: 'center' })
+
+    if (doPrint) {
+      printBlob(doc.output('bloburl'))
+    }
+    return doc
+  } catch (err) {
+    console.error('[ticketPrint] Error generando ticket de movimiento:', err)
+    toast.error('Error al imprimir ticket', 'No se pudo generar el ticket del movimiento.')
+    return null
+  }
 }
 
 /**
  * 2. Imprime Ticket de Cierre de Caja / Arqueo (80mm)
  */
-export function imprimirTicketCierre(turno, infoEmpresa = {}) {
-  if (!turno) return
+export async function imprimirTicketCierre(turno, infoEmpresa = {}, options = {}) {
+  if (!turno) return null
+  const { doPrint = true, anchoMm = 80, extImg = 'png' } = options
 
-  const fechaApertura = turno.fecha_apertura
-    ? new Date(turno.fecha_apertura).toLocaleString()
-    : '-'
-  const fechaCierre = turno.fecha_cierre_f
-    ? new Date(turno.fecha_cierre_f).toLocaleString()
-    : new Date().toLocaleString()
-  const usuario = turno.usuario_nombre || 'Cajero'
-  const caja = turno.identificador_caja || 'CAJA'
+  try {
+    const ctx = await resolverContextoEmpresa(infoEmpresa)
+    const fechaApertura = turno.fecha_apertura
+      ? formatFechaPe(turno.fecha_apertura, 'DD-MM-YYYY HH:mm')
+      : '-'
+    const fechaCierre = formatFechaPe(turno.fecha_cierre_f, 'DD-MM-YYYY HH:mm')
+    const usuario = String(turno.usuario_nombre || 'Cajero')
+    const caja = String(turno.identificador_caja || infoEmpresa.identificador_caja || 'CAJA')
+    const montoAperturaGeneral = Number(turno.monto_apertura || 0)
 
-  const totales = Array.isArray(turno.totales) ? turno.totales : []
-  const montoAperturaGeneral = Number(turno.monto_apertura || 0)
+    const totales = Array.isArray(turno.totales) ? turno.totales : []
+    let totalSistema = 0
+    let totalDeclarado = 0
+    let totalDiferencia = 0
 
-  // Calcular sumatorias
-  let totalSistema = 0
-  let totalDeclarado = 0
-  let totalDiferencia = 0
+    const filasTabla = totales.map((t) => {
+      const sistema = Number(t.monto_sistema || 0)
+      const declarado = Number(t.monto_declarado || 0)
+      const dif = Number(t.diferencia !== undefined ? t.diferencia : (declarado - sistema))
 
-  const filasHtml = totales.map((t) => {
-    const sistema = Number(t.monto_sistema || 0)
-    const declarado = Number(t.monto_declarado || 0)
-    const dif = Number(t.diferencia !== undefined ? t.diferencia : (declarado - sistema))
+      totalSistema += sistema
+      totalDeclarado += declarado
+      totalDiferencia += dif
 
-    totalSistema += sistema
-    totalDeclarado += declarado
-    totalDiferencia += dif
+      return {
+        metodo: String(t.metodo_pago_nombre || `Método ${t.metodo_pago_id}`).toUpperCase(),
+        sistema: sistema.toFixed(2),
+        declarado: declarado.toFixed(2),
+        diferencia: `${dif >= 0 ? '+' : ''}${dif.toFixed(2)}`
+      }
+    })
 
-    const nombreMetodo = (t.metodo_pago_nombre || `Método ${t.metodo_pago_id}`).toUpperCase()
+    const obsTexto = String(turno.observacion || '').trim()
+    const alturaDinamica = Math.max(
+      175,
+      Math.ceil(165 + filasTabla.length * 7 + (obsTexto ? 14 : 0))
+    )
 
-    return `
-      <tr>
-        <td colspan="3" style="font-weight: bold; padding-top: 4px;">${nombreMetodo}</td>
-      </tr>
-      <tr style="font-size: 10px;">
-        <td style="padding-left: 6px;">Sist: S/ ${sistema.toFixed(2)}</td>
-        <td class="text-right">Decl: S/ ${declarado.toFixed(2)}</td>
-        <td class="text-right font-bold" style="color: ${dif < 0 ? '#b00' : '#000'}">Dif: ${dif >= 0 ? '+' : ''}${dif.toFixed(2)}</td>
-      </tr>
-    `
-  }).join('')
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [anchoMm, alturaDinamica]
+    })
+    const pageWidth = doc.internal.pageSize.getWidth()
+    const scale = anchoMm / 80
 
-  const html = `
-    <div class="text-center">
-      <div class="font-bold" style="font-size: 13px;">${infoEmpresa.razon_social || 'SISTEMA MARKET'}</div>
-      <div>RUC: ${infoEmpresa.ruc || '20000000001'}</div>
-      <div>${infoEmpresa.direccion || 'SEDE PRINCIPAL'}</div>
-      <div class="divider"></div>
-      <div class="font-bold" style="font-size: 12px;">CIERRE DE TURNO Y ARQUEO</div>
-      <div class="copia-tag">CAJA: ${caja}</div>
-    </div>
+    const afterHeaderY = await dibujarEncabezadoTicket(
+      doc,
+      ctx,
+      'CIERRE DE TURNO Y ARQUEO',
+      `CAJA - ${caja.toUpperCase()}`,
+      extImg
+    )
 
-    <div class="divider"></div>
-    <table class="table-full" style="font-size: 10px;">
-      <tr><td><strong>Cajero:</strong></td><td class="text-right">${usuario}</td></tr>
-      <tr><td><strong>Apertura:</strong></td><td class="text-right">${fechaApertura}</td></tr>
-      <tr><td><strong>Fondo Inicial Efectivo:</strong></td><td class="text-right font-bold">S/ ${montoAperturaGeneral.toFixed(2)}</td></tr>
-      <tr><td><strong>Cierre:</strong></td><td class="text-right">${fechaCierre}</td></tr>
-    </table>
+    const infoStyle = new Style(8, 'normal', 1.1)
+    const boldStyle = new Style(8, 'bold', 1.1)
+    const infoSection = new Section(doc, 4, afterHeaderY + 1.5, infoStyle, pageWidth - 8)
+    infoSection.write(`CAJERO: ${usuario.toUpperCase()}`)
+    infoSection.write(`APERTURA: ${fechaApertura}`)
+    infoSection.write(`CIERRE: ${fechaCierre}`)
+    infoSection.write(`FONDO INICIAL EFECTIVO: S/ ${montoAperturaGeneral.toFixed(2)}`, boldStyle)
 
-    <div class="divider"></div>
-    <div class="font-bold text-center" style="font-size: 11px;">BALANCE POR MEDIO DE PAGO</div>
-    <table class="table-full" style="margin-top: 4px;">
-      ${filasHtml || '<tr><td colspan="3" class="text-center">Sin totales registrados</td></tr>'}
-    </table>
+    const afterInfoY = infoSection.y + 1
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, afterInfoY, pageWidth - 4, afterInfoY)
 
-    <div class="divider" style="margin-top: 6px;"></div>
-    <table class="table-full font-bold" style="font-size: 11px;">
-      <tr>
-        <td>TOTAL SISTEMA:</td>
-        <td class="text-right">S/ ${totalSistema.toFixed(2)}</td>
-      </tr>
-      <tr>
-        <td>TOTAL FÍSICO DECL.:</td>
-        <td class="text-right">S/ ${totalDeclarado.toFixed(2)}</td>
-      </tr>
-      <tr style="font-size: 12px; border-top: 1px dashed #000;">
-        <td>DIFERENCIA TOTAL:</td>
-        <td class="text-right font-bold">${totalDiferencia >= 0 ? '+' : ''}S/ ${totalDiferencia.toFixed(2)}</td>
-      </tr>
-    </table>
+    const balanceTitleStyle = new Style(8.5, 'bold', 1.15, 'center')
+    const balanceTitleSection = new Section(doc, 4, afterInfoY + 1, balanceTitleStyle, pageWidth - 8)
+    balanceTitleSection.write('BALANCE POR MEDIO DE PAGO')
 
-    ${turno.observacion ? `
-    <div class="divider"></div>
-    <div style="font-size: 10px;">
-      <strong>Obs:</strong> ${turno.observacion}
-    </div>` : ''}
+    const tableStartY = balanceTitleSection.y + 0.5
+    doc.line(4, tableStartY, pageWidth - 4, tableStartY)
 
-    <div class="signature-line" style="margin-top: 40px;">
-      Firma Cajero
-    </div>
-    <div class="signature-line" style="margin-top: 30px;">
-      Firma Supervisor / Administrador
-    </div>
-    <div class="text-center" style="font-size: 9px; margin-top: 10px; color: #555;">
-      Documento no fiscal · Control de caja
-    </div>
-  `
+    if (filasTabla.length > 0) {
+      autoTable(doc, {
+        body: filasTabla,
+        bodyStyles: { fontSize: 7.5, fontStyle: 'normal', cellPadding: 1 },
+        headStyles: { fontSize: 7, fontStyle: 'bold', cellPadding: 1 },
+        startY: tableStartY + 0.5,
+        showHead: 'firstPage',
+        margin: { left: 3, right: 3 },
+        rowPageBreak: 'avoid',
+        columnStyles: {
+          metodo: { cellWidth: 27 * scale, fontSize: 7.5, fontStyle: 'bold' },
+          sistema: { cellWidth: 15 * scale, fontSize: 7.5, halign: 'right' },
+          declarado: { cellWidth: 15 * scale, fontSize: 7.5, halign: 'right' },
+          diferencia: { cellWidth: 16 * scale, fontSize: 7.5, halign: 'right', fontStyle: 'bold' }
+        },
+        styles: { overflow: 'linebreak', halign: 'left' },
+        columns: [
+          { header: 'MÉTODO', dataKey: 'metodo' },
+          { header: 'SIST.', dataKey: 'sistema' },
+          { header: 'DECL.', dataKey: 'declarado' },
+          { header: 'DIF.', dataKey: 'diferencia' }
+        ],
+        theme: 'plain'
+      })
+    }
 
-  abrirVentanaImpresion(html, `Ticket_Cierre_${caja}_${Date.now()}`)
+    const finalTableY = filasTabla.length > 0
+      ? (doc.lastAutoTable?.finalY || tableStartY + 10)
+      : tableStartY + 6
+
+    if (filasTabla.length === 0) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.text('Sin totales registrados', pageWidth / 2, tableStartY + 4, { align: 'center' })
+    }
+
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, finalTableY, pageWidth - 4, finalTableY)
+
+    const totalesStyle = new Style(9, 'bold', 1.15, 'right')
+    const totalesSection = new Section(doc, 4, finalTableY + 1.5, totalesStyle, pageWidth - 8)
+    totalesSection.write([
+      `TOTAL SISTEMA:  S/ ${totalSistema.toFixed(2)}`,
+      `TOTAL FÍSICO DECL.:  S/ ${totalDeclarado.toFixed(2)}`,
+      `DIFERENCIA TOTAL:  ${totalDiferencia >= 0 ? '+' : ''}S/ ${totalDiferencia.toFixed(2)}`
+    ])
+
+    let nextY = totalesSection.y + 1.5
+    doc.setDrawColor(0, 0, 0)
+    doc.line(4, nextY, pageWidth - 4, nextY)
+
+    if (obsTexto) {
+      const obsSection = new Section(doc, 4, nextY + 1.5, infoStyle, pageWidth - 8)
+      obsSection.write('OBSERVACIÓN:', boldStyle)
+      obsSection.write(obsTexto)
+      nextY = obsSection.y + 1.5
+      doc.line(4, nextY, pageWidth - 4, nextY)
+    }
+
+    const sig1Y = nextY + 16
+    doc.line(14, sig1Y, pageWidth - 14, sig1Y)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.text('Firma Cajero', pageWidth / 2, sig1Y + 3.5, { align: 'center' })
+
+    const sig2Y = sig1Y + 15
+    doc.line(14, sig2Y, pageWidth - 14, sig2Y)
+    doc.text('Firma Supervisor / Administrador', pageWidth / 2, sig2Y + 3.5, { align: 'center' })
+
+    doc.setFontSize(7)
+    doc.text('Documento no fiscal · Control de caja', pageWidth / 2, sig2Y + 9, { align: 'center' })
+
+    if (doPrint) {
+      printBlob(doc.output('bloburl'))
+    }
+    return doc
+  } catch (err) {
+    console.error('[ticketPrint] Error generando ticket de cierre:', err)
+    toast.error('Error al imprimir ticket', 'No se pudo generar el ticket de cierre de caja.')
+    return null
+  }
 }

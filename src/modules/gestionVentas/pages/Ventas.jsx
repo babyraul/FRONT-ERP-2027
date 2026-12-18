@@ -442,11 +442,6 @@ export default function Ventas() {
               <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
                 {row.original.modalidad_pago || (esCred ? 'Crédito' : 'Contado')}
               </span>
-              {esCred && estPago && (
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {estPago}
-                </span>
-              )}
             </div>
           )
         },
@@ -485,9 +480,9 @@ export default function Ventas() {
             const str = row.original.montos_pago
             const montos = str
               ? str
-                  .split(',')
-                  .map(m => parseFloat(m.trim()))
-                  .filter(num => !isNaN(num))
+                .split(',')
+                .map(m => parseFloat(m.trim()))
+                .filter(num => !isNaN(num))
               : [Number(row.original.total || 0)]
             return (
               <div className="flex flex-col items-center gap-0.5">

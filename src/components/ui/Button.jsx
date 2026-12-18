@@ -22,8 +22,8 @@ const VARIANTS = {
 const SIZES = {
   xs: 'p-1.5 text-[11px] gap-1 rounded-lg',
   sm: 'px-3 py-1.5 text-xs gap-1.5 rounded-xl',
-  md: 'px-3.5 py-2 text-xs gap-1.5 rounded-xl',
-  icon: 'p-2 rounded-xl'
+  md: 'h-9 px-3.5 text-xs gap-1.5 rounded-xl',
+  icon: 'h-9 w-9 p-0 rounded-xl'
 }
 
 export default function Button({

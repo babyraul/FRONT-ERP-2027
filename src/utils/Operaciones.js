@@ -215,6 +215,28 @@ export function formatearFechaHora(value, fallback = '-') {
 }
 
 /**
+ * Formatea un monto numérico al estándar monetario con separador de miles y 2 decimales (ej: 45,019.00).
+ * @param {number|string|null|undefined} value
+ * @param {{ withSymbol?: boolean, symbol?: string, fallback?: string }} options
+ * @returns {string}
+ */
+export function formatearMoneda(value, { withSymbol = false, symbol = 'S/', fallback = '0.00' } = {}) {
+  const isEmpty = value === null || value === undefined || String(value).trim() === ''
+  const num = isEmpty ? NaN : Number(value)
+
+  if (!Number.isFinite(num)) {
+    return withSymbol ? `${symbol} ${fallback}` : fallback
+  }
+
+  const formatted = num.toLocaleString('es-PE', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })
+
+  return withSymbol ? `${symbol} ${formatted}` : formatted
+}
+
+/**
  * Calcula cronograma de cuotas al crédito operando en céntimos enteros (R169).
  */
 export function calcularCronogramaCredito({ totalVisual, cantDiasCredito, cantCuotas, fechaEmision }) {
@@ -272,5 +294,6 @@ export default {
   getFechaLimaIso,
   addDaysIso,
   formatearFechaHora,
+  formatearMoneda,
   calcularCronogramaCredito
 }

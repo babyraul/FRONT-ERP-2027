@@ -1,4 +1,5 @@
 import Modal from '../../../components/ui/Modal.jsx'
+import { formatearMoneda } from '../../../utils/Operaciones.js'
 import {
   CurrencyDollarIcon,
   ShoppingBagIcon,
@@ -41,7 +42,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
           <div>
             <span className="text-slate-400 block mb-0.5">Fondo Inicial en Efectivo</span>
             <span className="font-semibold  text-slate-800 dark:text-slate-200">
-              S/ {Number(turno.monto_apertura || 0).toFixed(2)}
+              {formatearMoneda(turno.monto_apertura, { withSymbol: true })}
             </span>
           </div>
 
@@ -58,7 +59,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 bg-slate-50 dark:bg-slate-800/30 rounded-xl border border-slate-200/70 dark:border-slate-800 text-xs">
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Ventas Brutas</span>
-              <span className=" font-bold text-slate-800 dark:text-slate-200">S/ {Number(turno.resumen.total_ventas_brutas || 0).toFixed(2)}</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">{formatearMoneda(turno.resumen.total_ventas_brutas, { withSymbol: true })}</span>
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Comprobantes</span>
@@ -70,7 +71,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
             </div>
             <div>
               <span className="text-[10px] text-slate-400 block font-semibold uppercase">Ingresos / Egresos</span>
-              <span className=" font-bold text-slate-800 dark:text-slate-200">+S/ {Number(turno.resumen.total_ingresos || 0).toFixed(2)} / -S/ {Number(turno.resumen.total_egresos || 0).toFixed(2)}</span>
+              <span className=" font-bold text-slate-800 dark:text-slate-200">+{formatearMoneda(turno.resumen.total_ingresos, { withSymbol: true })} / -{formatearMoneda(turno.resumen.total_egresos, { withSymbol: true })}</span>
             </div>
           </div>
         )}
@@ -102,10 +103,10 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                           {t.metodo_pago_nombre || `Método ${t.metodo_pago_id}`}
                         </td>
                         <td className="px-3.5 py-2 text-right text-blue-600 dark:text-blue-400 font-semibold">
-                          {Number(t.monto_sistema || 0).toFixed(2)}
+                          {formatearMoneda(t.monto_sistema)}
                         </td>
                         <td className="px-3.5 py-2 text-right font-semibold">
-                          {Number(t.monto_declarado || 0).toFixed(2)}
+                          {formatearMoneda(t.monto_declarado)}
                         </td>
                         <td className={`px-3.5 py-2 text-right font-bold ${dif === 0
                             ? 'text-emerald-600 dark:text-emerald-400'
@@ -113,7 +114,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                               ? 'text-blue-600'
                               : 'text-rose-600'
                           }`}>
-                          {dif >= 0 ? `+${dif.toFixed(2)}` : dif.toFixed(2)}
+                          {dif >= 0 ? `+${formatearMoneda(dif)}` : `-${formatearMoneda(Math.abs(dif))}`}
                         </td>
                       </tr>
                     )
@@ -138,7 +139,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
               Comprobantes Emitidos ({turno.resumen_ventas?.cantidad || (turno.ventas?.length || 0)})
             </h4>
             <span className="text-xs font-bold text-slate-700 dark:text-slate-200 ">
-              Total: S/ {Number(turno.resumen_ventas?.total || 0).toFixed(2)}
+              Total: {formatearMoneda(turno.resumen_ventas?.total, { withSymbol: true })}
             </span>
           </div>
 
@@ -159,7 +160,7 @@ export default function DetalleTurnoModal({ isOpen, onClose, turno }) {
                       {v.fecha_emision ? new Date(v.fecha_emision).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                     </span>
                     <span className=" font-bold text-slate-800 dark:text-slate-200">
-                      S/ {Number(v.total_venta || 0).toFixed(2)}
+                      {formatearMoneda(v.total_venta, { withSymbol: true })}
                     </span>
                   </div>
                 </div>

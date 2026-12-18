@@ -475,8 +475,7 @@ export default function MovimientoTransferenciaModal({
                   onClick={handleAddItem}
                   label="Agregar"
                   title="Agregar producto a la transferencia"
-                  size="md"
-                  className="w-full md:w-auto h-[40px] px-4 shrink-0"
+                  className="w-full md:w-auto shrink-0"
                 />
               </div>
             )}

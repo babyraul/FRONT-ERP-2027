@@ -11,6 +11,8 @@ export function useCajaTurno() {
   const puedeVerTotales = hasPermission('caja.ver_totales_cierre')
   const puedeAperturarCaja = hasPermission('caja.aperturar_caja')
   const puedeListarCajasAbiertas = hasPermission('caja.listar_cajas_abiertas')
+  const puedeAnularMovimiento = hasPermission('caja.anular_movimiento')
+  const puedeVerAuditoria = hasPermission('caja.ver_auditoria')
   const canEditar = hasPermission('cajas.editar') || hasPermission('cajas.crear')
   const { user } = useAuthStore()
   const branchId = user?.active_acceso?.branch_id
@@ -88,7 +90,7 @@ export function useCajaTurno() {
         const [resDetalle, resMov, resAud] = await Promise.all([
           cajaController.getTurnoDetalle(turnoId),
           cajaController.getMovimientos(turnoId),
-          cajaController.getAuditoriaTurno(turnoId)
+          puedeVerAuditoria ? cajaController.getAuditoriaTurno(turnoId) : Promise.resolve({ success: true, data: [] })
         ])
         if (reqId !== requestIdRef.current) return
 
@@ -110,7 +112,7 @@ export function useCajaTurno() {
     } finally {
       if (reqId === requestIdRef.current) setLoading(false)
     }
-  }, [puedeListarCajasAbiertas])
+  }, [puedeListarCajasAbiertas, puedeVerAuditoria])
 
   useEffect(() => {
     setAperturaOpen(false)
@@ -141,10 +143,11 @@ export function useCajaTurno() {
   }, [])
 
   const abrirModalAnular = useCallback((movimiento) => {
+    if (!puedeAnularMovimiento) return
     anulacionIdemRef.current = createIdempotencyKey()
     setAnularTarget(movimiento)
     setMotivoAnulacion('')
-  }, [])
+  }, [puedeAnularMovimiento])
 
   const cerrarModalAnular = useCallback(() => {
     setAnularTarget(null)
@@ -312,6 +315,8 @@ export function useCajaTurno() {
     puedeVerTotales: puedeVerTotalesEfectivo,
     puedeAperturarCaja,
     puedeListarCajasAbiertas,
+    puedeAnularMovimiento,
+    puedeVerAuditoria,
     canEditar,
     turnoActivo,
     cajasConfiguradas,

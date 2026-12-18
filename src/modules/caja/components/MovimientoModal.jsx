@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { toast } from '../../../utils/toast.js'
+import { formatearMoneda } from '../../../utils/Operaciones.js'
 import {
   ArrowTrendingUpIcon,
-  ArrowTrendingDownIcon,
-  BanknotesIcon
+  ArrowTrendingDownIcon
 } from '@heroicons/react/24/outline'
 
 const DENOMINACIONES_BILLETES = [
@@ -92,7 +93,7 @@ export default function MovimientoModal({
 
     // Validación de saldo disponible en EGRESO para evitar montos en negativo
     if (tipoMovimiento === 'EGRESO' && totalCalculado > saldoDisponible) {
-      toast.error(`Saldo insuficiente en caja. El saldo disponible es de S/ ${saldoDisponible.toFixed(2)}, no se puede egresar S/ ${totalCalculado.toFixed(2)}.`)
+      toast.error(`Saldo insuficiente en caja. El saldo disponible es de ${formatearMoneda(saldoDisponible, { withSymbol: true })}, no se puede egresar ${formatearMoneda(totalCalculado, { withSymbol: true })}.`)
       return
     }
 
@@ -135,7 +136,7 @@ export default function MovimientoModal({
       variant={variant}
       title="Registrar Movimiento con Arqueo de Caja"
       confirmButtonId="movimiento-form"
-      confirmText={`Registrar ${tipoMovimiento === 'INGRESO' ? 'Ingreso' : 'Egreso'} (S/ ${totalCalculado.toFixed(2)})`}
+      confirmText={`Registrar ${tipoMovimiento === 'INGRESO' ? 'Ingreso' : 'Egreso'} (${formatearMoneda(totalCalculado, { withSymbol: true })})`}
       isProcessing={isProcessing}
       maxWidth="max-w-xl"
     >
@@ -170,41 +171,31 @@ export default function MovimientoModal({
         </div>
 
         {/* Panel del Monto Total Efectivo Calculado y Solo Visible */}
-        <div className={`p-4 rounded-xl border flex items-center justify-between transition-all ${tipoMovimiento === 'INGRESO'
-          ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40'
-          : 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/40'
-          }`}>
-          <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-lg ${tipoMovimiento === 'INGRESO'
-              ? 'bg-emerald-500 text-white'
-              : 'bg-rose-500 text-white'
-              }`}>
-              <BanknotesIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-100 block">
-                Total Efectivo Calculado
-              </span>
-              <span className="text-[11px] text-slate-400 dark:text-slate-300">
-                Determinado por el arqueo de billetes y monedas
-              </span>
-            </div>
-          </div>
+        <KpiSummary
+          className="py-2"
+          items={[
+            {
+              label: 'Disponible en Caja',
+              value: Number(saldoDisponible || 0),
+              currency: true,
+              tone: totalCalculado > saldoDisponible ? 'danger' : 'default',
+              sub: totalCalculado > saldoDisponible ? 'Saldo insuficiente para el egreso' : undefined
+            },
+            ...(tipoMovimiento === 'EGRESO'
+              ? [
+                {
 
-          <div className="text-right">
-            <span className={`text-2xl font-black  tracking-tight ${tipoMovimiento === 'INGRESO'
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : 'text-rose-600 dark:text-rose-400'
-              }`}>
-              {tipoMovimiento === 'INGRESO' ? '+' : '-'} S/ {totalCalculado.toFixed(2)}
-            </span>
-            {tipoMovimiento === 'EGRESO' && (
-              <span className={`block text-[11px] font-medium mt-0.5 ${totalCalculado > saldoDisponible ? 'text-red-500 font-bold' : 'text-slate-500 dark:text-slate-400'}`}>
-                Disponible en caja: S/ {Number(saldoDisponible || 0).toFixed(2)}
-              </span>
-            )}
-          </div>
-        </div>
+                  label: 'Total Efectivo Calculado',
+                  value: totalCalculado,
+                  currency: true,
+                  prefix: tipoMovimiento === 'INGRESO' ? '+ S/' : '- S/',
+                  tone: tipoMovimiento === 'INGRESO' ? 'teal' : 'danger',
+                  sub: 'Determinado por el arqueo de billetes y monedas'
+                }
+              ]
+              : [])
+          ]}
+        />
 
         {/* Desglose de Arqueo en Dos Columnas: Billetes (Izq) y Monedas (Der) */}
         <div>
@@ -225,7 +216,7 @@ export default function MovimientoModal({
                   Billetes
                 </span>
                 <span className="text-[14px] font-bold text-slate-500 dark:text-slate-100">
-                  S/ {desglose.filter(d => DENOMINACIONES_BILLETES.some(b => b.valor === d.valor)).reduce((acc, c) => acc + c.subtotal, 0).toFixed(2)}
+                  {formatearMoneda(desglose.filter(d => DENOMINACIONES_BILLETES.some(b => b.valor === d.valor)).reduce((acc, c) => acc + c.subtotal, 0), { withSymbol: true })}
                 </span>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -250,7 +241,7 @@ export default function MovimientoModal({
                       </div>
 
                       <div className="w-20 text-right font-bold text-slate-800 dark:text-slate-200 text-sm">
-                        S/ {item.subtotal.toFixed(2)}
+                        {formatearMoneda(item.subtotal, { withSymbol: true })}
                       </div>
                     </div>
                   )
@@ -265,7 +256,7 @@ export default function MovimientoModal({
                   Monedas
                 </span>
                 <span className="text-[14px] font-bold text-slate-500 dark:text-slate-100">
-                  S/ {desglose.filter(d => DENOMINACIONES_MONEDAS.some(m => m.valor === d.valor)).reduce((acc, c) => acc + c.subtotal, 0).toFixed(2)}
+                  {formatearMoneda(desglose.filter(d => DENOMINACIONES_MONEDAS.some(m => m.valor === d.valor)).reduce((acc, c) => acc + c.subtotal, 0), { withSymbol: true })}
                 </span>
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -290,7 +281,7 @@ export default function MovimientoModal({
                       </div>
 
                       <div className="w-20 text-right  font-bold text-slate-800 dark:text-slate-200 text-xs">
-                        S/ {item.subtotal.toFixed(2)}
+                        {formatearMoneda(item.subtotal, { withSymbol: true })}
                       </div>
                     </div>
                   )
