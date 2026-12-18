@@ -24,12 +24,6 @@ export default function SireFilters({
   onPeriodoChange,
   estadoFiltro,
   onEstadoChange,
-  tipoComprobante,
-  onTipoComprobanteChange,
-  moneda,
-  onMonedaChange,
-  busqueda,
-  onBusquedaChange,
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -59,7 +53,7 @@ export default function SireFilters({
                 type="button"
                 onClick={() => onEstadoChange(item.value)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${active
-                  ? 'bg-[#01a59c] text-white shadow-xs'
+                  ? 'bg-[#01a59c] text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
               >

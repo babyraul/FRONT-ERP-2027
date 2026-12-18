@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { XMarkIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
+import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { toast } from '../../../utils/toast.js'
 import { usuarioController } from '../controllers/usuario.js'
@@ -12,6 +13,8 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
   const [accesos, setAccesos] = useState([])
   const [loading, setLoading] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const [confirmRemoveId, setConfirmRemoveId] = useState(null)
+  const [removingAcceso, setRemovingAcceso] = useState(false)
 
   // Catalogs
   const [empresas, setEmpresas] = useState([])
@@ -98,11 +101,18 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
     }
   }
 
-  const handleRemove = async (accesoId) => {
-    if (!confirm('¿Quitar este acceso al usuario?')) return
-    const res = await usuarioController.deleteAcceso(user.id, accesoId)
+  const handleRemove = (accesoId) => {
+    setConfirmRemoveId(accesoId)
+  }
+
+  const confirmarRemove = async () => {
+    if (!confirmRemoveId || removingAcceso) return
+    setRemovingAcceso(true)
+    const res = await usuarioController.deleteAcceso(user.id, confirmRemoveId)
+    setRemovingAcceso(false)
     if (res.success) {
       toast.success('Eliminado', 'El acceso ha sido revocado.')
+      setConfirmRemoveId(null)
       loadAccesos()
     } else {
       toast.error('Error', res.message)
@@ -110,6 +120,7 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
   }
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -236,5 +247,17 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
 
       </div>
     </Modal>
+
+    <ModalConfirmacion
+      isOpen={Boolean(confirmRemoveId)}
+      onClose={() => !removingAcceso && setConfirmRemoveId(null)}
+      onConfirm={confirmarRemove}
+      isLoading={removingAcceso}
+      variant="danger"
+      title="Revocar acceso"
+      confirmText="Quitar acceso"
+      message="¿Quitar este acceso al usuario?"
+    />
+    </>
   )
 }

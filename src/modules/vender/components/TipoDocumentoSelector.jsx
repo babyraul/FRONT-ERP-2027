@@ -29,7 +29,7 @@ export default function TipoDocumentoSelector({ tipoDocumento, onChange, tipoDef
           >
             <span>{tipo.label}</span>
             {/* {isDefault && (
-              <span className="text-[10px]  px-1 py-0.2 rounded bg-amber-400 text-slate-900 font-extrabold uppercase shrink-0 shadow-2xs">
+              <span className="text-[10px]  px-1 py-0.2 rounded bg-amber-400 text-slate-900 font-extrabold uppercase shrink-0 shadow-sm">
                 Defecto
               </span>
             )} */}

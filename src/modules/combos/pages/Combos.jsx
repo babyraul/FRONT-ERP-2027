@@ -327,10 +327,10 @@ export default function Combos() {
               onClick={() => setEstadoFiltro(f.id)}
               className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                 ? f.id === 'inactivos'
-                  ? 'bg-rose-600 text-white shadow-xs'
+                  ? 'bg-rose-600 text-white shadow-sm'
                   : f.id === 'activos'
-                    ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm'
+                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >

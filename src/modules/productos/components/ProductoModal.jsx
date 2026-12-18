@@ -607,13 +607,13 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
       <form id="productoForm" onSubmit={handleSubmit} className="space-y-4">
 
         {/* ── NAVEGACIÓN TIPO FIXED SUB-HEADER ── */}
-        <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('producto')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'producto'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
@@ -628,7 +628,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
               type="button"
               onClick={() => setActiveTab('presentaciones')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'presentaciones'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
@@ -651,7 +651,7 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
             <button
               type="button"
               onClick={handleAddPresentacion}
-              className="px-3 py-1.5 text-xs font-bold text-white bg-[#01a59c] hover:bg-[#018e86] rounded-xl flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+              className="px-3 py-1.5 text-xs font-bold text-white bg-[#01a59c] hover:bg-[#018e86] rounded-xl flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
             >
               <PlusIcon className="h-4 w-4" />
               <span>Agregar Presentación</span>
@@ -1068,8 +1068,8 @@ export default function ProductoModal({ isOpen, onClose, producto, onSave, varia
 
                 return (
                   <div
-                    key={idx}
-                    className={`p-4 bg-white dark:bg-slate-900 rounded-xl border shadow-2xs space-y-3 transition-colors ${hasPresError
+                    key={pres.id || `${pres.nombre || 'pres'}-${pres.multiplica_por || 1}-${idx}`}
+                    className={`p-4 bg-white dark:bg-slate-900 rounded-xl border shadow-sm space-y-3 transition-colors ${hasPresError
                       ? 'border-red-300 dark:border-red-800/80 bg-red-50/10'
                       : 'border-slate-200 dark:border-slate-800'
                       }`}

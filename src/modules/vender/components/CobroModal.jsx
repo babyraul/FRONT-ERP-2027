@@ -142,7 +142,7 @@ export default function CobroModal({
                       boxShadow: isSelected ? `0 0 0 1px ${color}` : undefined
                     }}
                     className={`p-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${isSelected
-                        ? 'bg-slate-50 dark:bg-slate-800 shadow-xs'
+                        ? 'bg-slate-50 dark:bg-slate-800 shadow-sm'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                   >

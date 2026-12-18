@@ -5,9 +5,6 @@ import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import { toast } from '../../../utils/toast.js'
 
-const inputCls =
-  'w-full px-3 py-2 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none'
-
 export default function RecepcionCompraModal({
   isOpen,
   onClose,
@@ -135,7 +132,7 @@ export default function RecepcionCompraModal({
           />
         </div>
 
-        <div className="table-container max-h-72 overflow-auto">
+        <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md max-h-72 overflow-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="table-thead">
               <tr>
@@ -181,7 +178,7 @@ export default function RecepcionCompraModal({
                           step="0.01"
                           value={cantidades[d.id] ?? ''}
                           onChange={(e) => setCantidades((prev) => ({ ...prev, [d.id]: e.target.value }))}
-                          className={`${inputCls} text-right  py-1.5`}
+                          className="input-field px-2.5 py-1.5 text-xs text-right"
                         />
                       </td>
                     </tr>
@@ -215,7 +212,7 @@ export default function RecepcionCompraModal({
             type="text"
             value={observacion}
             onChange={(e) => setObservacion(e.target.value)}
-            className={inputCls}
+            className="input-field"
             placeholder="Detalle de guía o recepción física..."
           />
         </div>

@@ -154,7 +154,7 @@ export default function ResumenProductosTabla({
                       <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-100" title={item.nombre_completo}>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {item.es_combo && (
-                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-2xs">
+                            <span className="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-sm">
                               COMBO
                             </span>
                           )}

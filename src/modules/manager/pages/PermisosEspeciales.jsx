@@ -458,7 +458,7 @@ export default function PermisosEspeciales() {
                 type="button"
                 onClick={() => setTipoFiltro(tab.id)}
                 className={`flex-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${tipoFiltro === tab.id
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                   }`}
               >

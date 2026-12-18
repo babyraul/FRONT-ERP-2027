@@ -200,7 +200,7 @@ export default function CarritoList({
             return (
               <div
                 key={item.uniqueId}
-                className={`dark:bg-slate-800/90 rounded-bl-xl border-b-2 border-l-2 p-2 shadow-xs transition-all ${esBajoCosto
+                className={`dark:bg-slate-800/90 rounded-bl-xl border-b-2 border-l-2 p-2 shadow-sm transition-all ${esBajoCosto
                   ? 'border-red-500 bg-red-50/20 dark:bg-red-950/20'
                   : 'dark:border-slate-700/80 hover:border-[#01a59c]/50'
                   }`}
@@ -219,7 +219,7 @@ export default function CarritoList({
                       <button
                         type="button"
                         onClick={() => toggleDesgloseCombo(item)}
-                        className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white shadow-2xs uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer select-none"
+                        className="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white shadow-sm uppercase tracking-wider flex items-center gap-1 transition-colors cursor-pointer select-none"
                         title={expandedCombos[item.uniqueId] ? 'Ocultar composición del combo' : 'Ver productos que componen este combo'}
                       >
                         <CubeIcon className="h-3 w-3" />
@@ -251,12 +251,12 @@ export default function CarritoList({
 
                     {/* Badge de Stock Sin Comprobante / No Facturable */}
                     {(item.tipo_stock_id === '2' || item.tipo_stock_id === 'SIN_COMPROBANTE' || item.tipo_stock_id === 'PENDIENTE') && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500 text-white shadow-xs">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-500 text-white shadow-sm">
                         SIN COMPROBANTE
                       </span>
                     )}
                     {item.es_facturable === false && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#01a59c] text-white shadow-xs">
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#01a59c] text-white shadow-sm">
                         NO FACTURABLE
                       </span>
                     )}
@@ -344,7 +344,7 @@ export default function CarritoList({
                   <button
                     type="button"
                     onClick={() => onRemoveItem(item.uniqueId)}
-                    className="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center transition-colors shadow-xs shrink-0 cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold flex items-center justify-center transition-colors shadow-sm shrink-0 cursor-pointer"
                     title="Eliminar del carrito"
                   >
                     <TrashIcon className="h-3.5 w-3.5" strokeWidth={4} />

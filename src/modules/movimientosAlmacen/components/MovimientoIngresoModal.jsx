@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CubeIcon,
-  DocumentTextIcon,
-  PlusIcon
+  DocumentTextIcon
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
+import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { ActionCell, DeleteRowButton, NewButton } from '../../../components/ui/ActionButtons.jsx'
 import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { usePermission } from '../../../hooks/usePermission'
@@ -21,11 +21,6 @@ const DOCS_INGRESO = [
   { id: '52', label: 'Nota de Ingreso', typeTotal: true },
   { id: '09', label: 'Guía de Remisión - Remitente', typeTotal: false }
 ]
-
-const fieldCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all text-sm font-medium dark:text-white placeholder:text-slate-400'
-
-const labelCls = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 export default function MovimientoIngresoModal({
   isOpen,
@@ -315,9 +310,6 @@ export default function MovimientoIngresoModal({
     (activeTab === 'cabecera' && Boolean(currentId)) ||
     (activeTab === 'items' && items.length === 0)
 
-  const inputCellCls =
-    'w-24 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-right outline-none focus:ring-1 focus:ring-[#01a59c]'
-
   return (
     <>
       <Modal
@@ -338,13 +330,13 @@ export default function MovimientoIngresoModal({
       >
         <div className="space-y-4">
           {/* ── NAVEGACIÓN TIPO STICKY SUB-HEADER (Estándar ProductoModal) ── */}
-          <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('cabecera')}
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'cabecera'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
               >
@@ -359,7 +351,7 @@ export default function MovimientoIngresoModal({
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${!currentId
                   ? 'text-slate-400 cursor-not-allowed'
                   : activeTab === 'items'
-                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs cursor-pointer'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm cursor-pointer'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
                   }`}
               >
@@ -392,26 +384,26 @@ export default function MovimientoIngresoModal({
                 </div>
                 {!currentId && (
                   <div className="md:col-span-2">
-                    <button
-                      type="button"
+                    <NewButton
                       onClick={() => setShowProveedorModal(true)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-[#01a59c] dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-white text-xs font-bold flex items-center justify-center gap-1 hover:bg-teal-100 transition-colors cursor-pointer"
-                    >
-                      <PlusIcon className="h-4 w-4" /> Nuevo
-                    </button>
+                      label="Nuevo"
+                      size="md"
+                      className="w-full h-[40px] justify-center"
+                      title="Registrar nuevo proveedor"
+                    />
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Fecha Movimiento *</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Movimiento *</label>
                   <input
                     type="date"
                     disabled={Boolean(currentId)}
                     value={form.fecha_movimiento}
                     onChange={(e) => setForm((p) => ({ ...p, fecha_movimiento: e.target.value }))}
-                    className={fieldCls}
+                    className="input-field"
                   />
                 </div>
                 <div>
@@ -429,30 +421,30 @@ export default function MovimientoIngresoModal({
               {!esNotaIngreso && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className={labelCls}>Serie *</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Serie *</label>
                     <input
                       type="text"
                       disabled={Boolean(currentId)}
                       value={form.serie}
                       onChange={(e) => setForm((p) => ({ ...p, serie: e.target.value.toUpperCase() }))}
                       placeholder="Ej. F001"
-                      className={`${fieldCls} uppercase`}
+                      className="input-field uppercase"
                     />
                   </div>
                   <div>
-                    <label className={labelCls}>Nro. Documento *</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Nro. Documento *</label>
                     <input
                       type="text"
                       disabled={Boolean(currentId)}
                       value={form.correlativo}
                       onChange={(e) => setForm((p) => ({ ...p, correlativo: e.target.value.replace(/\D/g, '') }))}
                       placeholder="Ej. 000123"
-                      className={fieldCls}
+                      className="input-field"
                     />
                   </div>
                   {mostrarTotal && (
                     <div>
-                      <label className={labelCls}>Total Referencial (opcional)</label>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Total Referencial (opcional)</label>
                       <input
                         type="number"
                         step="0.01"
@@ -460,7 +452,7 @@ export default function MovimientoIngresoModal({
                         value={form.total}
                         onChange={(e) => setForm((p) => ({ ...p, total: e.target.value }))}
                         placeholder="0.00"
-                        className={`${fieldCls} text-right`}
+                        className="input-field text-right"
                       />
                     </div>
                   )}
@@ -497,13 +489,13 @@ export default function MovimientoIngresoModal({
               </div>
 
               <div>
-                <label className={labelCls}>Glosa / Observaciones</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Glosa / Observaciones</label>
                 <textarea
                   rows={2}
                   disabled={Boolean(currentId)}
                   value={form.observacion}
                   onChange={(e) => setForm((p) => ({ ...p, observacion: e.target.value }))}
-                  className={fieldCls}
+                  className="input-field"
                 />
               </div>
             </div>
@@ -512,32 +504,34 @@ export default function MovimientoIngresoModal({
           ) : (
             <div className="space-y-4 animate-in fade-in duration-150">
               {mostrarTotal && (
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs items-center">
-                  <div>
-                    <span className="text-slate-500 block font-semibold">Base de cálculo</span>
-                    <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-[#01a59c] dark:bg-teal-950/40 dark:text-teal-300">
-                      {soloPrecioVenta ? 'Precio Venta' : 'Precio Costo'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block font-semibold">Total Referencial</span>
-                    <span className="text-base font-black text-slate-800 dark:text-white">S/ {Number(movimiento?.total || 0).toFixed(2)}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block font-semibold">Total Calculado</span>
-                    <span className="text-base font-black text-[#01a59c]">S/ {totalActual.toFixed(2)}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block font-semibold">Diferencia (Informativa)</span>
-                    <span className={`text-base font-black ${Math.abs(diferencia) > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                      S/ {diferencia.toFixed(2)}
-                    </span>
-                  </div>
-                </div>
+                <KpiSummary
+                  items={[
+                    {
+                      label: 'Base de cálculo',
+                      value: soloPrecioVenta ? 'Precio Venta' : 'Precio Costo',
+                      tone: 'teal'
+                    },
+                    {
+                      label: 'Total Referencial',
+                      value: `S/ ${Number(movimiento?.total || 0).toFixed(2)}`,
+                      tone: 'default'
+                    },
+                    {
+                      label: 'Total Calculado',
+                      value: `S/ ${totalActual.toFixed(2)}`,
+                      tone: 'teal'
+                    },
+                    {
+                      label: 'Diferencia (Informativa)',
+                      value: `S/ ${diferencia.toFixed(2)}`,
+                      tone: Math.abs(diferencia) > 0 ? 'danger' : 'default'
+                    }
+                  ]}
+                />
               )}
 
               {!readOnly && (
-                <div className="flex flex-col md:flex-row gap-3 items-end p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <div className="flex flex-col md:flex-row gap-3 items-end">
                   <div className="flex-1 w-full">
                     <SearchableSelect
                       label="Buscar Producto / Presentación"
@@ -557,7 +551,7 @@ export default function MovimientoIngresoModal({
                     />
                   </div>
                   <div className="w-full md:w-28">
-                    <label className={labelCls}>Cantidad *</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Cantidad *</label>
                     <input
                       type="number"
                       min="0.01"
@@ -570,14 +564,20 @@ export default function MovimientoIngresoModal({
                           handleAddItem()
                         }
                       }}
-                      className={`${fieldCls} text-right`}
+                      className="input-field text-right"
                     />
                   </div>
-                  <NewButton onClick={handleAddItem} label="Agregar" title="Agregar producto al ingreso" />
+                  <NewButton
+                    onClick={handleAddItem}
+                    label="Agregar"
+                    size="md"
+                    className="h-[40px] px-4 shrink-0"
+                    title="Agregar producto al ingreso"
+                  />
                 </div>
               )}
 
-              <div className="table-container max-h-[45vh] overflow-auto">
+              <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md max-h-[45vh] overflow-auto">
                 <table className="w-full text-xs">
                   <thead className="table-thead">
                     <tr>
@@ -634,7 +634,7 @@ export default function MovimientoIngresoModal({
                                 onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
                                 onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                className={inputCellCls}
+                                className="input-field w-24 px-2 py-1 text-xs text-right"
                               />
                             </td>
                             <td className="px-3 py-2.5">
@@ -652,9 +652,9 @@ export default function MovimientoIngresoModal({
                                       onChange={(e) => handleChangeItem(item.id, 'codigo_lote', e.target.value.toUpperCase())}
                                       onBlur={(e) => handleCommitItem(item.id, 'codigo_lote', e.target.value)}
                                       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                      className={`w-28 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 uppercase ${requiereLote && !String(item.codigo_lote || '').trim()
+                                      className={`input-field w-28 px-2 py-1 text-xs uppercase ${requiereLote && !String(item.codigo_lote || '').trim()
                                           ? 'border-amber-400 dark:border-amber-600'
-                                          : 'border-slate-200 dark:border-slate-700'
+                                          : ''
                                         }`}
                                     />
                                     {item.producto_maneja_series && (
@@ -674,9 +674,9 @@ export default function MovimientoIngresoModal({
                                 value={item.fecha_vencimiento ? String(item.fecha_vencimiento).slice(0, 10) : ''}
                                 onChange={(e) => handleChangeItem(item.id, 'fecha_vencimiento', e.target.value)}
                                 onBlur={(e) => handleCommitItem(item.id, 'fecha_vencimiento', e.target.value)}
-                                className={`w-34 px-2 py-1 text-xs rounded-lg border bg-white/80 dark:bg-slate-900/80 ${(movimiento?.abastecimiento || item.producto_maneja_lotes) && !item.fecha_vencimiento
+                                className={`input-field w-36 px-2 py-1 text-xs ${(movimiento?.abastecimiento || item.producto_maneja_lotes) && !item.fecha_vencimiento
                                     ? 'border-amber-400 dark:border-amber-600'
-                                    : 'border-slate-200 dark:border-slate-700'
+                                    : ''
                                   }`}
                               />
                             </td>
@@ -691,7 +691,7 @@ export default function MovimientoIngresoModal({
                                 onChange={(e) => handleChangeItem(item.id, 'precio_costo', e.target.value)}
                                 onBlur={(e) => handleCommitItem(item.id, 'precio_costo', e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                className={inputCellCls}
+                                className="input-field w-24 px-2 py-1 text-xs text-right"
                               />
                             </td>
                             <td className="px-3 py-2.5 text-right">
@@ -704,7 +704,7 @@ export default function MovimientoIngresoModal({
                                 onChange={(e) => handleChangeItem(item.id, 'precio_venta', e.target.value)}
                                 onBlur={(e) => handleCommitItem(item.id, 'precio_venta', e.target.value)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                className={inputCellCls}
+                                className="input-field w-24 px-2 py-1 text-xs text-right"
                               />
                             </td>
                             <td className="px-3 py-2.5 text-right font-bold text-slate-800 dark:text-white">{esBonif ? '-' : totalLinea.toFixed(2)}</td>

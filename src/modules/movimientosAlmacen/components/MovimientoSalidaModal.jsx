@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CubeIcon,
-  DocumentTextIcon,
-  PlusIcon
+  DocumentTextIcon
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -13,11 +12,6 @@ import api from '../../../utils/api'
 import { proveedorController } from '../../proveedores/controllers/proveedor'
 import ProveedorModal from '../../proveedores/components/ProveedorModal.jsx'
 import { movalmacenController } from '../controllers/movalmacen'
-
-const fieldCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all text-sm font-medium dark:text-white placeholder:text-slate-400'
-
-const labelCls = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
 
 export default function MovimientoSalidaModal({
   isOpen,
@@ -258,13 +252,13 @@ export default function MovimientoSalidaModal({
       >
         <div className="space-y-4">
           {/* ── NAVEGACIÓN TIPO STICKY SUB-HEADER (Estándar ProductoModal) ── */}
-          <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="sticky -top-6 -mx-6 px-6 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
               <button
                 type="button"
                 onClick={() => setActiveTab('cabecera')}
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'cabecera'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
               >
@@ -279,7 +273,7 @@ export default function MovimientoSalidaModal({
                 className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${!currentId
                   ? 'text-slate-400 cursor-not-allowed'
                   : activeTab === 'items'
-                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs cursor-pointer'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm cursor-pointer'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
                   }`}
               >
@@ -312,35 +306,35 @@ export default function MovimientoSalidaModal({
                 </div>
                 {!currentId && (
                   <div className="md:col-span-2">
-                    <button
-                      type="button"
+                    <NewButton
                       onClick={() => setShowProveedorModal(true)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-[#01a59c] text-xs font-bold flex items-center justify-center gap-1 hover:bg-teal-100 transition-colors cursor-pointer"
-                    >
-                      <PlusIcon className="h-4 w-4" /> Nuevo
-                    </button>
+                      label="Nuevo"
+                      size="md"
+                      className="w-full h-[40px] justify-center"
+                      title="Registrar nuevo proveedor"
+                    />
                   </div>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className={labelCls}>Fecha Movimiento *</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Movimiento *</label>
                   <input
                     type="date"
                     disabled={Boolean(currentId)}
                     value={form.fecha_movimiento}
                     onChange={(e) => setForm((p) => ({ ...p, fecha_movimiento: e.target.value }))}
-                    className={fieldCls}
+                    className="input-field"
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Documento Asociado</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Documento Asociado</label>
                   <input
                     type="text"
                     disabled
                     value="Nota de Egreso (53)"
-                    className={`${fieldCls} opacity-75 cursor-not-allowed`}
+                    className="input-field"
                   />
                 </div>
                 <div>
@@ -359,13 +353,13 @@ export default function MovimientoSalidaModal({
               </div>
 
               <div>
-                <label className={labelCls}>Glosa / Observaciones</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Glosa / Observaciones</label>
                 <textarea
                   rows={2}
                   disabled={Boolean(currentId)}
                   value={form.observacion}
                   onChange={(e) => setForm((p) => ({ ...p, observacion: e.target.value }))}
-                  className={fieldCls}
+                  className="input-field"
                 />
               </div>
             </div>
@@ -374,7 +368,7 @@ export default function MovimientoSalidaModal({
           ) : (
             <div className="space-y-4 animate-in fade-in duration-150">
               {!readOnly && (
-                <div className="flex flex-col md:flex-row gap-3 items-end p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <div className="flex flex-col md:flex-row gap-3 items-end">
                   <div className="flex-1 w-full">
                     <SearchableSelect
                       label="Buscar Producto / Presentación"
@@ -394,7 +388,7 @@ export default function MovimientoSalidaModal({
                     />
                   </div>
                   <div className="w-full md:w-28">
-                    <label className={labelCls}>Cantidad *</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Cantidad *</label>
                     <input
                       type="number"
                       min="0.01"
@@ -407,10 +401,16 @@ export default function MovimientoSalidaModal({
                           handleAddItem()
                         }
                       }}
-                      className={`${fieldCls} text-right`}
+                      className="input-field text-right"
                     />
                   </div>
-                  <NewButton onClick={handleAddItem} label="Agregar" title="Agregar producto a la salida" />
+                  <NewButton
+                    onClick={handleAddItem}
+                    label="Agregar"
+                    size="md"
+                    className="h-[40px] px-4 shrink-0"
+                    title="Agregar producto a la salida"
+                  />
                 </div>
               )}
 
@@ -421,7 +421,7 @@ export default function MovimientoSalidaModal({
                 const hoyIso = new Date().toLocaleDateString('en-CA')
 
                 return (
-                  <div className="table-container max-h-[45vh] overflow-auto">
+                  <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md max-h-[45vh] overflow-auto">
                     <table className="w-full text-xs">
                       <thead className="table-thead">
                         <tr>
@@ -505,17 +505,17 @@ export default function MovimientoSalidaModal({
                                   {stockActual.toFixed(2)}
                                 </td>
                                 <td className="px-3 py-2.5 text-right">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="0.01"
-                                    disabled={readOnly}
-                                    value={item.cantidad ?? ''}
-                                    onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
-                                    onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-                                    className="w-24 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-right"
-                                  />
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      step="0.01"
+                                      disabled={readOnly}
+                                      value={item.cantidad ?? ''}
+                                      onChange={(e) => handleChangeItem(item.id, 'cantidad', e.target.value)}
+                                      onBlur={(e) => handleCommitItem(item.id, 'cantidad', e.target.value)}
+                                      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                                      className="input-field w-24 px-2 py-1 text-xs text-right"
+                                    />
                                 </td>
                                 <td
                                   className={`px-3 py-2.5 text-right font-bold ${cantRestante >= 0

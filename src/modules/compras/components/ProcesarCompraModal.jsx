@@ -14,9 +14,6 @@ import { calcularCronogramaCredito, getFechaLimaIso } from '../../../utils/Opera
 import { usePermission } from '../../../hooks/usePermission.js'
 import { toast } from '../../../utils/toast.js'
 
-const inputCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none transition-all'
-
 export default function ProcesarCompraModal({
   isOpen,
   onClose,
@@ -324,7 +321,7 @@ export default function ProcesarCompraModal({
                     min="1"
                     value={cantCuotas}
                     onChange={(e) => setCantCuotas(e.target.value)}
-                    className={inputCls}
+                    className="input-field"
                   />
                 </div>
                 <div>
@@ -336,7 +333,7 @@ export default function ProcesarCompraModal({
                     min="1"
                     value={cantDias}
                     onChange={(e) => setCantDias(e.target.value)}
-                    className={inputCls}
+                    className="input-field"
                   />
                 </div>
               </div>
@@ -383,14 +380,14 @@ export default function ProcesarCompraModal({
                         placeholder="Banco (ej. BCP)"
                         value={nuevoBancoNombre}
                         onChange={(e) => setNuevoBancoNombre(e.target.value)}
-                        className={inputCls}
+                        className="input-field"
                       />
                       <input
                         type="text"
                         placeholder="Número de cuenta"
                         value={nuevoBancoCuenta}
                         onChange={(e) => setNuevoBancoCuenta(e.target.value)}
-                        className={inputCls}
+                        className="input-field"
                       />
                     </div>
                   )}
@@ -402,7 +399,7 @@ export default function ProcesarCompraModal({
                       type="text"
                       value={numeroOperacion}
                       onChange={(e) => setNumeroOperacion(e.target.value)}
-                      className={inputCls}
+                      className="input-field"
                       placeholder="Ej: OP-994821"
                     />
                   </div>
@@ -434,7 +431,7 @@ export default function ProcesarCompraModal({
               type="text"
               value={observacion}
               onChange={(e) => setObservacion(e.target.value)}
-              className={inputCls}
+              className="input-field"
               placeholder="Nota opcional del pago o aprobación..."
             />
           </div>

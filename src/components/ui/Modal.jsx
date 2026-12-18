@@ -133,7 +133,7 @@ export default function Modal({
   // VARIANTE MODAL CENTRADO (Portal a document.body para evitar quedar atrapado en contenedores con transform/overflow)
   return createPortal(
     <div
-      className={`fixed inset-0 z-[100] transition-colors duration-300 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      className={`fixed inset-0 z-[100] transition-colors duration-300 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       onClick={(e) => {
         // Cierra si se hace clic en el backdrop directamente
         if (e.target === e.currentTarget) {
@@ -181,7 +181,7 @@ export default function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 dark:bg-red-600/90 dark:hover:bg-red-600 rounded-lg transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 dark:focus:ring-offset-slate-900 cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 active:bg-red-800 dark:bg-red-600/90 dark:hover:bg-red-600 rounded-lg transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1 dark:focus:ring-offset-slate-900 cursor-pointer"
             >
               {cancelText}
             </button>

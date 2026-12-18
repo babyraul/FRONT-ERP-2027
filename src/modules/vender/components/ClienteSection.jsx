@@ -150,7 +150,7 @@ export default function ClienteSection({
             maxLength={15}
             value={placa || ''}
             onChange={(e) => setPlaca && setPlaca(e.target.value.toUpperCase())}
-            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs  font-bold uppercase text-slate-800 dark:text-white outline-none focus:ring-1 focus:ring-[#01a59c] placeholder-slate-400 placeholder:normal-case shadow-2xs"
+            className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs  font-bold uppercase text-slate-800 dark:text-white outline-none focus:ring-1 focus:ring-[#01a59c] placeholder-slate-400 placeholder:normal-case shadow-sm"
             title="Alias o Placa del cliente para la venta"
           />
         </div>

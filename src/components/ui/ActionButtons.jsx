@@ -19,11 +19,11 @@ import Button from './Button.jsx'
 export function ExportExcelButton({ label = 'Excel', title = 'Exportar a Excel', className = '', ...props }) {
   return (
     <Button
-      variant="secondary"
+      variant="excel"
       icon={TableCellsIcon}
       iconClassName="text-white"
       title={title}
-      className={`!bg-emerald-600 hover:!bg-emerald-700 dark:!bg-emerald-600 dark:hover:!bg-emerald-700 !border-transparent text-white shadow-2xs ${className}`}
+      className={className}
       {...props}
     >
       {label}
@@ -34,11 +34,11 @@ export function ExportExcelButton({ label = 'Excel', title = 'Exportar a Excel',
 export function ExportPdfButton({ label = 'PDF', title = 'Exportar a PDF', className = '', ...props }) {
   return (
     <Button
-      variant="danger"
+      variant="pdf"
       icon={DocumentArrowDownIcon}
       iconClassName="text-white"
       title={title}
-      className={`!bg-[#d32f2f] hover:!bg-[#b71c1c] dark:!bg-[#c62828] dark:hover:!bg-[#b71c1c] text-white shadow-2xs ${className}`}
+      className={className}
       {...props}
     >
       {label}

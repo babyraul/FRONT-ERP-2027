@@ -4,9 +4,6 @@ import { comprasController } from '../controllers/comprasController.js'
 import { calcularTotalesVenta, getFechaLimaIso } from '../../../utils/Operaciones.js'
 import { toast } from '../../../utils/toast.js'
 
-const inputCls =
-  'w-full px-3 py-2 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none'
-
 export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSuccess }) {
   const [serie, setSerie] = useState('')
   const [correlativo, setCorrelativo] = useState('')
@@ -123,7 +120,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
               type="text"
               value={serie}
               onChange={(e) => setSerie(e.target.value.toUpperCase())}
-              className={inputCls}
+              className="input-field"
               placeholder="FC01"
             />
           </div>
@@ -133,7 +130,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
               type="text"
               value={correlativo}
               onChange={(e) => setCorrelativo(e.target.value)}
-              className={inputCls}
+              className="input-field"
               placeholder="0000123"
             />
           </div>
@@ -143,12 +140,12 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
               type="date"
               value={fechaEmision}
               onChange={(e) => setFechaEmision(e.target.value)}
-              className={inputCls}
+              className="input-field"
             />
           </div>
         </div>
 
-        <div className="table-container max-h-64 overflow-auto">
+        <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md max-h-64 overflow-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead className="table-thead">
               <tr>
@@ -190,7 +187,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
                           prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
                         )
                       }
-                      className={`${inputCls} text-right  py-1`}
+                      className="input-field px-2 py-1 text-xs text-right"
                     />
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -205,7 +202,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
                           prev.map((row, i) => (i === idx ? { ...row, precio_unitario: e.target.value } : row))
                         )
                       }
-                      className={`${inputCls} text-right  py-1`}
+                      className="input-field px-2 py-1 text-xs text-right"
                     />
                   </td>
                   <td className="px-3 py-2 text-right  font-bold">
@@ -240,7 +237,7 @@ export default function NotaCreditoCompraModal({ isOpen, onClose, compra, onSucc
             type="text"
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
-            className={inputCls}
+            className="input-field"
             placeholder="Ej: Devolución parcial de mercadería o descuento por pronto pago"
           />
         </div>

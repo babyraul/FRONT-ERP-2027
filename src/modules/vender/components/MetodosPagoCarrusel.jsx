@@ -98,7 +98,7 @@ export default function MetodosPagoCarrusel({
                     ? 'scale-105 shadow-md font-bold'
                     : estaBloqueado
                     ? 'opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-900/50'
-                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:scale-102 hover:shadow-xs'
+                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:scale-102 hover:shadow-sm'
                 }`}
                 title={tooltipMsg}
               >
@@ -107,7 +107,7 @@ export default function MetodosPagoCarrusel({
                     src={m.imagen_url}
                     alt={m.nombre}
                     onError={() => setImgErrors((prev) => ({ ...prev, [m.id]: true }))}
-                    className="h-8 w-8 object-contain mb-1 shrink-0 drop-shadow-2xs"
+                    className="h-8 w-8 object-contain mb-1 shrink-0 drop-shadow-sm"
                   />
                 ) : (
                   <CreditCardIcon

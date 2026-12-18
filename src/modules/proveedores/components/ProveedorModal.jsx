@@ -13,14 +13,6 @@ import Modal from '../../../components/ui/Modal.jsx'
 import api from '../../../utils/api'
 import { toast } from '../../../utils/toast'
 
-const labelCls = 'block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1'
-const inputBaseCls =
-  'w-full px-3.5 py-2.5 border-2 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-all'
-const inputNormalCls =
-  'bg-slate-50/60 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20'
-const inputErrorCls =
-  'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20'
-
 export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isProcessing, variant = 'modal' }) {
   const [activeTab, setActiveTab] = useState('principal') // 'principal' | 'adicional'
   const [touched, setTouched] = useState({})
@@ -308,13 +300,13 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
       <form id="proveedor-form" onSubmit={handleSubmit} noValidate className="space-y-4">
 
         {/* ── NAVEGACIÓN TIPO FIXED SUB-HEADER ── */}
-        <div className="sticky -top-6 -mx-6 px-6 py-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="sticky -top-6 -mx-6 px-6 py-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('principal')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'principal'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
@@ -329,7 +321,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
               type="button"
               onClick={() => setActiveTab('adicional')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'adicional'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
@@ -374,7 +366,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
             <div className="space-y-3.5">
               {/* 1. RUC + Consulta SUNAT */}
               <div>
-                <label className={`${labelCls} flex items-center justify-between gap-2`}>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                   <span>RUC (11 dígitos) *</span>
                   {showRucError ? (
                     <span className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 animate-pulse">
@@ -408,14 +400,14 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                       }}
                       onBlur={() => handleBlurField('ruc')}
                       placeholder="Ej. 20100047218"
-                      className={`${inputBaseCls}  ${showRucError ? inputErrorCls : inputNormalCls}`}
+                      className={`input-field ${showRucError ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : ''}`}
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleSearchRuc}
                     disabled={isSearching}
-                    className="bg-[#01a59c] hover:bg-[#018e86] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer shadow-xs transition-colors"
+                    className="bg-[#01a59c] hover:bg-[#018e86] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer shadow-sm transition-colors"
                     title="Consultar RUC en SUNAT"
                   >
                     <MagnifyingGlassIcon className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />
@@ -426,7 +418,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
 
               {/* 2. Razón Social */}
               <div>
-                <label className={`${labelCls} flex items-center justify-between gap-2`}>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-2">
                   <span>Razón Social *</span>
                   {showRazonError && (
                     <span className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 animate-pulse">
@@ -443,20 +435,20 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                   onChange={handleChange}
                   onBlur={() => handleBlurField('razon_social')}
                   placeholder="Nombre o Razón Social completa"
-                  className={`${inputBaseCls} ${showRazonError ? inputErrorCls : inputNormalCls}`}
+                  className={`input-field ${showRazonError ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : ''}`}
                 />
               </div>
 
               {/* 3. Nombre Comercial */}
               <div>
-                <label className={labelCls}>Nombre Comercial</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Nombre Comercial</label>
                 <input
                   type="text"
                   name="nombre_comercial"
                   value={formData.nombre_comercial}
                   onChange={handleChange}
                   placeholder="Nombre comercial / Marca"
-                  className={`${inputBaseCls} ${inputNormalCls}`}
+                  className="input-field"
                 />
               </div>
             </div>
@@ -482,7 +474,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
             </div>
 
             {/* Card 1: Ubicación Fiscal */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3.5">
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5">
               <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                 <MapPinIcon className="h-4 w-4 text-[#01a59c]" />
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -492,19 +484,19 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5">
                 <div className="md:col-span-3">
-                  <label className={labelCls}>Dirección Fiscal</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Dirección Fiscal</label>
                   <input
                     type="text"
                     name="direccion"
                     value={formData.direccion}
                     onChange={handleChange}
                     placeholder="Av. / Jr. / Calle y número"
-                    className={`${inputBaseCls} ${inputNormalCls}`}
+                    className="input-field"
                   />
                 </div>
 
                 <div className="md:col-span-1">
-                  <label className={`${labelCls} flex items-center justify-between gap-1`}>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-1">
                     <span>Ubigeo</span>
                     {showUbigeoError && (
                       <span className="text-[10px] text-rose-500 font-semibold">{errors.ubigeo}</span>
@@ -522,14 +514,14 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                     }}
                     onBlur={() => handleBlurField('ubigeo')}
                     placeholder="150101"
-                    className={`${inputBaseCls}  ${showUbigeoError ? inputErrorCls : inputNormalCls}`}
+                    className={`input-field ${showUbigeoError ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : ''}`}
                   />
                 </div>
               </div>
             </div>
 
             {/* Card 2: Contacto Comercial */}
-            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3.5">
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-3.5">
               <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
                 <PhoneIcon className="h-4 w-4 text-[#01a59c]" />
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -539,19 +531,19 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 <div>
-                  <label className={labelCls}>Teléfono / Celular</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Teléfono / Celular</label>
                   <input
                     type="text"
                     name="telefono"
                     value={formData.telefono}
                     onChange={handleChange}
                     placeholder="999 999 999"
-                    className={`${inputBaseCls} ${inputNormalCls}`}
+                    className="input-field"
                   />
                 </div>
 
                 <div>
-                  <label className={`${labelCls} flex items-center justify-between gap-1`}>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1 flex items-center justify-between gap-1">
                     <span>Correo Electrónico</span>
                     {showEmailError && (
                       <span className="text-[10px] text-rose-500 font-semibold truncate">
@@ -566,19 +558,19 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                     onChange={handleChange}
                     onBlur={() => handleBlurField('email')}
                     placeholder="ventas@proveedor.com"
-                    className={`${inputBaseCls} ${showEmailError ? inputErrorCls : inputNormalCls}`}
+                    className={`input-field ${showEmailError ? 'bg-rose-50/20 border-rose-400 dark:border-rose-500/80 ring-2 ring-rose-400/20' : ''}`}
                   />
                 </div>
 
                 <div>
-                  <label className={labelCls}>Persona de Contacto</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Persona de Contacto</label>
                   <input
                     type="text"
                     name="persona_contacto"
                     value={formData.persona_contacto}
                     onChange={handleChange}
                     placeholder="Ej. Juan Pérez"
-                    className={`${inputBaseCls} ${inputNormalCls}`}
+                    className="input-field"
                   />
                 </div>
               </div>
@@ -603,7 +595,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Mercadería */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_mercaderia
-                    ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800 shadow-2xs'
+                    ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800 shadow-sm'
                     : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
@@ -630,7 +622,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Servicio */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_servicio
-                    ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800 shadow-2xs'
+                    ? 'bg-blue-50/60 dark:bg-blue-950/20 border-blue-300 dark:border-blue-800 shadow-sm'
                     : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
@@ -657,7 +649,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Activo Fijo */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_activo
-                    ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800 shadow-2xs'
+                    ? 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-800 shadow-sm'
                     : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >
@@ -684,7 +676,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                 {/* Comisiones */}
                 <label
                   className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer select-none ${formData.es_comisiones
-                    ? 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-300 dark:border-purple-800 shadow-2xs'
+                    ? 'bg-purple-50/60 dark:bg-purple-950/20 border-purple-300 dark:border-purple-800 shadow-sm'
                     : 'bg-white dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                     }`}
                 >

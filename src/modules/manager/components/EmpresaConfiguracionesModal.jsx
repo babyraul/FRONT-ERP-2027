@@ -203,7 +203,7 @@ export default function EmpresaConfiguracionesModal({
               <button
                 type="button"
                 onClick={() => setIsAdding(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition cursor-pointer"
               >
                 <PlusIcon className="w-4 h-4" />
                 Nueva Regla en Catálogo
@@ -297,7 +297,7 @@ export default function EmpresaConfiguracionesModal({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-xs transition disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm transition disabled:opacity-50 cursor-pointer"
                 >
                   {saving ? 'Guardando...' : 'Crear en Catálogo'}
                 </button>
@@ -322,7 +322,7 @@ export default function EmpresaConfiguracionesModal({
               return (
                 <div
                   key={modKey}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm"
                 >
                   <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <span className="text-xs font-black tracking-wider uppercase text-slate-700 dark:text-slate-300 ">

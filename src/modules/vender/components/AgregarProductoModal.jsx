@@ -116,7 +116,7 @@ export default function AgregarProductoModal({
             placeholder="Buscar por nombre, código o código de barras..."
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#01a59c] text-slate-800 dark:text-white shadow-xs"
+            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#01a59c] text-slate-800 dark:text-white shadow-sm"
           />
           <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
         </div>

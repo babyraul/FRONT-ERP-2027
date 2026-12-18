@@ -6,11 +6,6 @@ import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { guiasController } from '../controllers/guiasController.js'
 import { toast } from '../../../utils/toast.js'
 
-const inputCls =
-  'w-full px-3 py-2 bg-slate-50/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none transition-all'
-
-const labelCls = 'block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1'
-
 export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogosReload, onSuccess }) {
   const [submitting, setSubmitting] = useState(false)
 
@@ -420,55 +415,62 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
         {/* 1. Cabecera y Serie */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
           <div>
-            <label className={labelCls}>Tipo de Guía *</label>
-            <select value={tipoComprobanteId} onChange={(e) => setTipoComprobanteId(e.target.value)} className={inputCls}>
-              <option value="09">09 - Remitente</option>
-              <option value="31">31 - Transportista</option>
-            </select>
+            <SearchableSelect
+              label="Tipo de Guía *"
+              allowEmpty={false}
+              value={tipoComprobanteId}
+              onChange={(v) => setTipoComprobanteId(v || '09')}
+              options={[
+                { value: '09', label: '09 - Remitente' },
+                { value: '31', label: '31 - Transportista' }
+              ]}
+            />
           </div>
 
           {seriesDisponibles.length > 0 ? (
             <div>
-              <label className={labelCls}>Serie de Caja *</label>
-              <select value={cajaSerieId} onChange={(e) => setCajaSerieId(e.target.value)} className={inputCls}>
-                {seriesDisponibles.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.serie} (Sig: #{Number(s.correlativo || 0) + 1}) · {s.nombre}
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                label="Serie de Caja *"
+                allowEmpty={false}
+                value={cajaSerieId}
+                onChange={(v) => setCajaSerieId(v || '')}
+                options={seriesDisponibles.map((s) => ({
+                  value: s.id,
+                  label: `${s.serie} (Sig: #${Number(s.correlativo || 0) + 1}) · ${s.nombre}`
+                }))}
+              />
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className={labelCls}>Serie *</label>
-                <input value={serieManual} onChange={(e) => setSerieManual(e.target.value.toUpperCase())} className={inputCls} />
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Serie *</label>
+                <input value={serieManual} onChange={(e) => setSerieManual(e.target.value.toUpperCase())} className="input-field" />
               </div>
               <div>
-                <label className={labelCls}>Correlativo *</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Correlativo *</label>
                 <input
                   type="number"
                   min={1}
                   value={correlativoManual}
                   onChange={(e) => setCorrelativoManual(e.target.value)}
-                  className={inputCls}
+                  className="input-field"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className={labelCls}>Fecha Emisión *</label>
-            <input type="date" value={fechaEmision} onChange={(e) => setFechaEmision(e.target.value)} className={inputCls} />
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Emisión *</label>
+            <input type="date" value={fechaEmision} onChange={(e) => setFechaEmision(e.target.value)} className="input-field" />
           </div>
 
           <div>
-            <label className={labelCls}>Inicio Traslado *</label>
-            <input type="date" value={fechaTraslado} onChange={(e) => setFechaTraslado(e.target.value)} className={inputCls} />
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Inicio Traslado *</label>
+            <input type="date" value={fechaTraslado} onChange={(e) => setFechaTraslado(e.target.value)} className="input-field" />
           </div>
 
           <div className="md:col-span-2">
-            <label className={labelCls}>Vincular Venta (Opcional - Hidrata cliente e ítems)</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Vincular Venta (Opcional - Hidrata cliente e ítems)</label>
             <SearchableSelect
               value={ventaId}
               onChange={handleSelectVenta}
@@ -482,26 +484,33 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
           </div>
 
           <div>
-            <label className={labelCls}>Almacén Origen *</label>
-            <select value={almacenOrigenId} onChange={(e) => setAlmacenOrigenId(e.target.value)} className={inputCls}>
-              <option value="">-- Seleccione --</option>
-              {(catalogos?.almacenes || []).map((a) => (
-                <option key={a.id} value={a.id}>{a.nombre}</option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Almacén Origen *"
+              emptyOptionLabel="-- Seleccione --"
+              value={almacenOrigenId}
+              onChange={(v) => setAlmacenOrigenId(v || '')}
+              options={(catalogos?.almacenes || []).map((a) => ({
+                value: a.id,
+                label: a.nombre
+              }))}
+            />
           </div>
 
           <div>
-            <label className={labelCls}>Motivo Traslado *</label>
-            <select value={motivoTrasladoId} onChange={(e) => setMotivoTrasladoId(e.target.value)} className={inputCls}>
-              {(catalogos?.motivos_traslado || []).map((m) => (
-                <option key={m.id} value={m.id}>{m.id} - {m.descripcion}</option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Motivo Traslado *"
+              allowEmpty={false}
+              value={motivoTrasladoId}
+              onChange={(v) => setMotivoTrasladoId(v || '')}
+              options={(catalogos?.motivos_traslado || []).map((m) => ({
+                value: m.id,
+                label: `${m.id} - ${m.descripcion}`
+              }))}
+            />
           </div>
 
           <div className="md:col-span-2">
-            <label className={labelCls}>Destinatario / Cliente *</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Destinatario / Cliente *</label>
             <SearchableSelect
               value={clienteId}
               onChange={handleSelectCliente}
@@ -515,13 +524,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
           </div>
 
           <div>
-            <label className={labelCls}>Peso Bruto Total (kg) *</label>
-            <input type="number" step="0.01" min="0.01" value={peso} onChange={(e) => setPeso(e.target.value)} className={inputCls} />
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Peso Bruto Total (kg) *</label>
+            <input type="number" step="0.01" min="0.01" value={peso} onChange={(e) => setPeso(e.target.value)} className="input-field" />
           </div>
 
           <div>
-            <label className={labelCls}>N° de Bultos *</label>
-            <input type="number" min="1" step="1" value={numBultos} onChange={(e) => setNumBultos(e.target.value)} className={inputCls} />
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">N° de Bultos *</label>
+            <input type="number" min="1" step="1" value={numBultos} onChange={(e) => setNumBultos(e.target.value)} className="input-field" />
           </div>
         </div>
 
@@ -530,13 +539,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3 relative">
             <div className="text-xs font-bold text-[#01a59c] uppercase">Punto de Partida</div>
             <div className="relative">
-              <label className={labelCls}>Ubigeo Partida (6 dígitos) *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Ubigeo Partida (6 dígitos) *</label>
               <input
                 type="text"
                 value={ubigeoPartidaQuery}
                 onChange={(e) => handleSearchUbigeo(e.target.value, 'partida')}
                 placeholder="Buscar distrito, provincia o código..."
-                className={inputCls}
+                className="input-field"
               />
               {ubigeoPartida && <span className="text-[10px]  text-emerald-600">Código seleccionado: {ubigeoPartida}</span>}
               {ubigeoTarget === 'partida' && ubigeoResults.length > 0 && (
@@ -555,13 +564,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
               )}
             </div>
             <div>
-              <label className={labelCls}>Dirección Exacta de Partida *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Dirección Exacta de Partida *</label>
               <input
                 type="text"
                 value={direccionPartida}
                 onChange={(e) => setDireccionPartida(e.target.value)}
                 placeholder="Av. / Jr. / Calle..."
-                className={inputCls}
+                className="input-field"
               />
             </div>
           </div>
@@ -569,13 +578,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
           <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-3 relative">
             <div className="text-xs font-bold text-[#01a59c] uppercase">Punto de Llegada</div>
             <div className="relative">
-              <label className={labelCls}>Ubigeo Llegada (6 dígitos) *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Ubigeo Llegada (6 dígitos) *</label>
               <input
                 type="text"
                 value={ubigeoLlegadaQuery}
                 onChange={(e) => handleSearchUbigeo(e.target.value, 'llegada')}
                 placeholder="Buscar distrito, provincia o código..."
-                className={inputCls}
+                className="input-field"
               />
               {ubigeoLlegada && <span className="text-[10px]  text-emerald-600">Código seleccionado: {ubigeoLlegada}</span>}
               {ubigeoTarget === 'llegada' && ubigeoResults.length > 0 && (
@@ -594,13 +603,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
               )}
             </div>
             <div>
-              <label className={labelCls}>Dirección Exacta de Llegada *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Dirección Exacta de Llegada *</label>
               <input
                 type="text"
                 value={direccionLlegada}
                 onChange={(e) => setDireccionLlegada(e.target.value)}
                 placeholder="Av. / Jr. / Calle..."
-                className={inputCls}
+                className="input-field"
               />
             </div>
           </div>
@@ -634,7 +643,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className={labelCls}>Conductor *</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Conductor *</label>
                   <button
                     type="button"
                     onClick={() => setShowNewConductor((v) => !v)}
@@ -660,7 +669,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                         placeholder="DNI / Doc *"
                         value={newCond.numero_documento}
                         onChange={(e) => setNewCond((p) => ({ ...p, numero_documento: e.target.value }))}
-                        className={inputCls}
+                        className="input-field"
                       />
                       <button
                         type="button"
@@ -676,7 +685,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                       placeholder="Nombres y apellidos *"
                       value={newCond.nombres}
                       onChange={(e) => setNewCond((p) => ({ ...p, nombres: e.target.value }))}
-                      className={inputCls}
+                      className="input-field"
                     />
                     <div className="grid grid-cols-2 gap-2">
                       <input
@@ -684,7 +693,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                         placeholder="N° Licencia *"
                         value={newCond.licencia_conducir}
                         onChange={(e) => setNewCond((p) => ({ ...p, licencia_conducir: e.target.value }))}
-                        className={inputCls}
+                        className="input-field"
                       />
                       <button
                         type="button"
@@ -700,7 +709,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className={labelCls}>Vehículo / Placa *</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Vehículo / Placa *</label>
                   <button
                     type="button"
                     onClick={() => setShowNewVehiculo((v) => !v)}
@@ -726,14 +735,14 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                         placeholder="Placa (ej. ABC123) *"
                         value={newVeh.placa}
                         onChange={(e) => setNewVeh((p) => ({ ...p, placa: e.target.value }))}
-                        className={inputCls}
+                        className="input-field"
                       />
                       <input
                         type="text"
                         placeholder="Descripción / Marca"
                         value={newVeh.descripcion}
                         onChange={(e) => setNewVeh((p) => ({ ...p, descripcion: e.target.value }))}
-                        className={inputCls}
+                        className="input-field"
                       />
                     </div>
                     <button
@@ -752,7 +761,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2">
                   <div className="flex items-center justify-between">
-                    <label className={labelCls}>Empresa Transportista *</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Empresa Transportista *</label>
                     <button
                       type="button"
                       onClick={() => setShowNewTransp((v) => !v)}
@@ -776,13 +785,13 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Registro MTC (Opcional)</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Registro MTC (Opcional)</label>
                   <input
                     type="text"
                     value={transportistaMtc}
                     onChange={(e) => setTransportistaMtc(e.target.value)}
                     placeholder="Ej: 1512345CNG"
-                    className={inputCls}
+                    className="input-field"
                   />
                 </div>
               </div>
@@ -796,7 +805,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                       placeholder="RUC 11 dígitos *"
                       value={newTransp.ruc}
                       onChange={(e) => setNewTransp((p) => ({ ...p, ruc: e.target.value }))}
-                      className={inputCls}
+                      className="input-field"
                     />
                     <button
                       type="button"
@@ -812,14 +821,14 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
                     placeholder="Razón Social *"
                     value={newTransp.razon_social}
                     onChange={(e) => setNewTransp((p) => ({ ...p, razon_social: e.target.value }))}
-                    className={inputCls}
+                    className="input-field"
                   />
                   <input
                     type="text"
                     placeholder="Registro MTC"
                     value={newTransp.registro_mtc}
                     onChange={(e) => setNewTransp((p) => ({ ...p, registro_mtc: e.target.value }))}
-                    className={inputCls}
+                    className="input-field"
                   />
                   <button
                     type="button"
@@ -839,7 +848,7 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
           <div className="text-xs font-bold text-[#01a59c] uppercase">Detalle de Bienes a Trasladar</div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
             <div className="md:col-span-4">
-              <label className={labelCls}>Producto *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Producto *</label>
               <SearchableSelect
                 value={draftProdId}
                 onChange={setDraftProdId}
@@ -852,55 +861,54 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelCls}>Presentación</label>
-              <select value={draftPresId} onChange={(e) => setDraftPresId(e.target.value)} className={inputCls}>
-                {(productoSeleccionado?.presentaciones || []).map((pr) => (
-                  <option key={pr.id} value={pr.id}>
-                    {pr.nombre} (x{pr.multiplica_por})
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                label="Presentación"
+                allowEmpty={false}
+                value={draftPresId}
+                onChange={(v) => setDraftPresId(v || '')}
+                options={(productoSeleccionado?.presentaciones || []).map((pr) => ({
+                  value: pr.id,
+                  label: `${pr.nombre} (x${pr.multiplica_por})`
+                }))}
+              />
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelCls}>Lote {productoSeleccionado?.maneja_lotes ? '*' : '(Opc.)'}</label>
-              <select
+              <SearchableSelect
+                label={`Lote ${productoSeleccionado?.maneja_lotes ? '*' : '(Opc.)'}`}
+                emptyOptionLabel="-- Sin lote --"
                 value={draftLoteId}
-                onChange={(e) => setDraftLoteId(e.target.value)}
+                onChange={(v) => setDraftLoteId(v || '')}
                 disabled={lotesDisponibles.length === 0}
-                className={inputCls}
-              >
-                <option value="">-- Sin lote --</option>
-                {lotesDisponibles.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.codigo_lote} (Disp: {l.cantidad_disponible})
-                  </option>
-                ))}
-              </select>
+                options={lotesDisponibles.map((l) => ({
+                  value: l.id,
+                  label: `${l.codigo_lote} (Disp: ${l.cantidad_disponible})`
+                }))}
+              />
             </div>
 
             <div className="md:col-span-2">
-              <label className={labelCls}>Cantidad *</label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Cantidad *</label>
               <input
                 type="number"
                 step="0.01"
                 min="0.01"
                 value={draftCantidad}
                 onChange={(e) => setDraftCantidad(e.target.value)}
-                className={inputCls}
+                className="input-field"
               />
             </div>
 
             <div className="md:col-span-2 flex gap-2">
               <div className="flex-1">
-                <label className={labelCls}>Peso (kg)</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Peso (kg)</label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   value={draftPeso}
                   onChange={(e) => setDraftPeso(e.target.value)}
-                  className={inputCls}
+                  className="input-field"
                 />
               </div>
               <button
@@ -963,23 +971,23 @@ export default function EmitirGuiaModal({ isOpen, onClose, catalogos, onCatalogo
         {/* Observaciones */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className={labelCls}>Descripción Adicional del Motivo</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Descripción Adicional del Motivo</label>
             <input
               type="text"
               value={descripcionTraslado}
               onChange={(e) => setDescripcionTraslado(e.target.value)}
               placeholder="Ej: Despacho de mercadería solicitada..."
-              className={inputCls}
+              className="input-field"
             />
           </div>
           <div>
-            <label className={labelCls}>Observaciones</label>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Observaciones</label>
             <input
               type="text"
               value={observacion}
               onChange={(e) => setObservacion(e.target.value)}
               placeholder="Notas para el transportista o destinatario..."
-              className={inputCls}
+              className="input-field"
             />
           </div>
         </div>

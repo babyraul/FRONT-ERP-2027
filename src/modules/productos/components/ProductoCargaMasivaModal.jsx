@@ -361,7 +361,7 @@ export default function ProductoCargaMasivaModal({
                     type="button"
                     onClick={handleDownloadTemplate}
                     disabled={loadingCatalogos}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#01a59c] hover:bg-[#018e86] text-white shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#01a59c] hover:bg-[#018e86] text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <ArrowDownTrayIcon className="h-4 w-4" />
                     <span>{loadingCatalogos ? 'Cargando catálogos...' : 'Descargar Plantilla Excel (.xlsx)'}</span>
@@ -433,7 +433,7 @@ export default function ProductoCargaMasivaModal({
                   type="button"
                   onClick={handleValidar}
                   disabled={parsedRows.length === 0 || isValidating || isParsing}
-                  className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-xs inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <ShieldCheckIcon className="h-4 w-4" />
                   <span>{isValidating ? 'Validando archivo...' : 'Validar Archivo'}</span>
@@ -653,7 +653,7 @@ export default function ProductoCargaMasivaModal({
                     type="button"
                     onClick={handleSolicitarImportar}
                     disabled={validacionResumen.validos === 0 || isImporting}
-                    className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-xs inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-sm inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     <ArrowUpTrayIcon className="h-4 w-4" />
                     <span>
@@ -709,7 +709,7 @@ export default function ProductoCargaMasivaModal({
                       setResultadoPage(1)
                     }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'creados'
-                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm'
                       : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
@@ -722,7 +722,7 @@ export default function ProductoCargaMasivaModal({
                       setResultadoPage(1)
                     }}
                     className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${resultadoTab === 'rechazados'
-                      ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs'
+                      ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-sm'
                       : 'text-slate-600 dark:text-slate-400'
                       }`}
                   >
@@ -852,7 +852,7 @@ export default function ProductoCargaMasivaModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-xs cursor-pointer"
+                  className="btn-primary px-5 py-2 text-xs font-bold rounded-xl shadow-sm cursor-pointer"
                 >
                   Volver al Catálogo
                 </button>

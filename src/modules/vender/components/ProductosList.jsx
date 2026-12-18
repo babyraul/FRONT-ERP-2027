@@ -254,7 +254,7 @@ export default function ProductosList({
                 setSelectedIndex(-1)
               }}
               onKeyDown={handleKeyDown}
-              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-8 py-2 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c] shadow-xs"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-8 py-2 text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-[#01a59c] shadow-sm"
             />
             <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             {(busqueda || ultimaBusqueda) && (
@@ -279,7 +279,7 @@ export default function ProductosList({
               disabled={loading}
               onClick={() => ejecutarBusqueda(busqueda.trim())}
               className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50 ${busqueda.trim() !== ultimaBusqueda
-                  ? 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-xs'
+                  ? 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-sm'
                   : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                 }`}
               title="Presione Enter o click para buscar en el catálogo"
@@ -338,7 +338,7 @@ export default function ProductosList({
               >
                 {/* Nombre de producto con presentación y distintivo de COMBO */}
                 <div className="flex items-center gap-2 min-w-0 pr-2">
-                  <span className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${item.es_combo ? 'bg-amber-500 text-white shadow-2xs' : 'bg-[#01a59c] text-white'
+                  <span className={`w-5 h-5 rounded flex items-center justify-center shrink-0 ${item.es_combo ? 'bg-amber-500 text-white shadow-sm' : 'bg-[#01a59c] text-white'
                     }`}>
                     {item.es_combo ? (
                       <span className="text-[10px] font-black leading-none">C</span>
@@ -348,7 +348,7 @@ export default function ProductosList({
                   </span>
                   <div className="flex items-center gap-1.5 min-w-0 truncate">
                     {item.es_combo && (
-                      <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-500 text-white shrink-0 shadow-2xs">
+                      <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.2 rounded bg-amber-500 text-white shrink-0 shadow-sm">
                         COMBO
                       </span>
                     )}

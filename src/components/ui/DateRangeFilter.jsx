@@ -14,9 +14,6 @@ const buildPresets = () => {
   ]
 }
 
-const inputCls =
-  'text-xs font-semibold py-1 px-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-[#01a59c] cursor-pointer'
-
 /**
  * Filtro global de rango de fechas.
  *
@@ -49,15 +46,15 @@ export default function DateRangeFilter({
 
   return (
     <div
-      className={`inline-flex flex-wrap items-center gap-2 p-1.5 px-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xs ${className}`}
+      className={`inline-flex flex-wrap items-center gap-2 p-1.5 px-3 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-sm ${className}`}
     >
       <CalendarIcon className="h-4 w-4 text-[#01a59c] shrink-0" />
       {label && (
         <span className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">{label}</span>
       )}
-      <input type="date" value={from || ''} max={to || undefined} onChange={(e) => update({ from: e.target.value })} className={inputCls} />
+      <input type="date" value={from || ''} max={to || undefined} onChange={(e) => update({ from: e.target.value })} className="input-field w-auto py-1 px-2 text-xs font-semibold cursor-pointer" />
       <span className="text-xs text-slate-400 font-bold">-</span>
-      <input type="date" value={to || ''} min={from || undefined} onChange={(e) => update({ to: e.target.value })} className={inputCls} />
+      <input type="date" value={to || ''} min={from || undefined} onChange={(e) => update({ to: e.target.value })} className="input-field w-auto py-1 px-2 text-xs font-semibold cursor-pointer" />
 
       {presets.length > 0 && (
         <div className="flex items-center gap-1 pl-1 border-l border-slate-200 dark:border-slate-700">

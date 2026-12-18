@@ -5,9 +5,6 @@ import { toast } from '../../../utils/toast'
 import { useAuthStore } from '../../../store/useAuthStore'
 import { movalmacenController } from '../controllers/movalmacen'
 
-const fieldCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all text-sm font-medium dark:text-white placeholder:text-slate-400'
-
 /**
  * Modal de Recepción de Transferencia en Tránsito (R125, R139).
  * Permite confirmar cantidades recibidas, registrar mermas/faltantes con motivo obligatorio
@@ -161,7 +158,7 @@ export default function RecepcionTransitoModal({ isOpen, onClose, movimientoId, 
             </div>
           )}
 
-          <div className="table-container max-h-[42vh] overflow-auto">
+          <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md max-h-[42vh] overflow-auto">
             <table className="w-full text-xs">
               <thead className="table-thead">
                 <tr>
@@ -239,7 +236,7 @@ export default function RecepcionTransitoModal({ isOpen, onClose, movimientoId, 
                 placeholder="Ej. 2 unidades dañadas en transporte, diferencia verificada con guía..."
                 value={motivoFaltante}
                 onChange={(e) => setMotivoFaltante(e.target.value)}
-                className={fieldCls}
+                className="input-field"
               />
             </div>
           )}

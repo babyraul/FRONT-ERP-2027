@@ -21,7 +21,7 @@ export default function ModalTransmitiendoSunat({
   const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0
 
   return createPortal(
-    <div className="fixed bottom-5 right-5 z-[9999] w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-2xl p-4 space-y-3">
+    <div className="fixed bottom-5 right-5 z-[250] w-80 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-2xl p-4 space-y-3">
       <div className="flex items-center gap-2.5">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400">
           <PaperAirplaneIcon className="h-4 w-4 animate-pulse" />

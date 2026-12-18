@@ -466,7 +466,7 @@ export default function StockKardexModal({
               <button
                 type="button"
                 onClick={() => setShowAjusteForm((prev) => !prev)}
-                className="px-3 py-1.5 rounded-lg bg-[#01a59c] hover:bg-[#018e86] text-white font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#01a59c] hover:bg-[#018e86] text-white font-bold flex items-center gap-1.5 shadow-sm transition-colors"
               >
                 <PlusCircleIcon className="h-4 w-4" />
                 <span>{showAjusteForm ? 'Ocultar Ajuste' : 'Registrar Movimiento'}</span>

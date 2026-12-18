@@ -12,6 +12,7 @@ import {
 import PageHeader from '../../../components/ui/PageHeader.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
+import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import Button from '../../../components/ui/Button.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -113,6 +114,8 @@ export function Comunicaciones() {
   const [configEdit, setConfigEdit] = useState(null)
   const [isTestModalOpen, setTestModalOpen] = useState(false)
   const [envioDetalle, setEnvioDetalle] = useState(null)
+  const [confirmAction, setConfirmAction] = useState(null)
+  const [confirmLoading, setConfirmLoading] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -287,16 +290,15 @@ export function Comunicaciones() {
     }
   }
 
-  const handleInactivarConfig = useCallback(async (row) => {
-    if (!confirm(`¿Inactivar la instancia "${row.instancia}"?`)) return
-    const res = await comunicacionesController.deleteConfiguracion(row.id)
-    if (res.success) {
-      toast.success('Instancia inactivada correctamente')
-      loadData()
-    } else {
-      toast.error(res.message || 'Error al inactivar la instancia')
-    }
-  }, [loadData])
+  const handleInactivarConfig = useCallback((row) => {
+    setConfirmAction({
+      type: 'inactivarConfig',
+      item: row,
+      title: 'Suspender instancia',
+      confirmText: 'Suspender',
+      message: `¿Suspender la instancia "${row.instancia}"? Podrá reactivarse posteriormente.`
+    })
+  }, [])
 
   const handleReactivarConfig = useCallback(async (row) => {
     const res = await comunicacionesController.updateConfiguracion(row.id, { activo: true })
@@ -353,16 +355,43 @@ export function Comunicaciones() {
     }
   }, [loadData])
 
-  const handleCancelarEnvio = useCallback(async (envio) => {
-    if (!confirm(`¿Cancelar el envío pendiente a +${envio.destinatario_whatsapp}?`)) return
-    const res = await comunicacionesController.cancelarEnvio(envio.id)
-    if (res.success) {
-      toast.success('Envío cancelado correctamente')
-      loadData()
-    } else {
-      toast.error('No se pudo cancelar el envío', res.message)
+  const handleCancelarEnvio = useCallback((envio) => {
+    setConfirmAction({
+      type: 'cancelarEnvio',
+      item: envio,
+      title: 'Cancelar envío pendiente',
+      confirmText: 'Cancelar envío',
+      message: `¿Cancelar el envío pendiente a +${envio.destinatario_whatsapp}?`
+    })
+  }, [])
+
+  const ejecutarConfirmAction = async () => {
+    if (!confirmAction || confirmLoading) return
+    setConfirmLoading(true)
+    if (confirmAction.type === 'inactivarConfig') {
+      const res = await comunicacionesController.deleteConfiguracion(confirmAction.item.id)
+      setConfirmLoading(false)
+      if (res.success) {
+        toast.success('Instancia suspendida correctamente')
+        setConfirmAction(null)
+        loadData()
+      } else {
+        toast.error(res.message || 'Error al suspender la instancia')
+      }
+      return
     }
-  }, [loadData])
+    if (confirmAction.type === 'cancelarEnvio') {
+      const res = await comunicacionesController.cancelarEnvio(confirmAction.item.id)
+      setConfirmLoading(false)
+      if (res.success) {
+        toast.success('Envío cancelado correctamente')
+        setConfirmAction(null)
+        loadData()
+      } else {
+        toast.error('No se pudo cancelar el envío', res.message)
+      }
+    }
+  }
 
   const handleSincronizarEnvio = useCallback(async (envio) => {
     const res = await comunicacionesController.sincronizarEstadoEnvio(envio.id)
@@ -729,7 +758,7 @@ export function Comunicaciones() {
             type="button"
             onClick={() => setActiveSection('instancias')}
             className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${activeSection === 'instancias'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
               }`}
           >
@@ -739,7 +768,7 @@ export function Comunicaciones() {
             type="button"
             onClick={() => setActiveSection('envios')}
             className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${activeSection === 'envios'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
               }`}
           >
@@ -765,8 +794,8 @@ export function Comunicaciones() {
                     onClick={() => setEstadoFiltro(f.id)}
                     className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                         ? f.id === 'inactivos'
-                          ? 'bg-rose-600 text-white shadow-xs'
-                          : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                          ? 'bg-rose-600 text-white shadow-sm'
+                          : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm'
                         : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                       }`}
                   >
@@ -967,6 +996,17 @@ export function Comunicaciones() {
           </div>
         )}
       </Modal>
+
+      <ModalConfirmacion
+        isOpen={Boolean(confirmAction)}
+        onClose={() => !confirmLoading && setConfirmAction(null)}
+        onConfirm={ejecutarConfirmAction}
+        isLoading={confirmLoading}
+        variant="danger"
+        title={confirmAction?.title}
+        confirmText={confirmAction?.confirmText}
+        message={confirmAction?.message}
+      />
     </div>
   )
 }

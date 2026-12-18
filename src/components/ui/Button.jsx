@@ -3,18 +3,20 @@ import { ArrowPathIcon } from '@heroicons/react/24/outline'
 /**
  * Botón base global del sistema.
  *
- * Variantes: primary | secondary | outline | ghost | danger | warning | dark | soft
+ * Variantes: primary | secondary | outline | ghost | danger | warning | dark | soft | excel | pdf
  * Tamaños:   xs | sm | md | icon
  */
 const VARIANTS = {
-  primary: 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-xs border border-transparent',
-  dark: 'bg-[#01473d] hover:bg-[#025a4d] text-white shadow-2xs border border-transparent',
-  secondary: 'bg-[#35605a] dark:bg-[#35605a] border border-[#35605a]-200 dark:border-slate-700 text-white dark:text-slate-200 hover:bg-[#2e544e] dark:hover:bg-[#2e544e] shadow-2xs',
+  primary: 'bg-[#01a59c] hover:bg-[#018f86] text-white shadow-sm border border-transparent',
+  dark: 'bg-[#01473d] hover:bg-[#025a4d] text-white shadow-sm border border-transparent',
+  secondary: 'bg-[#35605a] dark:bg-[#35605a] border border-[#35605a] dark:border-slate-700 text-white dark:text-slate-200 hover:bg-[#2e544e] dark:hover:bg-[#2e544e] shadow-sm',
   outline: 'bg-transparent border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800',
   ghost: 'bg-transparent border border-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800',
   soft: 'bg-teal-50 dark:bg-teal-900/20 text-[#01a59c] hover:bg-teal-100 dark:hover:bg-teal-900/40 border border-transparent',
   danger: 'bg-red-500 hover:bg-red-600 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-white border border-transparent',
-  warning: 'bg-orange-400 hover:bg-orange-500 text-white border border-transparent'
+  warning: 'bg-orange-400 hover:bg-orange-500 text-white border border-transparent',
+  excel: 'bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700 border border-transparent text-white shadow-sm',
+  pdf: 'bg-[#d32f2f] hover:bg-[#b71c1c] dark:bg-[#c62828] dark:hover:bg-[#b71c1c] border border-transparent text-white shadow-sm'
 }
 
 const SIZES = {

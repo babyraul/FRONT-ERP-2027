@@ -332,7 +332,7 @@ export function Cajas() {
                 return (
                   <div
                     key={s.id}
-                    className={`inline-flex items-center gap-2 border rounded-lg px-2.5 py-1 text-xs shadow-2xs ${s.activo
+                    className={`inline-flex items-center gap-2 border rounded-lg px-2.5 py-1 text-xs shadow-sm ${s.activo
                         ? 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700/80'
                         : 'bg-slate-100/60 dark:bg-slate-900/40 border-slate-200/60 dark:border-slate-800 opacity-60'
                       }`}
@@ -522,8 +522,8 @@ export function Cajas() {
                   onClick={() => setEstadoFiltro(f.id)}
                   className={`px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                       ? f.id === 'inactivos'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                        ? 'bg-rose-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm'
                       : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                     }`}
                 >
@@ -538,7 +538,7 @@ export function Cajas() {
                 type="button"
                 onClick={() => setViewMode('cards')}
                 className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'cards'
-                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                     : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 title="Vista de Cajas Agrupadas"
@@ -550,7 +550,7 @@ export function Cajas() {
                 type="button"
                 onClick={() => setViewMode('table')}
                 className={`px-2.5 py-1.5 rounded-md text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                    ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                     : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 title="Vista en Tabla"
@@ -625,7 +625,7 @@ export function Cajas() {
             return (
               <div
                 key={grupo.groupKey}
-                className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden ${tieneActivo
+                className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between overflow-hidden ${tieneActivo
                     ? 'border-slate-200/70 dark:border-slate-800/70'
                     : 'border-slate-200/60 dark:border-slate-800/50 opacity-85'
                   }`}

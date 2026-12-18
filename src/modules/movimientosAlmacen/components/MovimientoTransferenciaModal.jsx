@@ -322,13 +322,13 @@ export default function MovimientoTransferenciaModal({
       onConfirm={activeTab === 'cabecera' ? handleSaveCabecera : handleSaveItems}
     >
       <div className="space-y-4">
-        <div className="sticky -top-6 -mx-6 px-6 py-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="sticky -top-6 -mx-6 px-6 py-2.5 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md z-20 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-sm">
           <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-800/80 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('cabecera')}
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${activeTab === 'cabecera'
-                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs'
+                ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
             >
@@ -343,7 +343,7 @@ export default function MovimientoTransferenciaModal({
               className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 ${!currentId
                 ? 'text-slate-400 cursor-not-allowed'
                 : activeTab === 'items'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-xs cursor-pointer'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] dark:text-teal-400 shadow-sm cursor-pointer'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
                 }`}
             >

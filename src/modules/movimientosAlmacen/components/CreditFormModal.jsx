@@ -4,9 +4,6 @@ import Modal from '../../../components/ui/Modal.jsx'
 import { toast } from '../../../utils/toast'
 import { movalmacenController } from '../controllers/movalmacen'
 
-const fieldCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all text-sm font-bold dark:text-white'
-
 export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalculado, onProcessed }) {
   const [tipoPago, setTipoPago] = useState('12')
   const [cantDias, setCantDias] = useState(30)
@@ -83,7 +80,7 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
               onClick={() => setTipoPago('12')}
               className={`py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 tipoPago === '12'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -95,7 +92,7 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
               onClick={() => setTipoPago('6')}
               className={`py-2.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 tipoPago === '6'
-                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs'
+                  ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -117,7 +114,7 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
                   min={1}
                   value={cantDias}
                   onChange={(e) => setCantDias(e.target.value)}
-                  className={fieldCls}
+                  className="input-field font-bold"
                 />
                 <div className="flex gap-1 mt-1.5">
                   {[15, 30, 45, 60].map((d) => (
@@ -146,7 +143,7 @@ export default function CreditFormModal({ isOpen, onClose, movimiento, totalCalc
                   min={1}
                   value={cantCuotas}
                   onChange={(e) => setCantCuotas(e.target.value)}
-                  className={fieldCls}
+                  className="input-field font-bold"
                 />
                 <div className="flex gap-1 mt-1.5">
                   {[1, 2, 3, 4].map((c) => (

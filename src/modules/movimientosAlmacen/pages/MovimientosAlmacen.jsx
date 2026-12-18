@@ -401,10 +401,10 @@ export default function MovimientosAlmacen() {
                 }
               }}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${puedeProcesar
-                  ? esTransferencia
-                    ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60 cursor-pointer'
-                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
-                  : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
+                ? esTransferencia
+                  ? 'bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60 cursor-pointer'
+                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-900/50 cursor-pointer'
+                : 'bg-slate-100 text-slate-400 border border-slate-200 dark:bg-slate-800/60 dark:text-slate-500 dark:border-slate-700 cursor-not-allowed opacity-70'
                 }`}
             >
               {esTransferencia ? <PaperAirplaneIcon className="h-4 w-4" /> : <CheckCircleIcon className="h-4 w-4" />}
@@ -481,23 +481,6 @@ export default function MovimientosAlmacen() {
       <PageHeader
         title="Movimientos de Almacén"
         dateRange={{ from: dateRange.from, to: dateRange.to, onChange: setDateRange }}
-        centerContent={
-          hasPermission('movalmacen.filtrar_sucursal') && (
-            <div className="w-60">
-              <SearchableSelect
-                emptyOptionLabel="Todos los almacenes"
-                options={(catalogos.almacenes || []).map((a) => ({
-                  value: a.id,
-                  label: a.nombre,
-                  sublabel: a.abastecimiento ? 'Lotes' : ''
-                }))}
-                value={almacenId}
-                onChange={setAlmacenId}
-                placeholder="Todos los almacenes"
-              />
-            </div>
-          )
-        }
         actions={
           <>
             <RefreshButton onClick={handleRefresh} loading={isLoading} title="Actualizar movimientos de almacén" />
@@ -535,6 +518,29 @@ export default function MovimientosAlmacen() {
 
       {!hasInlineModalOpen && (
         <>
+          {hasPermission('movalmacen.filtrar_sucursal') && (
+            <div className="w-full">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full">
+                <label className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
+                  Almacén / Sucursal
+                </label>
+                <div className="w-full flex-1">
+                  <SearchableSelect
+                    emptyOptionLabel="Todos los almacenes"
+                    options={(catalogos.almacenes || []).map((a) => ({
+                      value: a.id,
+                      label: a.nombre,
+                      sublabel: a.abastecimiento ? 'Lotes' : ''
+                    }))}
+                    value={almacenId}
+                    onChange={setAlmacenId}
+                    placeholder="Todos los almacenes"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           <KpiSummary
             items={[
               {
@@ -577,8 +583,8 @@ export default function MovimientosAlmacen() {
                   type="button"
                   onClick={() => setEstadoFilter(est)}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${active
-                      ? 'bg-[#01a59c] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                 >
                   {est}

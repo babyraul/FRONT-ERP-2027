@@ -318,7 +318,7 @@ export default function StockCargaMasivaModal({
             <button
               type="button"
               onClick={() => setFiltroEstado('todos')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'todos' ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs' : 'text-slate-600 dark:text-slate-400'
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'todos' ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm' : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               Todos ({productosPrincipales.length})
@@ -326,7 +326,7 @@ export default function StockCargaMasivaModal({
             <button
               type="button"
               onClick={() => setFiltroEstado('editados')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'editados' ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-xs' : 'text-slate-600 dark:text-slate-400'
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'editados' ? 'bg-white dark:bg-slate-900 text-[#01a59c] shadow-sm' : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               Editados ({totalEditados})
@@ -334,7 +334,7 @@ export default function StockCargaMasivaModal({
             <button
               type="button"
               onClick={() => setFiltroEstado('sin_stock')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'sin_stock' ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs' : 'text-slate-600 dark:text-slate-400'
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'sin_stock' ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-sm' : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               Sin Stock
@@ -342,7 +342,7 @@ export default function StockCargaMasivaModal({
             <button
               type="button"
               onClick={() => setFiltroEstado('negativos')}
-              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'negativos' ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-xs' : 'text-slate-600 dark:text-slate-400'
+              className={`px-2.5 py-1 rounded-lg font-bold transition-all ${filtroEstado === 'negativos' ? 'bg-white dark:bg-slate-900 text-rose-600 shadow-sm' : 'text-slate-600 dark:text-slate-400'
                 }`}
             >
               Negativos

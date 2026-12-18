@@ -310,7 +310,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 </div>
               </div>
               {nombre.trim().length >= 3 && (
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-full flex items-center gap-1 shadow-2xs">
+                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm">
                   <CheckCircleIcon className="h-3.5 w-3.5" /> Nombre Válido
                 </span>
               )}
@@ -354,7 +354,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
           </div>
 
           {/* SECCIÓN 2: BUSCADOR Y COMPOSICIÓN DE ÍTEMS */}
-          <div className="p-5 bg-gradient-to-br from-teal-50/40 via-white to-slate-50/30 dark:from-slate-900 dark:via-slate-900/90 dark:to-teal-950/20 rounded-2xl border border-teal-100/80 dark:border-teal-900/40 shadow-2xs space-y-4">
+          <div className="p-5 bg-gradient-to-br from-teal-50/40 via-white to-slate-50/30 dark:from-slate-900 dark:via-slate-900/90 dark:to-teal-950/20 rounded-2xl border border-teal-100/80 dark:border-teal-900/40 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-teal-100/60 dark:border-slate-800">
               <div className="flex items-center gap-2 text-xs font-bold text-[#01a59c] dark:text-teal-400 uppercase tracking-wider">
                 <div className="p-1.5 bg-teal-100/60 dark:bg-teal-950/60 rounded-lg text-[#01a59c]">
@@ -473,7 +473,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
                   Precio Final
                 </label>
-                <div className="px-3 py-2 text-sm font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-right  shadow-2xs">
+                <div className="px-3 py-2 text-sm font-bold rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-right  shadow-sm">
                   S/ {decimalFloor(itemPrecioFinal, 3)}
                 </div>
               </div>
@@ -495,7 +495,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
           </div>
 
           {/* SECCIÓN 3: GRILLA DE COMPONENTES ASIGNADOS */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
             <div className="bg-slate-50/80 dark:bg-slate-800/60 px-5 py-3 border-b border-slate-200/80 dark:border-slate-800 flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <CubeIcon className="h-4 w-4 text-[#01a59c]" />
@@ -535,7 +535,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                       const pf = getDetallePrecioFinal(item)
                       return (
                         <tr
-                          key={idx}
+                          key={item.IdPresentacion || item.presentacion_componente_id || item.id || idx}
                           className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                         >
                           <td className="py-2.5 px-4 font-semibold text-slate-800 dark:text-slate-200">
@@ -572,7 +572,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                                 min="0"
                                 value={item.Descuento}
                                 onChange={(e) => handleInlineDescuentoChange(idx, e.target.value)}
-                                className="w-18 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900  text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
+                                className="w-20 px-2 py-1 text-center text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900  text-slate-800 dark:text-white focus:ring-1 focus:ring-[#01a59c] outline-none"
                               />
                               <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                 {item.usarMargenGanancia ? '%' : 'S/'}
@@ -618,7 +618,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 <span className="text-xs uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
                   Precio Total del Combo:
                 </span>
-                <span className="text-xl font-bold  text-[#01a59c] dark:text-teal-400 bg-white dark:bg-slate-900 px-3.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 shadow-2xs">
+                <span className="text-xl font-bold  text-[#01a59c] dark:text-teal-400 bg-white dark:bg-slate-900 px-3.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800 shadow-sm">
                   S/ {decimalFloor(totalCalculado, 2)}
                 </span>
               </div>
@@ -632,7 +632,7 @@ export default function ComboModal({ isOpen, onClose, comboId, onSaved, variant 
                 type="button"
                 onClick={onClose}
                 disabled={submitting}
-                className="px-4 py-2 text-xs font-bold rounded-xl text-white bg-red-600 hover:bg-red-700 transition-colors shadow-2xs cursor-pointer"
+                className="px-4 py-2 text-xs font-bold rounded-xl text-white bg-red-600 hover:bg-red-700 transition-colors shadow-sm cursor-pointer"
               >
                 Cancelar
               </button>

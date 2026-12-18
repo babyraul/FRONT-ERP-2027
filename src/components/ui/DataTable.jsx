@@ -31,7 +31,7 @@ function Filter({ column, headerTitle }) {
         <select
           value={(columnFilterValue ?? '')}
           onChange={e => column.setFilterValue(e.target.value === '' ? undefined : e.target.value)}
-          className="w-full text-[11px] font-bold py-1.5 px-2 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all cursor-pointer shadow-2xs uppercase tracking-wider"
+          className="w-full text-[11px] font-bold py-1.5 px-2 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all cursor-pointer shadow-sm uppercase tracking-wider"
         >
           <option value="">{title}: TODOS</option>
           {filterOptions.map(opt => (
@@ -53,7 +53,7 @@ function Filter({ column, headerTitle }) {
         onChange={e => column.setFilterValue(e.target.value === '' ? undefined : e.target.value)}
         placeholder={title}
         title={`Filtrar por ${title}`}
-        className="w-full text-[11px] font-bold py-1.5 pl-7 pr-6 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400 placeholder:font-bold placeholder:uppercase placeholder:tracking-wider shadow-2xs"
+        className="w-full text-[11px] font-bold py-1.5 pl-7 pr-6 border border-slate-200/80 dark:border-slate-700/80 rounded-xl bg-white/50 dark:bg-slate-900/50 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#01a59c]/30 focus:border-[#01a59c] transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400 placeholder:font-bold placeholder:uppercase placeholder:tracking-wider shadow-sm"
       />
       {columnFilterValue ? (
         <button
@@ -164,7 +164,7 @@ export function DataTable({
         style={maxHeight ? { maxHeight } : {}}
       >
         <table className="w-full text-sm text-left border-collapse">
-          <thead className={stickyHeader ? 'sticky top-0 z-20 shadow-xs' : ''}>
+          <thead className={stickyHeader ? 'sticky top-0 z-20 shadow-sm' : ''}>
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id} className="border-b border-white/50 dark:border-slate-800/70">
                 {headerGroup.headers.map((header) => {

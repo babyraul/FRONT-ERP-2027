@@ -151,7 +151,7 @@ export default function ToastContainer() {
   const { notifications, removeNotification } = useNotificationStore()
 
   return (
-    <div className="fixed top-4 inset-x-0 z-[9999] flex flex-col items-center gap-2.5 px-4 pointer-events-none">
+    <div className="fixed top-4 inset-x-0 z-[300] flex flex-col items-center gap-2.5 px-4 pointer-events-none">
       {notifications.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onRemove={removeNotification} />
       ))}

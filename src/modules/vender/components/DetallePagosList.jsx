@@ -39,7 +39,7 @@ export default function DetallePagosList({
             return (
               <div
                 key={pago.id || index}
-                className="flex flex-col gap-2 p-2 dark:bg-slate-800/90 border dark:border-slate-700 rounded-xl shadow-2xs"
+                className="flex flex-col gap-2 p-2 dark:bg-slate-800/90 border dark:border-slate-700 rounded-xl shadow-sm"
               >
                 <div className="flex items-center gap-3">
                   {/* Ícono / Imagen del método */}

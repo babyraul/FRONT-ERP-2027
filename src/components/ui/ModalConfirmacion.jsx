@@ -3,7 +3,7 @@ import { AlertTriangle, AlertCircle, Info, CheckCircle2, HelpCircle, Loader2, X 
 
 /**
  * Componente ModalConfirmacion Reusable Global
- * Modal centrado de alta jerarquía (z-[9999]), con overlay completo sobre el Navbar,
+ * Modal centrado de alta jerarquía (z-[200]), con overlay completo sobre el Navbar,
  * diseño corporativo coherente con el sistema, animaciones fluidas y botones temáticos.
  *
  * @param {boolean} isOpen - Estado de visibilidad del modal
@@ -103,7 +103,7 @@ export const ModalConfirmacion = ({
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={handleBackdropClick}
     >
       <div

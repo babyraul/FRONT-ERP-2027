@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import {
   DocumentArrowUpIcon,
-  TrashIcon,
   CheckBadgeIcon,
   XMarkIcon,
   ArrowPathIcon,
 } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
+import { ActionCell, DeleteRowButton } from '../../../components/ui/ActionButtons.jsx'
 import ProveedorSearchInput from './ProveedorSearchInput.jsx'
 import { comprasController } from '../controllers/comprasController.js'
 import { proveedorController } from '../../proveedores/controllers/proveedor.js'
@@ -24,12 +24,6 @@ import {
 } from '../../../utils/Operaciones.js'
 import { usePermission } from '../../../hooks/usePermission.js'
 import { toast } from '../../../utils/toast.js'
-
-const inputCls =
-  'w-full px-3.5 py-2.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 outline-none transition-all'
-
-const compactInputCls =
-  'w-full px-2.5 py-1.5 bg-transparent hover:bg-slate-50 dark:hover:bg-slate-800/60 focus:bg-white dark:focus:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:border-[#01a59c] rounded-lg text-xs font-semibold text-slate-900 dark:text-white outline-none transition-all'
 
 const DEFAULT_AFECTACIONES = [
   { value: '10', label: '10 - Gravado Oneroso (18%)' },
@@ -852,657 +846,615 @@ export default function CompraFormModal({
 
   return (
     <>
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      variant="inline"
-      title={compraEdit ? `Editar Compra ${compraEdit.serie}-${compraEdit.correlativo}` : 'Registrar Compra'}
-      subtitle={
-        sireInicial
-          ? `Conversión directa desde SIRE ${sireInicial.periodo} (${sireInicial.serie}-${sireInicial.correlativo})`
-          : 'Registro de comprobante en estado PENDIENTE (el pago y recepción se procesan luego)'
-      }
-      confirmText={compraEdit ? 'Guardar Cambios' : 'Guardar Compra'}
-      onConfirm={handleSubmit}
-      isProcessing={isSubmitting}
-      extraHeader={
-        !compraEdit && !archivoXml && !archivoPdf && (
-          <label
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-[#01a59c]/40 text-[#01a59c] text-xs font-bold transition-colors ${
-              isParsingPdf ? 'opacity-60 cursor-wait' : 'cursor-pointer hover:bg-teal-100/70'
-            }`}
-          >
-            <DocumentArrowUpIcon className="h-4 w-4" />
-            {isParsingPdf ? 'Analizando PDF...' : 'Importar XML / PDF'}
-            <input
-              type="file"
-              accept=".xml,.pdf"
-              disabled={isParsingPdf}
-              onChange={handleImportArchivo}
-              className="hidden"
-            />
-          </label>
-        )
-      }
-    >
-      <div className="space-y-6">
-        {(archivoXml || archivoPdf) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/20 border border-[#01a59c]/40 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckBadgeIcon className="h-5 w-5 text-[#01a59c] shrink-0" />
-              <div className="min-w-0">
-                <span className="font-bold text-slate-800 dark:text-slate-100">
-                  {archivoXml ? 'Compra importada desde XML:' : 'Compra importada desde PDF:'}
-                </span>{' '}
-                <span className="font-semibold text-[#01a59c] truncate">{archivoXml || archivoPdf}</span>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        variant="inline"
+        title={compraEdit ? `Editar Compra ${compraEdit.serie}-${compraEdit.correlativo}` : 'Registrar Compra'}
+        subtitle={
+          sireInicial
+            ? `Conversión directa desde SIRE ${sireInicial.periodo} (${sireInicial.serie}-${sireInicial.correlativo})`
+            : 'Registro de comprobante en estado PENDIENTE (el pago y recepción se procesan luego)'
+        }
+        confirmText={compraEdit ? 'Guardar Cambios' : 'Guardar Compra'}
+        onConfirm={handleSubmit}
+        isProcessing={isSubmitting}
+        extraHeader={
+          !compraEdit && !archivoXml && !archivoPdf && (
+            <label
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-[#01a59c]/40 text-[#01a59c] text-xs font-bold transition-colors ${isParsingPdf ? 'opacity-60 cursor-wait' : 'cursor-pointer hover:bg-teal-100/70'
+                }`}
+            >
+              <DocumentArrowUpIcon className="h-4 w-4" />
+              {isParsingPdf ? 'Analizando PDF...' : 'Importar XML / PDF'}
+              <input
+                type="file"
+                accept=".xml,.pdf"
+                disabled={isParsingPdf}
+                onChange={handleImportArchivo}
+                className="hidden"
+              />
+            </label>
+          )
+        }
+      >
+        <div className="space-y-6">
+          {(archivoXml || archivoPdf) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-900/20 border border-[#01a59c]/40 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckBadgeIcon className="h-5 w-5 text-[#01a59c] shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-bold text-slate-800 dark:text-slate-100">
+                    {archivoXml ? 'Compra importada desde XML:' : 'Compra importada desde PDF:'}
+                  </span>{' '}
+                  <span className="font-semibold text-[#01a59c] truncate">{archivoXml || archivoPdf}</span>
+                </div>
               </div>
+              {!compraEdit && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleDesvincularArchivo}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors cursor-pointer"
+                  >
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                    Desvincular
+                  </button>
+                </div>
+              )}
             </div>
-            {!compraEdit && (
-              <div className="flex items-center gap-2 shrink-0">
+          )}
+          {/* Sección 1: Cabecera del Comprobante */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleDesvincularArchivo}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors cursor-pointer"
+                  onClick={() => {
+                    setEsFormal(true)
+                    setTipoComprobanteId('01')
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${esFormal
+                    ? 'bg-[#01a59c] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
                 >
-                  <XMarkIcon className="h-3.5 w-3.5" />
-                  Desvincular
+                  Compra Formal SUNAT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEsFormal(false)
+                    setTipoComprobanteId('00')
+                  }}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${!esFormal
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                >
+                  Compra Informal / Ticket
                 </button>
               </div>
-            )}
-          </div>
-        )}
-        {/* Sección 1: Cabecera del Comprobante */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="md:col-span-4 flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEsFormal(true)
-                  setTipoComprobanteId('01')
-                }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${esFormal
-                  ? 'bg-[#01a59c] text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-              >
-                Compra Formal SUNAT
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEsFormal(false)
-                  setTipoComprobanteId('00')
-                }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${!esFormal
-                  ? 'bg-amber-600 text-white'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-              >
-                Compra Informal / Ticket
-              </button>
-            </div>
-            <span className="text-[11px] font-bold uppercase px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              Origen: {tipoOrigen}
-            </span>
-          </div>
-
-          <div className="md:col-span-2">
-            <ProveedorSearchInput
-              proveedor={proveedorSeleccionado}
-              setProveedor={setProveedorSeleccionado}
-            />
-          </div>
-
-          <SearchableSelect
-            label="Tipo Comprobante *"
-            options={comprobanteOptions}
-            value={tipoComprobanteId}
-            onChange={(val) => setTipoComprobanteId(val || '01')}
-            allowEmpty={false}
-          />
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Serie *</label>
-              <input
-                type="text"
-                value={serie}
-                onChange={(e) => setSerie(e.target.value.toUpperCase())}
-                className={inputCls}
-                placeholder={esFormal ? 'F001' : 'NV01'}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Correlativo *</label>
-              <input
-                type="text"
-                value={correlativo}
-                onChange={(e) => setCorrelativo(e.target.value)}
-                className={inputCls}
-                placeholder="000123"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Emisión *</label>
-            <input
-              type="date"
-              value={fechaEmision}
-              onChange={(e) => setFechaEmision(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Vencimiento</label>
-            <input
-              type="date"
-              value={fechaVencimiento}
-              onChange={(e) => setFechaVencimiento(e.target.value)}
-              className={inputCls}
-            />
-          </div>
-
-          <SearchableSelect
-            label="Moneda *"
-            options={monedaOptions}
-            value={idMoneda}
-            onChange={(val) => {
-              const m = val || 'PEN'
-              setIdMoneda(m)
-              setTipoCambio(m === 'PEN' ? '1' : String(tipoCambioDefault))
-            }}
-            allowEmpty={false}
-          />
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                Tipo Cambio {idMoneda !== 'PEN' && '*'}
-              </label>
-              <input
-                type="number"
-                step="0.001"
-                disabled={idMoneda === 'PEN'}
-                value={tipoCambio}
-                onChange={(e) => setTipoCambio(e.target.value)}
-                className={`${inputCls} disabled:opacity-60`}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Flete (Prorrateo)</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={montoFlete}
-                onChange={(e) => setMontoFlete(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Sección 2: Buscador Rápido y Detalle de Productos */}
-        <div className="space-y-3">
-          <div className="relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <h3 className="text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
-                Detalle de Productos
-              </h3>
-              <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
+              <span className="text-[11px] font-bold uppercase px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                Origen: {tipoOrigen}
               </span>
-              {items.some((i) => !i.producto_id && !i.crear_nuevo) && (
-                <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
-                  {items.filter((i) => !i.producto_id && !i.crear_nuevo).length} sin emparejar
-                </span>
-              )}
-              {items.some((i) => i.crear_nuevo) && (
-                <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-[#01a59c] text-[11px] font-bold">
-                  {items.filter((i) => i.crear_nuevo).length} nuevo(s)
-                </span>
-              )}
             </div>
-            <div className="w-full sm:w-96">
-              <SearchableSelect
-                options={prodPresOptions}
-                value={selProdPres}
-                onChange={handleSelectProdPres}
-                placeholder="+ Buscar y agregar producto o código de barras..."
+
+            <div className="md:col-span-2">
+              <ProveedorSearchInput
+                proveedor={proveedorSeleccionado}
+                setProveedor={setProveedorSeleccionado}
               />
+            </div>
+
+            <SearchableSelect
+              label="Tipo Comprobante *"
+              options={comprobanteOptions}
+              value={tipoComprobanteId}
+              onChange={(val) => setTipoComprobanteId(val || '01')}
+              allowEmpty={false}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Serie *</label>
+                <input
+                  type="text"
+                  value={serie}
+                  onChange={(e) => setSerie(e.target.value.toUpperCase())}
+                  className="input-field"
+                  placeholder={esFormal ? 'F001' : 'NV01'}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Correlativo *</label>
+                <input
+                  type="text"
+                  value={correlativo}
+                  onChange={(e) => setCorrelativo(e.target.value)}
+                  className="input-field"
+                  placeholder="000123"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Emisión *</label>
+              <input
+                type="date"
+                value={fechaEmision}
+                onChange={(e) => setFechaEmision(e.target.value)}
+                className="input-field"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Fecha Vencimiento</label>
+              <input
+                type="date"
+                value={fechaVencimiento}
+                onChange={(e) => setFechaVencimiento(e.target.value)}
+                className="input-field"
+              />
+            </div>
+
+            <SearchableSelect
+              label="Moneda *"
+              options={monedaOptions}
+              value={idMoneda}
+              onChange={(val) => {
+                const m = val || 'PEN'
+                setIdMoneda(m)
+                setTipoCambio(m === 'PEN' ? '1' : String(tipoCambioDefault))
+              }}
+              allowEmpty={false}
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  Tipo Cambio {idMoneda !== 'PEN' && '*'}
+                </label>
+                <input
+                  type="number"
+                  step="0.001"
+                  disabled={idMoneda === 'PEN'}
+                  value={tipoCambio}
+                  onChange={(e) => setTipoCambio(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Flete (Prorrateo)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={montoFlete}
+                  onChange={(e) => setMontoFlete(e.target.value)}
+                  className="input-field"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="table-container overflow-x-auto">
-            {(() => {
-              const showColPrecioVenta = canInsertaPVenta
-              return (
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead className="table-thead">
-                    <tr>
-                      <th className="px-3 py-2.5">Producto</th>
-                      <th className="px-3 py-2.5 w-48">Afectación IGV</th>
-                      <th className="px-3 py-2.5 text-center w-16">Bonif.</th>
-                      <th className="px-3 py-2.5 text-right w-24">Cant.</th>
-                      <th className="px-3 py-2.5 text-right w-28">P. Unit. (c/IGV)</th>
-                      {showColPrecioVenta && (
-                        <th className="px-3 py-2.5 text-right w-28">P. Venta *</th>
-                      )}
-                      <th className="px-3 py-2.5 text-right w-24">Subtotal</th>
-                      <th className="px-3 py-2.5 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {items.length === 0 ? (
+          {/* Sección 2: Buscador Rápido y Detalle de Productos */}
+          <div className="space-y-3">
+            <div className="relative z-30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  Detalle de Productos
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
+                </span>
+                {items.some((i) => !i.producto_id && !i.crear_nuevo) && (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
+                    {items.filter((i) => !i.producto_id && !i.crear_nuevo).length} sin emparejar
+                  </span>
+                )}
+                {items.some((i) => i.crear_nuevo) && (
+                  <span className="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-[#01a59c] text-[11px] font-bold">
+                    {items.filter((i) => i.crear_nuevo).length} nuevo(s)
+                  </span>
+                )}
+              </div>
+              <div className="w-full sm:w-96">
+                <SearchableSelect
+                  options={prodPresOptions}
+                  value={selProdPres}
+                  onChange={handleSelectProdPres}
+                  placeholder="+ Buscar y agregar producto o código de barras..."
+                />
+              </div>
+            </div>
+
+            <div className="table-container border-2 border-slate-200 dark:border-slate-700 rounded-xl shadow-md overflow-x-auto">
+              {(() => {
+                const showColPrecioVenta = canInsertaPVenta
+                return (
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="table-thead">
                       <tr>
-                        <td colSpan={showColPrecioVenta ? 8 : 7} className="px-3 py-8 text-center text-slate-400">
-                          Use el buscador superior para agregar productos o importe un XML UBL 2.1.
-                        </td>
+                        <th className="px-3 py-2.5">Producto</th>
+                        <th className="px-3 py-2.5 w-48">Afectación IGV</th>
+                        <th className="px-3 py-2.5 text-center w-16">Bonif.</th>
+                        <th className="px-3 py-2.5 text-right w-24">Cant.</th>
+                        <th className="px-3 py-2.5 text-right w-28">P. Unit. (c/IGV)</th>
+                        {showColPrecioVenta && (
+                          <th className="px-3 py-2.5 text-right w-28">P. Venta *</th>
+                        )}
+                        <th className="px-3 py-2.5 text-right w-24">Subtotal</th>
+                        <th className="px-3 py-2.5 w-10"></th>
                       </tr>
-                    ) : (
-                      items.map((it, idx) => {
-                        const lineTotal = it.es_bonificacion
-                          ? 0
-                          : Number(it.cantidad || 0) * Number(it.precio_unitario || 0)
-                        const costoItem = it.es_bonificacion ? 0 : Number(it.precio_unitario || 0)
-                        const ventaItem = Number(it.precio_venta)
-                        const ventaError =
-                          canInsertaPVenta
-                            ? it.precio_venta === '' || it.precio_venta === undefined
-                              ? 'Requerido'
-                              : !Number.isFinite(ventaItem) || ventaItem <= 0
-                                ? 'Mayor a 0.00'
-                                : ventaItem < costoItem
-                                  ? 'Menor al costo'
-                                  : ventaItem === costoItem
-                                    ? 'Igual al costo'
-                                    : ''
-                            : ''
-                        return (
-                          <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                            <td className="px-3 py-2">
-                              {it.producto_id ? (
-                                <div>
-                                  <div className="font-semibold text-slate-800 dark:text-slate-100">
-                                    {it.nombre}
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {items.length === 0 ? (
+                        <tr>
+                          <td colSpan={showColPrecioVenta ? 8 : 7} className="px-3 py-8 text-center text-slate-400">
+                            Use el buscador superior para agregar productos o importe un XML UBL 2.1.
+                          </td>
+                        </tr>
+                      ) : (
+                        items.map((it, idx) => {
+                          const lineTotal = it.es_bonificacion
+                            ? 0
+                            : Number(it.cantidad || 0) * Number(it.precio_unitario || 0)
+                          const costoItem = it.es_bonificacion ? 0 : Number(it.precio_unitario || 0)
+                          const ventaItem = Number(it.precio_venta)
+                          const ventaError =
+                            canInsertaPVenta
+                              ? it.precio_venta === '' || it.precio_venta === undefined
+                                ? 'Requerido'
+                                : !Number.isFinite(ventaItem) || ventaItem <= 0
+                                  ? 'Mayor a 0.00'
+                                  : ventaItem < costoItem
+                                    ? 'Menor al costo'
+                                    : ventaItem === costoItem
+                                      ? 'Igual al costo'
+                                      : ''
+                              : ''
+                          return (
+                            <tr key={it.id || `${it.producto_id || 'new'}-${it.presentacion_id || 'p'}-${it.codigo_sku_proveedor || idx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                              <td className="px-3 py-2">
+                                {it.producto_id ? (
+                                  <div>
+                                    <div className="font-semibold text-slate-800 dark:text-slate-100">
+                                      {it.nombre}
+                                    </div>
+                                    {it.presentacion_nombre && (
+                                      <div className="text-[11px] text-slate-500">{it.presentacion_nombre}</div>
+                                    )}
+                                    {it.descripcion_proveedor && (
+                                      <div className="text-[10px] text-slate-500">XML: {it.descripcion_proveedor}</div>
+                                    )}
                                   </div>
-                                  {it.presentacion_nombre && (
-                                    <div className="text-[11px] text-slate-500">{it.presentacion_nombre}</div>
-                                  )}
-                                  {it.descripcion_proveedor && (
-                                    <div className="text-[10px] text-slate-500">XML: {it.descripcion_proveedor}</div>
-                                  )}
-                                </div>
-                              ) : it.crear_nuevo ? (
-                                <div className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold leading-none">
-                                      NUEVO
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setItems((prev) =>
-                                          prev.map((row, i) => (i === idx ? { ...row, crear_nuevo: false } : row))
-                                        )
-                                      }
-                                      className="text-[11px] font-bold text-slate-500 hover:text-[#01a59c] cursor-pointer"
-                                    >
-                                      Emparejar existente
-                                    </button>
-                                  </div>
-                                  <input
-                                    type="text"
-                                    value={it.nombre}
-                                    onChange={(e) =>
-                                      setItems((prev) =>
-                                        prev.map((row, i) => (i === idx ? { ...row, nombre: e.target.value } : row))
-                                      )
-                                    }
-                                    placeholder="Nombre del nuevo producto..."
-                                    className={compactInputCls}
-                                  />
-                                  {!canInsertaPVenta && (
-                                    <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                      Pendiente P. Venta en Productos (se creará no vendible)
-                                    </div>
-                                  )}
-                                  {it.codigo_sku_proveedor && (
-                                    <div className="text-[10px] text-slate-400">
-                                      SKU XML: {it.codigo_sku_proveedor}
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <div className="space-y-1.5 p-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
-                                      Sin emparejar: {it.descripcion_proveedor || it.nombre}
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const topSug = (it.sugerencias || []).find((s) => s.score >= 55)
-                                        if (topSug) {
-                                          toast.warning(
-                                            'Posible producto duplicado',
-                                            `Existe un producto parecido (${topSug.score}%): "${topSug.option.label}". Verifique antes de crear uno nuevo.`
+                                ) : it.crear_nuevo ? (
+                                  <div className="space-y-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-300 dark:border-amber-700 text-[10px] font-bold leading-none">
+                                        NUEVO
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setItems((prev) =>
+                                            prev.map((row, i) => (i === idx ? { ...row, crear_nuevo: false } : row))
                                           )
                                         }
+                                        className="text-[11px] font-bold text-slate-500 hover:text-[#01a59c] cursor-pointer"
+                                      >
+                                        Emparejar existente
+                                      </button>
+                                    </div>
+                                    <input
+                                      type="text"
+                                      value={it.nombre}
+                                      onChange={(e) =>
+                                        setItems((prev) =>
+                                          prev.map((row, i) => (i === idx ? { ...row, nombre: e.target.value } : row))
+                                        )
+                                      }
+                                      placeholder="Nombre del nuevo producto..."
+                                      className="input-field px-2.5 py-1.5 text-xs"
+                                    />
+                                    {!canInsertaPVenta && (
+                                      <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                        Pendiente P. Venta en Productos (se creará no vendible)
+                                      </div>
+                                    )}
+                                    {it.codigo_sku_proveedor && (
+                                      <div className="text-[10px] text-slate-400">
+                                        SKU XML: {it.codigo_sku_proveedor}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1.5 p-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
+                                        Sin emparejar: {it.descripcion_proveedor || it.nombre}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const topSug = (it.sugerencias || []).find((s) => s.score >= 55)
+                                          if (topSug) {
+                                            toast.warning(
+                                              'Posible producto duplicado',
+                                              `Existe un producto parecido (${topSug.score}%): "${topSug.option.label}". Verifique antes de crear uno nuevo.`
+                                            )
+                                          }
+                                          setItems((prev) =>
+                                            prev.map((row, i) =>
+                                              i === idx
+                                                ? {
+                                                  ...row,
+                                                  crear_nuevo: true,
+                                                  nombre: row.descripcion_proveedor || row.nombre || '',
+                                                  precio_venta: row.precio_venta ?? '',
+                                                }
+                                                : row
+                                            )
+                                          )
+                                        }}
+                                        className="px-2 py-0.5 rounded-md bg-[#01a59c] hover:bg-[#018e86] text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
+                                      >
+                                        + Crear nuevo
+                                      </button>
+                                    </div>
+                                    {Array.isArray(it.sugerencias) && it.sugerencias.length > 0 && (
+                                      <div className="space-y-1 pt-0.5">
+                                        <p className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                          Sugerencias parecidas (evita duplicados):
+                                        </p>
+                                        <div className="flex flex-col gap-1">
+                                          {it.sugerencias.map((sug, sIdx) => (
+                                            <div
+                                              key={sug.option.value || sIdx}
+                                              className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60"
+                                            >
+                                              <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
+                                                <span className="text-[#01a59c] font-bold mr-1">{sug.score}%</span>
+                                                {sug.option.label}
+                                              </span>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const f = sug.option
+                                                  setItems((prev) =>
+                                                    prev.map((row, i) =>
+                                                      i === idx
+                                                        ? {
+                                                          ...row,
+                                                          producto_id: f.producto.id,
+                                                          presentacion_id: f.presentacion?.id || null,
+                                                          nombre: f.producto.nombre,
+                                                          presentacion_nombre: f.presentacion?.nombre || '',
+                                                          precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
+                                                          crear_nuevo: false,
+                                                        }
+                                                        : row
+                                                    )
+                                                  )
+                                                }}
+                                                className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
+                                              >
+                                                Vincular
+                                              </button>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    )}
+                                    <SearchableSelect
+                                      options={prodPresOptions}
+                                      value=""
+                                      onChange={(val) => {
+                                        const f = prodPresOptions.find((o) => o.value === val)
+                                        if (!f) return
                                         setItems((prev) =>
                                           prev.map((row, i) =>
                                             i === idx
                                               ? {
                                                 ...row,
-                                                crear_nuevo: true,
-                                                nombre: row.descripcion_proveedor || row.nombre || '',
-                                                precio_venta: row.precio_venta ?? '',
+                                                producto_id: f.producto.id,
+                                                presentacion_id: f.presentacion?.id || null,
+                                                nombre: f.producto.nombre,
+                                                presentacion_nombre: f.presentacion?.nombre || '',
+                                                precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
+                                                crear_nuevo: false,
                                               }
                                               : row
                                           )
                                         )
                                       }}
-                                      className="px-2 py-0.5 rounded-md bg-[#01a59c] hover:bg-[#018e86] text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
-                                    >
-                                      + Crear nuevo
-                                    </button>
+                                      placeholder="Seleccionar producto interno..."
+                                    />
                                   </div>
-                                  {Array.isArray(it.sugerencias) && it.sugerencias.length > 0 && (
-                                    <div className="space-y-1 pt-0.5">
-                                      <p className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
-                                        Sugerencias parecidas (evita duplicados):
-                                      </p>
-                                      <div className="flex flex-col gap-1">
-                                        {it.sugerencias.map((sug, sIdx) => (
-                                          <div
-                                            key={sug.option.value || sIdx}
-                                            className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/70 border border-amber-200/80 dark:border-amber-800/60"
-                                          >
-                                            <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
-                                              <span className="text-[#01a59c] font-bold mr-1">{sug.score}%</span>
-                                              {sug.option.label}
-                                            </span>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const f = sug.option
-                                                setItems((prev) =>
-                                                  prev.map((row, i) =>
-                                                    i === idx
-                                                      ? {
-                                                        ...row,
-                                                        producto_id: f.producto.id,
-                                                        presentacion_id: f.presentacion?.id || null,
-                                                        nombre: f.producto.nombre,
-                                                        presentacion_nombre: f.presentacion?.nombre || '',
-                                                        precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
-                                                        crear_nuevo: false,
-                                                      }
-                                                      : row
-                                                  )
-                                                )
-                                              }}
-                                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shrink-0 cursor-pointer transition-colors"
-                                            >
-                                              Vincular
-                                            </button>
-                                          </div>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  )}
-                                  <SearchableSelect
-                                    options={prodPresOptions}
-                                    value=""
-                                    onChange={(val) => {
-                                      const f = prodPresOptions.find((o) => o.value === val)
-                                      if (!f) return
-                                      setItems((prev) =>
-                                        prev.map((row, i) =>
-                                          i === idx
-                                            ? {
-                                              ...row,
-                                              producto_id: f.producto.id,
-                                              presentacion_id: f.presentacion?.id || null,
-                                              nombre: f.producto.nombre,
-                                              presentacion_nombre: f.presentacion?.nombre || '',
-                                              precio_venta: String(Number(f.presentacion?.precio_venta || 0)),
-                                              crear_nuevo: false,
-                                            }
-                                            : row
-                                        )
-                                      )
-                                    }}
-                                    placeholder="Seleccionar producto interno..."
-                                  />
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-3 py-2">
-                              <SearchableSelect
-                                options={afectacionOptions}
-                                value={it.tipo_afectacion_igv_id}
-                                onChange={(val) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === idx ? { ...row, tipo_afectacion_igv_id: val || '10' } : row
-                                    )
-                                  )
-                                }
-                                allowEmpty={false}
-                              />
-                            </td>
-                            <td className="px-3 py-2 text-center">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(it.es_bonificacion)}
-                                onChange={(e) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === idx ? { ...row, es_bonificacion: e.target.checked } : row
-                                    )
-                                  )
-                                }
-                                title="Bonificación gratuita (R87: no suma a total ni CxP)"
-                                className="accent-[#01a59c] cursor-pointer"
-                              />
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <input
-                                type="number"
-                                min="0.01"
-                                step="0.01"
-                                value={it.cantidad}
-                                onChange={(e) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
-                                  )
-                                }
-                                className={`${compactInputCls} text-right`}
-                              />
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                disabled={Boolean(it.es_bonificacion)}
-                                value={it.es_bonificacion ? '0' : it.precio_unitario}
-                                onChange={(e) =>
-                                  setItems((prev) =>
-                                    prev.map((row, i) =>
-                                      i === idx ? { ...row, precio_unitario: e.target.value } : row
-                                    )
-                                  )
-                                }
-                                className={`${compactInputCls} text-right disabled:opacity-50`}
-                              />
-                            </td>
-                            {showColPrecioVenta && (
-                              <td className="px-3 py-2 text-right">
-                                <div>
-                                  <input
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    value={it.precio_venta ?? ''}
-                                    onChange={(e) =>
-                                      setItems((prev) =>
-                                        prev.map((row, i) =>
-                                          i === idx ? { ...row, precio_venta: e.target.value } : row
-                                        )
-                                      )
-                                    }
-                                    placeholder="0.00"
-                                    className={`${compactInputCls} text-right ${ventaError
-                                      ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
-                                      : ''
-                                      }`}
-                                  />
-                                  {ventaError && (
-                                    <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">
-                                      {ventaError}
-                                    </p>
-                                  )}
-                                </div>
+                                )}
                               </td>
-                            )}
-                            <td className="px-3 py-2 text-right font-bold text-slate-900 dark:text-white">
-                              {lineTotal.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2 text-center">
-                              <button
-                                type="button"
-                                onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                                className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 hover:bg-red-100 cursor-pointer"
-                                title="Quitar ítem"
-                              >
-                                <TrashIcon className="h-4 w-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })
-                    )}
-                  </tbody>
-                </table>
-              )
-            })()}
+                              <td className="px-3 py-2">
+                                <SearchableSelect
+                                  options={afectacionOptions}
+                                  value={it.tipo_afectacion_igv_id}
+                                  onChange={(val) =>
+                                    setItems((prev) =>
+                                      prev.map((row, i) =>
+                                        i === idx ? { ...row, tipo_afectacion_igv_id: val || '10' } : row
+                                      )
+                                    )
+                                  }
+                                  allowEmpty={false}
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(it.es_bonificacion)}
+                                  onChange={(e) =>
+                                    setItems((prev) =>
+                                      prev.map((row, i) =>
+                                        i === idx ? { ...row, es_bonificacion: e.target.checked } : row
+                                      )
+                                    )
+                                  }
+                                  title="Bonificación gratuita (R87: no suma a total ni CxP)"
+                                  className="accent-[#01a59c] cursor-pointer"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <input
+                                  type="number"
+                                  min="0.01"
+                                  step="0.01"
+                                  value={it.cantidad}
+                                  onChange={(e) =>
+                                    setItems((prev) =>
+                                      prev.map((row, i) => (i === idx ? { ...row, cantidad: e.target.value } : row))
+                                    )
+                                  }
+                                  className="input-field px-2.5 py-1.5 text-xs text-right"
+                                />
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  disabled={Boolean(it.es_bonificacion)}
+                                  value={it.es_bonificacion ? '0' : it.precio_unitario}
+                                  onChange={(e) =>
+                                    setItems((prev) =>
+                                      prev.map((row, i) =>
+                                        i === idx ? { ...row, precio_unitario: e.target.value } : row
+                                      )
+                                    )
+                                  }
+                                  className="input-field px-2.5 py-1.5 text-xs text-right"
+                                />
+                              </td>
+                              {showColPrecioVenta && (
+                                <td className="px-3 py-2 text-right">
+                                  <div>
+                                    <input
+                                      type="number"
+                                      min="0.01"
+                                      step="0.01"
+                                      value={it.precio_venta ?? ''}
+                                      onChange={(e) =>
+                                        setItems((prev) =>
+                                          prev.map((row, i) =>
+                                            i === idx ? { ...row, precio_venta: e.target.value } : row
+                                          )
+                                        )
+                                      }
+                                      placeholder="0.00"
+                                      className={`input-field px-2.5 py-1.5 text-xs text-right ${ventaError
+                                        ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500 text-rose-600 dark:text-rose-400'
+                                        : ''
+                                        }`}
+                                    />
+                                    {ventaError && (
+                                      <p className="text-[10px] font-semibold text-rose-500 mt-0.5 leading-tight">
+                                        {ventaError}
+                                      </p>
+                                    )}
+                                  </div>
+                                </td>
+                              )}
+                              <td className="px-3 py-2 text-right font-bold text-slate-900 dark:text-white">
+                                {lineTotal.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2 text-center">
+                                <ActionCell>
+                                  <DeleteRowButton
+                                    onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                                    title="Quitar ítem"
+                                  />
+                                </ActionCell>
+                              </td>
+                            </tr>
+                          )
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                )
+              })()}
+            </div>
           </div>
-        </div>
 
-        {/* Sección 3: Resumen Fiscal, Detracción SPOT y Condición de Pago */}
-        <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
-          {/* Detracción + Pago CxP */}
-          {/* <div className="space-y-4 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30">
-            <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer">
+          {/* Sección 3: Resumen Fiscal, Detracción SPOT y Condición de Pago */}
+          <div className="grid grid-cols-1 lg:grid-cols-1 gap-6">
+
+            {/* Totales y Tolerancia */}
+            <div className="space-y-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30 text-xs">
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5 ">
+                <div className="flex justify-between text-slate-500">
+                  <span>Op. Gravada:</span>
+                  <span>{idMoneda} {totales.gravado.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Exonerada / Inafecta:</span>
+                  <span>{idMoneda} {(totales.exonerado + totales.inafecto).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Gratuitas / Bonificaciones (R87):</span>
+                  <span>{idMoneda} {totales.gratuito.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>IGV (18%):</span>
+                  <span>{idMoneda} {totales.igv.toFixed(2)}</span>
+                </div>
+                {totalDeclaradoNum !== null && ajusteRedondeo !== 0 && (
+                  <div className={`flex justify-between ${Math.abs(ajusteRedondeo) > 0.05 ? 'text-rose-600 font-bold' : 'text-amber-600'}`}>
+                    <span>Ajuste Redondeo (máx ±0.05):</span>
+                    <span>{ajusteRedondeo > 0 ? `+${ajusteRedondeo.toFixed(2)}` : ajusteRedondeo.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm font-black text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-700">
+                  <span>TOTAL COMPRA:</span>
+                  <span>{idMoneda} {totalFinal.toFixed(2)}</span>
+                </div>
+                {aplicaDetraccion && (
+                  <div className="flex justify-between text-sm font-black text-[#01a59c]">
+                    <span>NETO A CUENTA POR PAGAR:</span>
+                    <span>{idMoneda} {netoCxp.toFixed(2)}</span>
+                  </div>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Observación</label>
                 <input
-                  type="checkbox"
-                  checked={aplicaDetraccion}
-                  onChange={(e) => setAplicaDetraccion(e.target.checked)}
-                  className="accent-[#01a59c]"
+                  type="text"
+                  value={observacion}
+                  onChange={(e) => setObservacion(e.target.value)}
+                  className="input-field"
+                  placeholder="Notas comerciales o referencia de guía..."
                 />
-                Aplica Detracción SPOT Perú (R70)
-              </label>
-              {aplicaDetraccion && (
-                <span className="text-xs  font-bold text-amber-600">
-                  Detracción: {idMoneda} {montoDetraccion.toFixed(2)}
-                </span>
-              )}
-            </div>
-
-            {aplicaDetraccion && (
-              <SearchableSelect
-                label="Código de Detracción *"
-                options={detraccionOptions}
-                value={codigoDetraccion}
-                onChange={(val) => setCodigoDetraccion(val || '')}
-                allowEmpty={false}
-                placeholder="Buscar código SPOT..."
-              />
-            )}
-
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
-              <p className="font-bold text-slate-700 dark:text-slate-300">
-                Flujo de Procesamiento (R64):
-              </p>
-              <p>
-                Al guardar, la compra se registra en estado <span className="font-bold text-amber-600">PENDIENTE</span> sin procesar pagos ni mover tesorería. Desde el listado podrás <span className="font-bold text-[#01a59c]">Procesar</span> para elegir Contado o Crédito e ingresar opcionalmente a almacén.
-              </p>
-            </div>
-          </div> */}
-
-          {/* Totales y Tolerancia */}
-          <div className="space-y-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/40 dark:bg-slate-800/30 text-xs">
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1.5 ">
-              <div className="flex justify-between text-slate-500">
-                <span>Op. Gravada:</span>
-                <span>{idMoneda} {totales.gravado.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Exonerada / Inafecta:</span>
-                <span>{idMoneda} {(totales.exonerado + totales.inafecto).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>Gratuitas / Bonificaciones (R87):</span>
-                <span>{idMoneda} {totales.gratuito.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-slate-500">
-                <span>IGV (18%):</span>
-                <span>{idMoneda} {totales.igv.toFixed(2)}</span>
-              </div>
-              {totalDeclaradoNum !== null && ajusteRedondeo !== 0 && (
-                <div className={`flex justify-between ${Math.abs(ajusteRedondeo) > 0.05 ? 'text-rose-600 font-bold' : 'text-amber-600'}`}>
-                  <span>Ajuste Redondeo (máx ±0.05):</span>
-                  <span>{ajusteRedondeo > 0 ? `+${ajusteRedondeo.toFixed(2)}` : ajusteRedondeo.toFixed(2)}</span>
-                </div>
-              )}
-              <div className="flex justify-between text-sm font-black text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-700">
-                <span>TOTAL COMPRA:</span>
-                <span>{idMoneda} {totalFinal.toFixed(2)}</span>
-              </div>
-              {aplicaDetraccion && (
-                <div className="flex justify-between text-sm font-black text-[#01a59c]">
-                  <span>NETO A CUENTA POR PAGAR:</span>
-                  <span>{idMoneda} {netoCxp.toFixed(2)}</span>
-                </div>
-              )}
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Observación</label>
-              <input
-                type="text"
-                value={observacion}
-                onChange={(e) => setObservacion(e.target.value)}
-                className={inputCls}
-                placeholder="Notas comerciales o referencia de guía..."
-              />
             </div>
           </div>
         </div>
-      </div>
-    </Modal>
+      </Modal>
 
-    <Modal
-      isOpen={isParsingPdf}
-      onClose={() => {}}
-      variant="modal"
-      size="sm"
-      title="Leyendo y extrayendo datos del PDF"
-      subtitle={parsingPdfName || 'Procesando comprobante...'}
-      showFooter={false}
-    >
-      <div className="flex items-center gap-3 py-3 text-xs text-slate-600 dark:text-slate-300">
-        <ArrowPathIcon className="w-5 h-5 text-[#01a59c] animate-spin shrink-0" />
-        <span>
-          Analizando el comprobante con IA y preparando cabecera, proveedor e ítems para cargar el formulario...
-        </span>
-      </div>
-    </Modal>
+      <Modal
+        isOpen={isParsingPdf}
+        onClose={() => { }}
+        variant="modal"
+        size="sm"
+        title="Leyendo y extrayendo datos del PDF"
+        subtitle={parsingPdfName || 'Procesando comprobante...'}
+        showFooter={false}
+      >
+        <div className="flex items-center gap-3 py-3 text-xs text-slate-600 dark:text-slate-300">
+          <ArrowPathIcon className="w-5 h-5 text-[#01a59c] animate-spin shrink-0" />
+          <span>
+            Analizando el comprobante con IA y preparando cabecera, proveedor e ítems para cargar el formulario...
+          </span>
+        </div>
+      </Modal>
     </>
   )
 }

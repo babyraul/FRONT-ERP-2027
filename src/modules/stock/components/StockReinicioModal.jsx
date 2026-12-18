@@ -98,7 +98,7 @@ export default function StockReinicioModal({
   const formContent = (
     <div className="space-y-5 text-sm text-slate-700 dark:text-slate-300 max-w-4xl mx-auto py-2">
       {/* Alerta de advertencia con micro-diseño */}
-      <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-start gap-3.5 shadow-xs">
+      <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-2xl flex items-start gap-3.5 shadow-sm">
         <ExclamationTriangleIcon className="h-6 w-6 text-rose-600 shrink-0 mt-0.5" />
         <div className="text-xs space-y-1">
           <p className="font-bold text-rose-800 dark:text-rose-300 text-sm">
@@ -162,7 +162,7 @@ export default function StockReinicioModal({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <label
             className={`p-3 rounded-2xl border flex flex-col justify-between cursor-pointer transition-all ${resetTipoSaldo === 'todos'
-              ? 'border-[#01a59c] bg-teal-50/50 dark:bg-teal-950/30 text-[#01a59c] ring-2 ring-[#01a59c]/20 shadow-xs'
+              ? 'border-[#01a59c] bg-teal-50/50 dark:bg-teal-950/30 text-[#01a59c] ring-2 ring-[#01a59c]/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-slate-300 text-slate-700 dark:text-slate-300'
               }`}
           >
@@ -185,7 +185,7 @@ export default function StockReinicioModal({
 
           <label
             className={`p-3 rounded-2xl border flex flex-col justify-between cursor-pointer transition-all ${resetTipoSaldo === 'solo_negativos'
-              ? 'border-rose-500 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 ring-2 ring-rose-500/20 shadow-xs'
+              ? 'border-rose-500 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 ring-2 ring-rose-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-slate-300 text-slate-700 dark:text-slate-300'
               }`}
           >
@@ -208,7 +208,7 @@ export default function StockReinicioModal({
 
           <label
             className={`p-3 rounded-2xl border flex flex-col justify-between cursor-pointer transition-all ${resetTipoSaldo === 'solo_positivos'
-              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-600 ring-2 ring-emerald-500/20 shadow-xs'
+              ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-600 ring-2 ring-emerald-500/20 shadow-sm'
               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 hover:border-slate-300 text-slate-700 dark:text-slate-300'
               }`}
           >

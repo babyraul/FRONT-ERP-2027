@@ -219,7 +219,7 @@ export default function MovimientoModal({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Columna Izquierda: Billetes */}
-            <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+            <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
               <div className="bg-slate-50/80 dark:bg-slate-800/60 px-3 py-1.5 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                   Billetes
@@ -259,7 +259,7 @@ export default function MovimientoModal({
             </div>
 
             {/* Columna Derecha: Monedas */}
-            <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+            <div className="border border-slate-200/80 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
               <div className="bg-slate-50/80 dark:bg-slate-800/60 px-3 py-1.5 border-b border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
                   Monedas

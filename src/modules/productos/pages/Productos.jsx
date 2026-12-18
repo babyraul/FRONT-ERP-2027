@@ -477,7 +477,7 @@ export default function Productos() {
             {/* Categorías y Afectación al IGV */}
             <div className="flex items-center gap-1.5 flex-wrap">
               <span
-                className={`text-[10px] font-bold tracking-tight uppercase shadow-2xs ${afectacionBadgeCls}`}
+                className={`text-[10px] font-bold tracking-tight uppercase shadow-sm ${afectacionBadgeCls}`}
                 title={`Afectación al IGV código ${tributoId}`}
               >
                 {afectacionLabel}
@@ -588,8 +588,8 @@ export default function Productos() {
               }}
               className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-bold rounded-md transition-all cursor-pointer ${estadoFiltro === f.id
                 ? f.id === 'inactivos'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                  ? 'bg-rose-600 text-white shadow-sm'
+                  : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                 }`}
             >

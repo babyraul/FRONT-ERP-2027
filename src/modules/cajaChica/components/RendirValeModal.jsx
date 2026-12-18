@@ -263,7 +263,7 @@ export default function RendirValeModal({ isOpen, onClose, vale, caja = null, on
             const exigeSustento = Boolean(cat?.requiere_sustento) || (minSustento > 0 && totalItem >= minSustento)
 
             return (
-              <div key={idx} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+              <div key={it.id || it._uid || idx} className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-slate-700 dark:text-slate-200">

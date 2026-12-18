@@ -85,7 +85,7 @@ export default function ReprogramarCuotasModal({ isOpen, onClose, cuenta, onSucc
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {cuotas.map((c, idx) => (
-                <tr key={idx}>
+                <tr key={c.id || c.numero_cuota}>
                   <td className="p-2 text-center font-bold">#{c.numero_cuota}</td>
                   <td className="p-2 text-center">
                     <input

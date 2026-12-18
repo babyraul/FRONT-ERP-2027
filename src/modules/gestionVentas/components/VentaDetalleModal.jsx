@@ -106,7 +106,7 @@ export default function VentaDetalleModal({ isOpen, onClose, venta, variant = 'm
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {pagos.map((p, idx) => (
-                <div key={p.id || idx} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs shadow-2xs">
+                <div key={p.id || idx} className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs shadow-sm">
                   <span className="font-bold text-slate-700 dark:text-slate-300 block">{p.metodo_nombre || 'Pago'}</span>
                   <span className=" font-bold text-[#01a59c] text-sm">S/ {Number(p.monto || 0).toFixed(2)}</span>
                 </div>

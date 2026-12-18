@@ -283,7 +283,7 @@ export default function Stock() {
                 type="button"
                 onClick={row.getToggleExpandedHandler()}
                 className={`px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1 transition-all cursor-pointer ${isExpanded
-                  ? 'bg-[#01a59c] text-white shadow-xs'
+                  ? 'bg-[#01a59c] text-white shadow-sm'
                   : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                   }`}
                 title={isExpanded ? 'Colapsar desglose' : 'Desglosar presentaciones'}
@@ -313,7 +313,7 @@ export default function Stock() {
                 <button
                   type="button"
                   onClick={() => handleAbrirKardexProducto(prod)}
-                  className="px-3 py-1.5 rounded-lg bg-[#01a59c] hover:bg-[#018e86] text-white font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-all shadow-xs hover:shadow-md"
+                  className="px-3 py-1.5 rounded-lg bg-[#01a59c] hover:bg-[#018e86] text-white font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition-all shadow-sm hover:shadow-md"
                   title="Ver Kárdex general consolidado de este producto"
                 >
                   <ClipboardDocumentListIcon className="h-3.5 w-3.5" />
@@ -549,9 +549,9 @@ export default function Stock() {
       return (
         <div className="p-2 sm:p-2 bg-gradient-to-b from-slate-100/90 to-slate-50/70 dark:from-slate-900 dark:to-slate-950/80 border-y-2 border-teal-500/30 dark:border-teal-500/20 shadow-inner space-y-3.5">
           {/* Cabecera del Desglose con identidad visual marcada */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 shadow-sm">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg border border-teal-500 dark:border-teal-500 text-teal-500 dark:text-teal-500 shadow-xs">
+              <div className="p-2 rounded-lg border border-teal-500 dark:border-teal-500 text-teal-500 dark:text-teal-500 shadow-sm">
                 <CubeIcon className="h-4 w-4" />
               </div>
               <div>
@@ -609,7 +609,7 @@ export default function Stock() {
                 return (
                   <div
                     key={pres.id || `${prod.producto_id}-${pres.presentacion_id}`}
-                    className={`bg-white dark:bg-slate-800 rounded-xl border border-slate-200/90 dark:border-slate-700 p-3.5 flex flex-col justify-between shadow-2xs hover:shadow-md transition-all border-l-4 ${statusBorder}`}
+                    className={`bg-white dark:bg-slate-800 rounded-xl border border-slate-200/90 dark:border-slate-700 p-3.5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all border-l-4 ${statusBorder}`}
                   >
                     <div>
                       {/* Top: Nombre de Presentación y Status */}
@@ -790,8 +790,8 @@ export default function Stock() {
                   onClick={() => setFiltroActivo(f.id)}
                   className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${filtroActivo === f.id
                     ? f.id === 'inactivos'
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xs'
+                      ? 'bg-rose-600 text-white shadow-sm'
+                      : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                     }`}
                 >

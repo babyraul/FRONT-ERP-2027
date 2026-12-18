@@ -1,5 +1,6 @@
 import { useCallback, useState, useEffect, useMemo } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import { permisoController } from '../controllers/permiso.js'
 import { toast } from '../../../utils/toast.js'
 import {
@@ -24,6 +25,8 @@ export default function ModuloPermisosModal({
   const [loading, setLoading] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [confirmPermiso, setConfirmPermiso] = useState(null)
+  const [deletingPermiso, setDeletingPermiso] = useState(false)
 
   // Formulario para nuevo o edición de permiso especial
   const [editingPermiso, setEditingPermiso] = useState(null)
@@ -132,17 +135,18 @@ export default function ModuloPermisosModal({
     }
   }
 
-  const handleDeleteEspecial = async (permiso) => {
-    const isCrud = CRUD_ACTIONS.some((action) => permiso.codigo?.endsWith(`.${action}`))
-    const confirmMsg = isCrud
-      ? `¿Eliminar el permiso base ${permiso.codigo}? (Recomendado mantener los 4 permisos CRUD)`
-      : `¿Eliminar el permiso especial "${permiso.nombre}" (${permiso.codigo})?`
+  const handleDeleteEspecial = (permiso) => {
+    setConfirmPermiso(permiso)
+  }
 
-    if (!confirm(confirmMsg)) return
-
-    const res = await permisoController.delete(permiso.id)
+  const confirmarDeleteEspecial = async () => {
+    if (!confirmPermiso || deletingPermiso) return
+    setDeletingPermiso(true)
+    const res = await permisoController.delete(confirmPermiso.id)
+    setDeletingPermiso(false)
     if (res.success) {
       toast.success('Permiso eliminado', 'El permiso ha sido retirado.')
+      setConfirmPermiso(null)
       await loadPermisos()
       if (onUpdated) onUpdated()
     } else {
@@ -152,7 +156,12 @@ export default function ModuloPermisosModal({
 
   if (!isOpen) return null
 
+  const confirmIsCrud = Boolean(
+    confirmPermiso && CRUD_ACTIONS.some((action) => confirmPermiso.codigo?.endsWith(`.${action}`))
+  )
+
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -377,5 +386,21 @@ export default function ModuloPermisosModal({
         </div>
       </div>
     </Modal>
+
+    <ModalConfirmacion
+      isOpen={Boolean(confirmPermiso)}
+      onClose={() => !deletingPermiso && setConfirmPermiso(null)}
+      onConfirm={confirmarDeleteEspecial}
+      isLoading={deletingPermiso}
+      variant="danger"
+      title={confirmIsCrud ? 'Eliminar permiso base' : 'Eliminar permiso'}
+      confirmText="Eliminar"
+      message={
+        confirmIsCrud
+          ? `¿Eliminar el permiso base ${confirmPermiso?.codigo}? (Recomendado mantener los 4 permisos CRUD)`
+          : `¿Eliminar el permiso especial "${confirmPermiso?.nombre}" (${confirmPermiso?.codigo})?`
+      }
+    />
+    </>
   )
 }

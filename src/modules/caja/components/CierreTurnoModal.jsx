@@ -340,7 +340,7 @@ export default function CierreTurnoModal({
                     borderLeftColor: color,
                     borderLeftWidth: '4px'
                   }}
-                  className="p-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3 shadow-2xs hover:shadow-xs transition-all"
+                  className="p-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3 shadow-sm hover:shadow-sm transition-all"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {/* Contenedor del ícono o imagen del método con su color temático */}
@@ -356,7 +356,7 @@ export default function CierreTurnoModal({
                           src={m.imagen_url}
                           alt={m.nombre}
                           onError={() => setImgErrors((prev) => ({ ...prev, [m.id]: true }))}
-                          className="h-7 w-7 object-contain drop-shadow-2xs"
+                          className="h-7 w-7 object-contain drop-shadow-sm"
                         />
                       ) : (
                         <CreditCardIcon
