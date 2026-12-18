@@ -7,10 +7,12 @@ const TIPOS_DOC = [
   { id: 'vale', label: 'Vale', icon: TicketIcon }
 ]
 
-export default function TipoDocumentoSelector({ tipoDocumento, onChange, tipoDefecto }) {
+export default function TipoDocumentoSelector({ tipoDocumento, onChange, tipoDefecto, ocultarVale = false }) {
+  const tiposVisibles = ocultarVale ? TIPOS_DOC.filter((t) => t.id !== 'vale') : TIPOS_DOC
+
   return (
     <div className="flex items-center rounded-xl overflow-hidden border border-[#017871] bg-[#01473d] shadow-inner p-0.5 gap-0.5">
-      {TIPOS_DOC.map((tipo) => {
+      {tiposVisibles.map((tipo) => {
         const isActive = tipoDocumento === tipo.id
         const isDefault = tipoDefecto === tipo.id
 

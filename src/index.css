@@ -143,10 +143,7 @@
   }
   
   .input-field {
-    @apply w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:border-transparent transition-colors duration-300;
-    background-color: var(--panel);
-    color: var(--text);
-    border-color: var(--border);
+    @apply w-full px-3 py-2 bg-slate-50/60 dark:bg-slate-800/70 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-[#01a59c] focus:ring-2 focus:ring-[#01a59c]/20 focus:outline-none transition-all disabled:opacity-60 disabled:cursor-not-allowed;
   }
   
   .badge {

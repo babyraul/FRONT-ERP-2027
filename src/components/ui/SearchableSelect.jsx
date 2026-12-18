@@ -109,7 +109,7 @@ export default function SearchableSelect({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between px-2.5 py-1.5 bg-slate-50/60 dark:bg-slate-800/70 border-2 rounded-xl text-left text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all disabled:opacity-50 cursor-pointer ${error
+        className={`w-full flex items-center justify-between px-3 py-2 bg-slate-50/60 dark:bg-slate-800/70 border-2 rounded-xl text-left text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 transition-all disabled:opacity-50 cursor-pointer ${error
           ? 'border-rose-400 dark:border-rose-500/80 focus:ring-rose-400/20'
           : 'border-slate-200 dark:border-slate-700 focus:border-[#01a59c] focus:ring-[#01a59c]/20'
           }`}

@@ -61,7 +61,8 @@ export default function Vender() {
   // Evaluación de configuraciones activas de la empresa (Feature Flags)
   const configsEmpresa = user?.configuraciones || []
   const permitirStockNegativo = configsEmpresa.includes('VENDER_CON_STOCK_NEGATIVO')
-  const docDefectoConfig = configsEmpresa.includes('VENTAS_DOC_DEFECTO_VALE')
+  const ocultarBotonVale = configsEmpresa.includes('VENTAS_OCULTAR_BOTON_VALE')
+  const docDefectoConfig = (!ocultarBotonVale && configsEmpresa.includes('VENTAS_DOC_DEFECTO_VALE'))
     ? 'vale'
     : configsEmpresa.includes('VENTAS_DOC_DEFECTO_FACTURA')
       ? 'factura'
@@ -87,6 +88,12 @@ export default function Vender() {
   const setPlaca = useVentaActivaStore((s) => s.setPlaca)
   const setCartItems = useVentaActivaStore((s) => s.setCartItems)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (ocultarBotonVale && tipoDocumento === 'vale') {
+      setTipoDocumento(docDefectoConfig)
+    }
+  }, [ocultarBotonVale, tipoDocumento, docDefectoConfig, setTipoDocumento])
 
   // 2. Modales
   const [isBuscarClienteOpen, setIsBuscarClienteOpen] = useState(false)
@@ -459,6 +466,10 @@ export default function Vender() {
 
     // A.4 Validar productos no facturables o sin comprobante en Boleta/Factura (VAL-AFEC-07, VAL-AFEC-08)
     const esVale = tipoDocumento === 'vale' || tipoDocumento === '1'
+    if (ocultarBotonVale && esVale) {
+      toast.error('Vale deshabilitado', 'Esta empresa tiene deshabilitada la emisión de vales')
+      return
+    }
     if (!esVale) {
       for (const item of cartItems) {
         const tipoStock = String(item.tipo_stock_id || '').toUpperCase()
@@ -682,6 +693,7 @@ export default function Vender() {
                   tipoDocumento={tipoDocumento}
                   onChange={handleCambioTipoDocumento}
                   tipoDefecto={docDefectoConfig}
+                  ocultarVale={ocultarBotonVale}
                 />
               </div>
             </div>

@@ -3230,6 +3230,15 @@
 //         `GET /api/cajas/validar-identificador`) y de forma obligatoria en Backend
 //         (`HTTP 409 Conflict` en `POST /api/cajas` y `PUT /api/cajas/:id`).
 //
+// R234. Configuración de Empresa `VENTAS_OCULTAR_BOTON_VALE` (Ocultar Botón Vale en Ventas):
+//       - Flag de empresa registrado en `configuraciones` (`codigo = 'VENTAS_OCULTAR_BOTON_VALE'`,
+//         `modulo = 'VENTAS'`).
+//       - Cuando está activo para la empresa (`user.configuraciones`), `Vender.jsx` y
+//         `TipoDocumentoSelector.jsx` ocultan el botón `Vale`, ignoran `VENTAS_DOC_DEFECTO_VALE`
+//         como documento por defecto, reasignan automáticamente `tipoDocumento` al comprobante
+//         por defecto (`boleta` o `factura`) si estuviera en `'vale'`, y bloquean cualquier
+//         intento de emisión de vale en el flujo de venta.
+//
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:
