@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 
 export default function ModuloModal({ isOpen, onClose, onSave, modulo, modulosList = [], variant = 'modal' }) {
   const [formData, setFormData] = useState({
@@ -110,11 +111,17 @@ export default function ModuloModal({ isOpen, onClose, onSave, modulo, modulosLi
           </div>
           
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tipo *</label>
-            <select required name="tipo" value={formData.tipo} onChange={handleChange} className="input-field" disabled={!!formData.padre_id}>
-              <option value="MODULO">MODULO RAÍZ / SECCIÓN</option>
-              <option value="MENU">MENÚ / ACCESO</option>
-            </select>
+            <SearchableSelect
+              label="Tipo *"
+              options={[
+                { value: 'MODULO', label: 'MODULO RAÍZ / SECCIÓN' },
+                { value: 'MENU', label: 'MENÚ / ACCESO' }
+              ]}
+              value={formData.tipo}
+              onChange={(val) => handleChange({ target: { name: 'tipo', value: val, type: 'text' } })}
+              allowEmpty={false}
+              disabled={!!formData.padre_id}
+            />
             {!!formData.padre_id && <p className="text-xs text-slate-500 mt-1">Hijos deben ser de tipo Menú.</p>}
           </div>
         </div>
@@ -125,13 +132,15 @@ export default function ModuloModal({ isOpen, onClose, onSave, modulo, modulosLi
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Módulo Padre</label>
-          <select name="padre_id" value={formData.padre_id || ''} onChange={handleChange} className="input-field">
-            <option value="">-- Sin Módulo Padre (Raíz) --</option>
-            {availableParents.map(m => (
-              <option key={m.id} value={m.id}>{m.codigo} - {m.nombre}</option>
-            ))}
-          </select>
+          <SearchableSelect
+            label="Módulo Padre"
+            options={availableParents.map(m => ({ value: m.id, label: m.nombre, sublabel: m.codigo }))}
+            value={formData.padre_id || ''}
+            onChange={(val) => handleChange({ target: { name: 'padre_id', value: val, type: 'text' } })}
+            placeholder="-- Sin Módulo Padre (Raíz) --"
+            allowEmpty={true}
+            emptyOptionLabel="-- Sin Módulo Padre (Raíz) --"
+          />
         </div>
         
         <div className="grid grid-cols-2 gap-4">

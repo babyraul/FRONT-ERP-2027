@@ -1,8 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
+import { sucursalController } from '../controllers/sucursal.js'
+import { useAuthStore } from '../../../store/useAuthStore.js'
+import { toast } from '../../../utils/toast'
 
 export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant = 'modal' }) {
+  const { user } = useAuthStore()
+  const [sucursales, setSucursales] = useState([])
+  const [branchError, setBranchError] = useState('')
   const [formData, setFormData] = useState({
+    branch_id: '',
     nombre: '',
     direccion: '',
     codigo: '',
@@ -11,8 +19,17 @@ export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant
   })
 
   useEffect(() => {
+    if (!isOpen) return
+    sucursalController.getAll().then(res => {
+      if (res.success) setSucursales(res.data)
+    })
+  }, [isOpen])
+
+  useEffect(() => {
+    setBranchError('')
     if (almacen) {
       setFormData({
+        branch_id: almacen.branch_id || '',
         nombre: almacen.nombre || '',
         direccion: almacen.direccion || '',
         codigo: almacen.codigo || '',
@@ -21,6 +38,7 @@ export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant
       })
     } else {
       setFormData({
+        branch_id: user?.active_acceso?.branch_id || '',
         nombre: '',
         direccion: '',
         codigo: '',
@@ -28,7 +46,16 @@ export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant
         activo: true
       })
     }
-  }, [almacen, isOpen])
+  }, [almacen, isOpen, user])
+
+  const sucursalOptions = useMemo(
+    () => sucursales.map(s => ({
+      value: s.id,
+      label: s.sucursal_nombre,
+      sublabel: s.razon_social
+    })),
+    [sucursales]
+  )
 
   if (!isOpen) return null
 
@@ -37,8 +64,18 @@ export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant
     setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
   }
 
+  const handleBranchChange = (value) => {
+    setBranchError('')
+    setFormData(prev => ({ ...prev, branch_id: value }))
+  }
+
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (!formData.branch_id) {
+      setBranchError('Requerido')
+      toast.error('Seleccione una sucursal')
+      return
+    }
     onSave(formData)
   }
 
@@ -52,7 +89,19 @@ export default function AlmacenModal({ isOpen, onClose, onSave, almacen, variant
       variant={variant}
     >
       <form id="almacen-form" onSubmit={handleSubmit} className="space-y-4">
-        
+
+        <div>
+          <SearchableSelect
+            label="Sucursal *"
+            options={sucursalOptions}
+            value={formData.branch_id}
+            onChange={handleBranchChange}
+            placeholder="Seleccione una sucursal..."
+            allowEmpty={false}
+            error={branchError}
+          />
+        </div>
+
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Nombre del Almacén *</label>
           <input required type="text" name="nombre" value={formData.nombre} onChange={handleChange} className="input-field" placeholder="Almacén Principal" />

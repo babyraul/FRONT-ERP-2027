@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { InformationCircleIcon } from '@heroicons/react/24/outline'
 import { empresaController } from '../controllers/empresa.js'
 import { useAuthStore } from '../../../store/useAuthStore'
+import { toast } from '../../../utils/toast'
 
 export default function RolModal({ isOpen, onClose, onSave, rol, variant = 'modal' }) {
   const { user } = useAuthStore()
@@ -68,6 +70,10 @@ export default function RolModal({ isOpen, onClose, onSave, rol, variant = 'moda
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (user?.es_super_admin && !formData.empresa_id) {
+      toast.error('Seleccione una empresa')
+      return
+    }
     onSave(formData)
   }
 
@@ -84,13 +90,14 @@ export default function RolModal({ isOpen, onClose, onSave, rol, variant = 'moda
 
         {user?.es_super_admin && (
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Empresa *</label>
-            <select required name="empresa_id" value={formData.empresa_id} onChange={handleChange} className="input-field">
-              <option value="">-- Seleccione Empresa --</option>
-              {empresas.map(emp => (
-                <option key={emp.id} value={emp.id}>{emp.razon_social}</option>
-              ))}
-            </select>
+            <SearchableSelect
+              label="Empresa *"
+              options={empresas.map(emp => ({ value: emp.id, label: emp.razon_social }))}
+              value={formData.empresa_id}
+              onChange={(val) => handleChange({ target: { name: 'empresa_id', value: val, type: 'text' } })}
+              placeholder="-- Seleccione Empresa --"
+              allowEmpty={false}
+            />
           </div>
         )}
 

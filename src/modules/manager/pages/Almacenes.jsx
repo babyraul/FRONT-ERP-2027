@@ -8,11 +8,13 @@ import {
 } from '@heroicons/react/24/outline'
 import { Link } from 'react-router-dom'
 import { almacenController } from '../controllers/almacen.js'
+import { sucursalController } from '../controllers/sucursal.js'
 import { exportToExcel } from '../../../utils/exportExcel.js'
 import { toast } from '../../../utils/toast'
 import AlmacenModal from '../components/AlmacenModal.jsx'
 import { DataTable } from '../../../components/ui/DataTable.jsx'
 import PageHeader from '../../../components/ui/PageHeader.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import {
   NewButton,
   ExportExcelButton,
@@ -25,9 +27,11 @@ import { useRefresh } from '../../../hooks/useRefresh.js'
 
 export function Almacenes() {
   const [almacenes, setAlmacenes] = useState([])
+  const [sucursales, setSucursales] = useState([])
   const [loading, setLoading] = useState(true)
   const [busq, setBusq] = useState('')
   const [estadoFiltro, setEstadoFiltro] = useState('todos') // 'todos' | 'activos' | 'inactivos'
+  const [sucursalFiltro, setSucursalFiltro] = useState('')
 
   // Modal / Formulario Inline de Almacén
   const [isModalOpen, setModalOpen] = useState(false)
@@ -35,9 +39,13 @@ export function Almacenes() {
 
   const loadAlmacenes = useCallback(async () => {
     setLoading(true)
-    const res = await almacenController.getAll()
-    if (res.success) setAlmacenes(res.data)
+    const [resAlm, resSuc] = await Promise.all([
+      almacenController.getAll(),
+      sucursalController.getAll()
+    ])
+    if (resAlm.success) setAlmacenes(resAlm.data)
     else toast.error('Error al cargar los almacenes')
+    if (resSuc.success) setSucursales(resSuc.data)
     setLoading(false)
   }, [])
 
@@ -94,9 +102,36 @@ export function Almacenes() {
     }
   }
 
+  const sucursalMap = useMemo(() => {
+    const map = new Map()
+    sucursales.forEach(s => map.set(String(s.id), s))
+    return map
+  }, [sucursales])
+
+  const almacenesEnriquecidos = useMemo(() => {
+    return almacenes.map(a => {
+      const suc = sucursalMap.get(String(a.branch_id))
+      return {
+        ...a,
+        sucursal_nombre: suc?.sucursal_nombre || '',
+        empresa_nombre: suc?.razon_social || '',
+        codigo_anexo: suc?.codigo_anexo || ''
+      }
+    })
+  }, [almacenes, sucursalMap])
+
+  const sucursalFilterOptions = useMemo(
+    () => sucursales.map(s => ({
+      value: s.id,
+      label: s.sucursal_nombre,
+      sublabel: s.razon_social
+    })),
+    [sucursales]
+  )
+
   // Filtrado reactivo en memoria
   const filtered = useMemo(() => {
-    let items = almacenes
+    let items = almacenesEnriquecidos
 
     // Filtro por estado
     if (estadoFiltro === 'activos') {
@@ -105,24 +140,33 @@ export function Almacenes() {
       items = items.filter(a => !a.activo)
     }
 
+    // Filtro por sucursal
+    if (sucursalFiltro) {
+      items = items.filter(a => String(a.branch_id) === String(sucursalFiltro))
+    }
+
     // Filtro por texto
     if (busq.trim()) {
       const q = busq.toLowerCase().trim()
       items = items.filter(a =>
         a.nombre?.toLowerCase().includes(q) ||
         a.codigo?.toLowerCase().includes(q) ||
-        a.direccion?.toLowerCase().includes(q)
+        a.direccion?.toLowerCase().includes(q) ||
+        a.sucursal_nombre?.toLowerCase().includes(q) ||
+        a.empresa_nombre?.toLowerCase().includes(q)
       )
     }
 
     return items
-  }, [almacenes, estadoFiltro, busq])
+  }, [almacenesEnriquecidos, estadoFiltro, sucursalFiltro, busq])
 
   const handleExport = () => {
     const data = filtered.map((a) => ({
       Código: a.codigo || '-',
       Almacén: a.nombre,
-      Tipo: a.es_principal ? 'Principal' : 'Secundario',
+      Sucursal: a.sucursal_nombre || '-',
+      Empresa: a.empresa_nombre || '-',
+      Tipo: a.es_principal ? 'Principal (Sede)' : 'Secundario',
       Dirección: a.direccion || '',
       Estado: a.activo ? 'Activo' : 'Inactivo',
     }))
@@ -151,13 +195,34 @@ export function Almacenes() {
           </div>
           <span className="font-medium text-slate-800 dark:text-slate-100">{info.getValue()}</span>
           {info.row.original.es_principal && (
-            <span className="ml-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/30 rounded-full">
-              Principal
+            <span
+              className="ml-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/30 rounded-full shrink-0"
+              title="Almacén principal por defecto de esta sucursal"
+            >
+              Principal (Sede)
             </span>
           )}
         </div>
       ),
-      size: 320
+      size: 300
+    },
+    {
+      id: 'sucursal_empresa',
+      header: 'Sucursal / Empresa',
+      accessorFn: row => `${row.sucursal_nombre} ${row.empresa_nombre}`,
+      cell: ({ row }) => (
+        <div className="flex flex-col max-w-[260px]">
+          <span className="font-medium text-slate-700 dark:text-slate-200 truncate" title={row.original.sucursal_nombre}>
+            {row.original.sucursal_nombre || <span className="text-slate-400 italic text-xs">Sin sucursal</span>}
+          </span>
+          {row.original.empresa_nombre && (
+            <span className="text-xs text-slate-500 truncate" title={row.original.empresa_nombre}>
+              {row.original.empresa_nombre}
+            </span>
+          )}
+        </div>
+      ),
+      size: 260
     },
     {
       accessorKey: 'direccion',
@@ -283,16 +348,29 @@ export function Almacenes() {
           ))}
         </div>
 
-        {/* Input Buscador */}
-        <div className="relative w-full sm:w-80">
-          <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Buscar por código, nombre o dirección..."
-            value={busq}
-            onChange={(e) => setBusq(e.target.value)}
-            className="w-full pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#01a59c] focus:bg-white dark:focus:bg-slate-900 outline-none text-xs dark:text-white transition-all"
-          />
+        {/* Filtros por Sucursal y Buscador */}
+        <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+          <div className="w-full sm:w-64">
+            <SearchableSelect
+              options={sucursalFilterOptions}
+              value={sucursalFiltro}
+              onChange={(val) => setSucursalFiltro(val)}
+              placeholder="Todas las sucursales"
+              allowEmpty={true}
+              emptyOptionLabel="Todas las sucursales"
+            />
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Buscar por código, nombre, sucursal..."
+              value={busq}
+              onChange={(e) => setBusq(e.target.value)}
+              className="w-full pl-9 pr-4 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#01a59c] focus:bg-white dark:focus:bg-slate-900 outline-none text-xs dark:text-white transition-all"
+            />
+          </div>
         </div>
       </div>
 

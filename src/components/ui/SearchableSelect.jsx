@@ -135,6 +135,7 @@ export default function SearchableSelect({
       {isOpen && createPortal(
         <div
           ref={menuRef}
+          data-searchable-select-menu="true"
           style={{
             position: 'fixed',
             top: `${coords?.top ?? -9999}px`,

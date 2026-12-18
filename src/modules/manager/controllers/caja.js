@@ -100,6 +100,18 @@ export const cajaController = {
       console.error('Error al validar serie:', error)
       return { success: false, error: error.response?.data?.message || 'Error de conexión' }
     }
+  },
+
+  validarIdentificador: async ({ identificador_caja, branch_id, allow_same_branch = false }) => {
+    try {
+      const response = await api.get('/cajas/validar-identificador', {
+        params: { identificador_caja, branch_id, allow_same_branch }
+      })
+      return { success: true, data: response.data?.data || response.data }
+    } catch (error) {
+      console.error('Error al validar identificador de caja:', error)
+      return { success: false, error: error.response?.data?.message || 'Error al validar identificador' }
+    }
   }
 }
 

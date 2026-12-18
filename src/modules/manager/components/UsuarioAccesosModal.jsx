@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { XMarkIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { toast } from '../../../utils/toast.js'
 import { usuarioController } from '../controllers/usuario.js'
 import { empresaController } from '../controllers/empresa.js'
@@ -59,7 +60,7 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
   if (!isOpen || !user) return null
 
   // Derived filtered branches based on selected company
-  const availableBranches = sucursales.filter(s => s.empresa_id === formData.empresa_id)
+  const availableBranches = sucursales.filter(s => String(s.empresa_id) === String(formData.empresa_id))
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -189,27 +190,37 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Empresa</label>
-              <select required name="empresa_id" value={formData.empresa_id} onChange={handleChange} className="input-field text-sm py-2">
-                <option value="">Seleccionar...</option>
-                {empresas.map(e => <option key={e.id} value={e.id}>{e.razon_social}</option>)}
-              </select>
+              <SearchableSelect
+                label="Empresa *"
+                options={empresas.map(e => ({ value: e.id, label: e.razon_social }))}
+                value={formData.empresa_id}
+                onChange={(val) => handleChange({ target: { name: 'empresa_id', value: val, type: 'text' } })}
+                placeholder="Seleccionar..."
+                allowEmpty={false}
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Sucursal</label>
-              <select required name="branch_id" value={formData.branch_id} onChange={handleChange} className="input-field text-sm py-2" disabled={!formData.empresa_id}>
-                <option value="">Seleccionar...</option>
-                {availableBranches.map(s => <option key={s.id} value={s.id}>{s.sucursal_nombre}</option>)}
-              </select>
+              <SearchableSelect
+                label="Sucursal *"
+                options={availableBranches.map(s => ({ value: s.id, label: s.sucursal_nombre }))}
+                value={formData.branch_id}
+                onChange={(val) => handleChange({ target: { name: 'branch_id', value: val, type: 'text' } })}
+                placeholder="Seleccionar..."
+                allowEmpty={false}
+                disabled={!formData.empresa_id}
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Rol</label>
-              <select required name="rol_id" value={formData.rol_id} onChange={handleChange} className="input-field text-sm py-2">
-                <option value="">Seleccionar...</option>
-                {roles.map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-              </select>
+              <SearchableSelect
+                label="Rol *"
+                options={roles.map(r => ({ value: r.id, label: r.nombre }))}
+                value={formData.rol_id}
+                onChange={(val) => handleChange({ target: { name: 'rol_id', value: val, type: 'text' } })}
+                placeholder="Seleccionar..."
+                allowEmpty={false}
+              />
             </div>
 
             <div className="flex items-center pt-2">

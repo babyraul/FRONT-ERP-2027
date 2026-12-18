@@ -16,6 +16,7 @@ import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid'
 import { useAuthStore } from '../../store/useAuthStore.js'
 import { toast } from '../../utils/toast'
 import ThemeToggle from '../ThemeToggle.jsx'
+import SearchableSelect from '../ui/SearchableSelect.jsx'
 import {
   buildNavData,
   resolveBreadcrumb,
@@ -120,6 +121,7 @@ export default function Navbar({ onMenuClick }) {
   // Cerrar dropdown de usuario al hacer clic o tocar fuera
   useEffect(() => {
     const onPointerDown = (e) => {
+      if (e.target?.closest?.('[data-searchable-select-menu="true"]')) return
       if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -185,8 +187,16 @@ export default function Navbar({ onMenuClick }) {
   const sucursalActiva = user?.es_super_admin ? 'Todas las Sucursales' : (user?.active_acceso?.sucursal_nombre || '')
   const configuracionModule = menu?.find((m) => m.codigo === 'CONFIGURACION')
 
-  const handleSwitchBranch = async (e) => {
-    const branchId = e.target.value
+  const branchOptions = useMemo(
+    () => (user?.accesos || []).map((acc) => ({
+      value: acc.branch_id,
+      label: acc.sucursal_nombre,
+      sublabel: acc.empresa_nombre
+    })),
+    [user?.accesos]
+  )
+
+  const handleSwitchBranch = async (branchId) => {
     if (!branchId || branchId === user?.active_acceso?.branch_id) return
 
     setIsSwitching(true)
@@ -194,6 +204,7 @@ export default function Navbar({ onMenuClick }) {
     setIsSwitching(false)
 
     if (res.success) {
+      setMenuOpen(false)
       toast.success('Cambio de sucursal exitoso')
       navigate('/dashboard')
     } else {
@@ -268,21 +279,17 @@ export default function Navbar({ onMenuClick }) {
 
         {!user?.es_super_admin && user?.accesos?.length > 1 && (
           <>
-            <div className="hidden xl:flex items-center gap-1.5 bg-white/15 border border-white/20 rounded-lg px-2 py-1 hover:bg-white/20 transition-colors">
-              <MapPinIcon className="h-3.5 w-3.5 text-white/85 shrink-0" />
-              <select
-                className="bg-transparent text-white text-xs font-medium cursor-pointer max-w-[170px] outline-none"
+            <div className="hidden xl:flex items-center gap-1.5 w-60" title="Cambiar de Sucursal">
+              <MapPinIcon className="h-4 w-4 text-white/90 shrink-0" />
+              <SearchableSelect
+                className="flex-1 min-w-0"
+                options={branchOptions}
                 value={user.active_acceso?.branch_id || ''}
                 onChange={handleSwitchBranch}
+                placeholder="Seleccionar sucursal..."
+                allowEmpty={false}
                 disabled={isSwitching}
-                title="Cambiar de Sucursal"
-              >
-                {user.accesos.map((acc) => (
-                  <option key={acc.branch_id} value={acc.branch_id} className="text-slate-800 bg-white">
-                    {acc.sucursal_nombre} ({acc.empresa_nombre})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <span className="hidden xl:block h-5 w-px bg-white/20 mx-0.5" aria-hidden="true" />
           </>
@@ -326,18 +333,14 @@ export default function Navbar({ onMenuClick }) {
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                     Sucursal activa
                   </label>
-                  <select
-                    className="input-field py-1.5 px-2 text-xs w-full"
+                  <SearchableSelect
+                    options={branchOptions}
                     value={user.active_acceso?.branch_id || ''}
                     onChange={handleSwitchBranch}
+                    placeholder="Seleccionar sucursal..."
+                    allowEmpty={false}
                     disabled={isSwitching}
-                  >
-                    {user.accesos.map((acc) => (
-                      <option key={acc.branch_id} value={acc.branch_id}>
-                        {acc.sucursal_nombre} ({acc.empresa_nombre})
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               )}
 

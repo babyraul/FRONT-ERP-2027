@@ -3185,6 +3185,51 @@
 //         Conciliar) exige el permiso `listcompras.sire_sync` / `compras.sire_sync`, y Convertir a
 //         Compra exige además `listcompras.crear` / `compras.crear`.
 //
+// R230. Creación Automática de Almacén Principal por Sucursal:
+//       - Al crear cualquier nueva empresa (`createEmpresaCascadaTx`) o nueva sucursal
+//         (`POST /api/sucursales` -> `sucursalesRepository.createSucursal`), el backend
+//         debe ejecutar una transacción atómica (`db.transaction`) que inserte la sucursal
+//         en `sucursales` y cree automáticamente su almacén por defecto en `almacenes`
+//         (`branch_id: nueva.id`, `nombre: 'ALMACÉN ' + sucursal_nombre.trim().toUpperCase()`
+//         —ej. `ALMACÉN SEDE PRINCIPAL`, `ALMACÉN SEDE CHICLAYO`—, `codigo: 'ALM01'`,
+//         `direccion: nueva.direccion`, `es_principal: true`), garantizando disponibilidad
+//         inmediata para ingresos de stock inicial masivo y movimientos de almacén.
+//
+// R231. Gestión Manual de Almacenes por Sucursal (`AlmacenModal.jsx`):
+//       - Todo registro o edición manual de un almacén exige seleccionar la sucursal
+//         destino (`branch_id`) mediante `<SearchableSelect />` (mostrando primero
+//         `sucursal_nombre` y como subtítulo `razon_social`).
+//       - Al crear un nuevo almacén se preselecciona la sucursal activa de la sesión
+//         (`user.active_acceso.branch_id`), validando que `branch_id` no esté vacío antes
+//         de enviar la petición y permitiendo asignar su código identificador (`codigo`,
+//         ej. `ALM01`).
+//
+// R232. Asignación Multi-Usuario de Cajas Compartidas por Turnos (`caja_serie_correlativo.usuarios_asignados`):
+//       - Cada caja física (`identificador_caja` en `caja_serie_correlativo`) almacena la lista
+//         de usuarios autorizados en `usuarios_asignados` (`jsonb` array de UUIDs, default `[]`),
+//         manteniendo `usuario_id` sincronizado con `usuarios_asignados[0] || null` por
+//         compatibilidad.
+//       - Una caja puede tener 1 o más usuarios asignados (`usuarios_asignados`) o ninguno
+//         (`[]` y `usuario_id IS NULL`, caja libre).
+//       - Si el usuario autenticado tiene al menos una caja asignada en la sucursal, solo
+//         visualiza (`GET /api/cajas/configuradas`) y puede aperturar
+//         (`POST /api/cajas/turnos/apertura`) sus cajas asignadas.
+//       - Si el usuario NO tiene ninguna caja asignada en la sucursal, visualiza y puede
+//         aperturar todas las cajas libres (sin usuarios asignados), sin ver ni poder
+//         aperturar cajas asignadas a otros usuarios (`HTTP 403` en `aperturaTurno.service.js`).
+//       - Se mantiene estrictamente vigente `R32` (`uq_caja_turnos_caja_abierta`): los usuarios
+//         asignados pueden turnarse la misma caja en distintos horarios (mañana/tarde), pero
+//         nunca pueden existir dos turnos `'ABIERTA'` simultáneos en la misma caja.
+//
+// R233. Unicidad de `identificador_caja` a Nivel de Sucursal y Empresa:
+//       - El identificador de caja (`UPPER(TRIM(identificador_caja))`) debe ser único a nivel
+//         de empresa (`sucursales.empresa_id`): ninguna sucursal de la misma empresa puede
+//         reutilizar un identificador ya asignado a otra sucursal, y al crear una nueva caja
+//         tampoco puede duplicar un identificador ya existente en la misma sucursal.
+//       - Esta validación se ejecuta en tiempo real en Frontend (`CajaModal.jsx` vía
+//         `GET /api/cajas/validar-identificador`) y de forma obligatoria en Backend
+//         (`HTTP 409 Conflict` en `POST /api/cajas` y `PUT /api/cajas/:id`).
+//
 // ============================================================================
 
 // RN. Cobertura de Pruebas Unitarias:

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useMemo } from 'react'
 import Modal from '../../../components/ui/Modal.jsx'
+import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import { empresaController } from '../controllers/empresa.js'
 import { configuracionController } from '../controllers/configuracion.js'
 import { toast } from '../../../utils/toast.js'
@@ -228,20 +229,19 @@ export default function EmpresaConfiguracionesModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Módulo *
-                  </label>
-                  <select
+                  <SearchableSelect
+                    label="Módulo *"
+                    options={[
+                      { value: 'VENTAS', label: 'VENTAS' },
+                      { value: 'CAJA', label: 'CAJA' },
+                      { value: 'STOCK', label: 'STOCK / INVENTARIO' },
+                      { value: 'FACTURACION', label: 'FACTURACIÓN' },
+                      { value: 'GENERAL', label: 'GENERAL' }
+                    ]}
                     value={nuevoModulo}
-                    onChange={(e) => setNuevoModulo(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                  >
-                    <option value="VENTAS">VENTAS</option>
-                    <option value="CAJA">CAJA</option>
-                    <option value="STOCK">STOCK / INVENTARIO</option>
-                    <option value="FACTURACION">FACTURACIÓN</option>
-                    <option value="GENERAL">GENERAL</option>
-                  </select>
+                    onChange={(val) => setNuevoModulo(val)}
+                    allowEmpty={false}
+                  />
                 </div>
 
                 <div>

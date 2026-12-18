@@ -121,12 +121,21 @@ export function Cajas() {
           branch_id: item.branch_id,
           sucursal_nombre: item.branch_id ? (sucursalesMap[item.branch_id] || '') : '',
           usuario_id: item.usuario_id,
+          usuarios_asignados: [],
           series: []
         }
       }
       if (item.usuario_id && !groups[key].usuario_id) {
         groups[key].usuario_id = item.usuario_id
       }
+      const itemUsers = Array.isArray(item.usuarios_asignados)
+        ? item.usuarios_asignados.filter(Boolean).map(String)
+        : (item.usuario_id ? [String(item.usuario_id)] : [])
+      itemUsers.forEach((uid) => {
+        if (!groups[key].usuarios_asignados.includes(uid)) {
+          groups[key].usuarios_asignados.push(uid)
+        }
+      })
       if (!groups[key].sucursal_nombre && item.branch_id && sucursalesMap[item.branch_id]) {
         groups[key].sucursal_nombre = sucursalesMap[item.branch_id]
       }
@@ -157,7 +166,7 @@ export function Cajas() {
           g.identificador_caja?.toLowerCase().includes(q) ||
           g.tipo_caja?.toLowerCase().includes(q) ||
           g.sucursal_nombre?.toLowerCase().includes(q) ||
-          (g.usuario_id && usuariosMap[g.usuario_id]?.toLowerCase().includes(q)) ||
+          g.usuarios_asignados.some((uid) => usuariosMap[uid]?.toLowerCase().includes(q)) ||
           g.series.some((s) => s.serie?.toLowerCase().includes(q))
       )
     }
@@ -172,7 +181,9 @@ export function Cajas() {
         Nombre: c.nombre,
         Tipo: c.tipo_caja,
         Sucursal: g.sucursal_nombre || '-',
-        'Usuario Asignado': usuariosMap[c.usuario_id] || 'Disponible para todos',
+        'Usuarios Asignados': g.usuarios_asignados.length > 0
+          ? g.usuarios_asignados.map((uid) => usuariosMap[uid] || uid).join(', ')
+          : 'Disponible para todos',
         'Tipo Comprobante': tiposComprobante[c.tipo_comprobante_id] || c.tipo_comprobante_id || '-',
         Serie: c.serie,
         Correlativo: String(c.correlativo ?? 0).padStart(8, '0'),
@@ -270,7 +281,9 @@ export function Cajas() {
         accessorKey: 'identificador_caja',
         cell: ({ row }) => {
           const item = row.original
-          const usuarioNombre = item.usuario_id ? usuariosMap[item.usuario_id] || 'Usuario asignado' : null
+          const usuarioNombre = item.usuarios_asignados?.length > 0
+            ? item.usuarios_asignados.map((uid) => usuariosMap[uid] || 'Usuario').join(', ')
+            : null
           return (
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-teal-50 dark:bg-teal-950/40 text-[#01a59c] flex items-center justify-center font-bold text-xs tracking-wider border border-teal-100 dark:border-teal-800/40 shrink-0">
@@ -774,12 +787,15 @@ export function Cajas() {
                   <div className="flex items-center gap-1.5 truncate max-w-[65%]">
                     <span className="text-slate-400">Asignada:</span>
                     <span
-                      className={`font-medium truncate ${grupo.usuario_id && usuariosMap[grupo.usuario_id]
+                      className={`font-medium truncate ${grupo.usuarios_asignados?.length > 0
                           ? 'text-indigo-600 dark:text-indigo-400'
                           : 'text-slate-500 italic'
                         }`}
+                      title={grupo.usuarios_asignados?.map((uid) => usuariosMap[uid] || uid).join(', ')}
                     >
-                      {grupo.usuario_id && usuariosMap[grupo.usuario_id] ? usuariosMap[grupo.usuario_id] : 'Disponible'}
+                      {grupo.usuarios_asignados?.length > 0
+                        ? grupo.usuarios_asignados.map((uid) => usuariosMap[uid] || 'Usuario').join(', ')
+                        : 'Disponible'}
                     </span>
                   </div>
                   <span>

@@ -51,15 +51,18 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
   const [sucursales, setSucursales] = useState([])
   const [loadingSucursales, setLoadingSucursales] = useState(false)
   const [serieStatus, setSerieStatus] = useState({})
+  const [identificadorStatus, setIdentificadorStatus] = useState({ status: 'idle', message: '' })
   const debounceTimersRef = useRef({})
   const requestSeqRef = useRef({})
+  const idenTimerRef = useRef(null)
+  const idenSeqRef = useRef(0)
 
   const [formData, setFormData] = useState({
     branch_id: '',
     identificador_caja: '',
     nombre: '',
     tipo_caja: 'ADMINISTRATIVA',
-    usuario_id: '',
+    usuarios_asignados: [],
     activo: true
   })
 
@@ -68,13 +71,21 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
   const esSuperAdmin = Boolean(user?.es_super_admin)
 
   useEffect(() => {
+    const normalizeAssigned = (obj) => {
+      if (Array.isArray(obj?.usuarios_asignados) && obj.usuarios_asignados.length > 0) {
+        return [...new Set(obj.usuarios_asignados.filter(Boolean).map(String))]
+      }
+      if (obj?.usuario_id) return [String(obj.usuario_id)]
+      return []
+    }
+
     if (cajaGrupo) {
       setFormData({
         branch_id: cajaGrupo.branch_id || activeBranchId,
         identificador_caja: cajaGrupo.identificador_caja === 'S/N' ? '' : (cajaGrupo.identificador_caja || ''),
         nombre: cajaGrupo.nombre || '',
         tipo_caja: cajaGrupo.tipo_caja || 'ADMINISTRATIVA',
-        usuario_id: cajaGrupo.usuario_id || '',
+        usuarios_asignados: normalizeAssigned(cajaGrupo),
         activo: cajaGrupo.series?.some((s) => s.activo) ?? true
       })
     } else if (caja) {
@@ -83,7 +94,7 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
         identificador_caja: caja.identificador_caja || '',
         nombre: caja.nombre || '',
         tipo_caja: caja.tipo_caja || 'ADMINISTRATIVA',
-        usuario_id: caja.usuario_id || '',
+        usuarios_asignados: normalizeAssigned(caja),
         activo: caja.activo ?? true
       })
     } else {
@@ -92,7 +103,7 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
         identificador_caja: '',
         nombre: '',
         tipo_caja: 'ADMINISTRATIVA',
-        usuario_id: '',
+        usuarios_asignados: [],
         activo: true
       })
     }
@@ -310,11 +321,62 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
     }
   }
 
+  useEffect(() => {
+    if (!isOpen) return
+    const idenNorm = String(formData.identificador_caja || '').trim().toUpperCase()
+    const targetBranch = formData.branch_id || activeBranchId
+
+    if (idenTimerRef.current) {
+      clearTimeout(idenTimerRef.current)
+      idenTimerRef.current = null
+    }
+
+    if (!idenNorm || !targetBranch) {
+      setIdentificadorStatus({ status: 'idle', message: '' })
+      return
+    }
+
+    const seq = ++idenSeqRef.current
+    setIdentificadorStatus({ status: 'checking', message: 'Validando identificador...' })
+
+    idenTimerRef.current = setTimeout(async () => {
+      const res = await cajaController.validarIdentificador({
+        identificador_caja: idenNorm,
+        branch_id: targetBranch,
+        allow_same_branch: isEditGroup || isEditSingle
+      })
+      if (idenSeqRef.current !== seq) return
+      if (!res.success || !res.data) {
+        setIdentificadorStatus({ status: 'idle', message: '' })
+        return
+      }
+      if (res.data.disponible) {
+        setIdentificadorStatus({ status: 'valid', message: res.data.mensaje || 'Identificador disponible' })
+      } else {
+        setIdentificadorStatus({ status: 'invalid', message: res.data.mensaje || 'Identificador duplicado' })
+      }
+    }, 300)
+
+    return () => {
+      if (idenTimerRef.current) {
+        clearTimeout(idenTimerRef.current)
+        idenTimerRef.current = null
+      }
+    }
+  }, [isOpen, formData.identificador_caja, formData.branch_id, activeBranchId, isEditGroup, isEditSingle])
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     const targetBranchId = formData.branch_id || activeBranchId
     if (!targetBranchId) {
       return toast.warning('Sucursal requerida', 'Debe seleccionar una sucursal para registrar la caja.')
+    }
+
+    if (identificadorStatus.status === 'checking') {
+      return toast.info('Validación en curso', 'Espere un momento mientras se valida el identificador de caja.')
+    }
+    if (identificadorStatus.status === 'invalid') {
+      return toast.error('Identificador duplicado', identificadorStatus.message)
     }
 
     const docsToSave = documentos.filter((d) => d.habilitado)
@@ -346,15 +408,16 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
 
     setLoading(true)
 
-    const usuarioAsignado = formData.usuario_id && formData.usuario_id.trim() !== ''
-      ? formData.usuario_id
-      : null
+    const usuariosAsignados = Array.isArray(formData.usuarios_asignados)
+      ? [...new Set(formData.usuarios_asignados.filter(Boolean).map(String))]
+      : []
 
     const commonPayload = {
       identificador_caja: String(formData.identificador_caja || '').trim(),
       nombre: String(formData.nombre || '').trim(),
       tipo_caja: formData.tipo_caja,
-      usuario_id: usuarioAsignado,
+      usuarios_asignados: usuariosAsignados,
+      usuario_id: usuariosAsignados[0] || null,
       branch_id: targetBranchId
     }
 
@@ -511,8 +574,21 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
               inputMode="numeric"
               placeholder="Ej. 0001"
               required
-              className={INPUT_CLASS}
+              className={`${INPUT_CLASS} ${identificadorStatus.status === 'invalid' ? 'border-rose-400 dark:border-rose-500/80 focus:border-rose-500 focus:ring-rose-400/20' : ''}`}
             />
+            {identificadorStatus.status !== 'idle' && (
+              <p
+                className={`mt-1 text-[11px] font-medium ${
+                  identificadorStatus.status === 'invalid'
+                    ? 'text-rose-500'
+                    : identificadorStatus.status === 'valid'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-400'
+                }`}
+              >
+                {identificadorStatus.message}
+              </p>
+            )}
           </div>
 
           <div>
@@ -540,17 +616,57 @@ export default function CajaModal({ isOpen, onClose, caja, cajaGrupo = null, onS
             />
           </div>
 
-          <div>
+          <div className="md:col-span-2">
             <SearchableSelect
-              label="Usuario Asignado (Opcional)"
-              options={usuarioOptions}
-              value={formData.usuario_id}
-              onChange={(val) => setFormData((prev) => ({ ...prev, usuario_id: val }))}
-              allowEmpty={true}
-              emptyOptionLabel="-- Sin usuario asignado (Disponible para todos) --"
-              placeholder={loadingUsers ? 'Cargando usuarios...' : 'Seleccione un usuario...'}
+              label="Usuarios Asignados (Opcional — Turnos compartidos)"
+              options={usuarioOptions.filter((opt) => !formData.usuarios_asignados.includes(String(opt.value)))}
+              value=""
+              onChange={(val) => {
+                if (!val) return
+                const idStr = String(val)
+                setFormData((prev) => ({
+                  ...prev,
+                  usuarios_asignados: prev.usuarios_asignados.includes(idStr)
+                    ? prev.usuarios_asignados
+                    : [...prev.usuarios_asignados, idStr]
+                }))
+              }}
+              allowEmpty={false}
+              placeholder={loadingUsers ? 'Cargando usuarios...' : 'Agregar usuario autorizado a esta caja...'}
               disabled={loadingUsers}
             />
+            {formData.usuarios_asignados.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {formData.usuarios_asignados.map((uid) => {
+                  const opt = usuarioOptions.find((u) => String(u.value) === String(uid))
+                  return (
+                    <span
+                      key={uid}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-teal-50 dark:bg-teal-950/40 text-[#01a59c] dark:text-teal-300 border border-teal-200 dark:border-teal-800/60"
+                    >
+                      <span>{opt ? opt.label : uid}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            usuarios_asignados: prev.usuarios_asignados.filter((id) => String(id) !== String(uid))
+                          }))
+                        }
+                        className="text-teal-600 dark:text-teal-300 hover:text-rose-600 dark:hover:text-rose-400 font-bold cursor-pointer"
+                        title="Quitar usuario"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 mt-1">
+                Sin usuarios asignados: caja libre para usuarios que no tengan otra caja asignada.
+              </p>
+            )}
           </div>
 
           {isEditSingle && (
