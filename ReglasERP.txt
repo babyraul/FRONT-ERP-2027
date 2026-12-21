@@ -371,8 +371,11 @@
 //      - En Ingresos, los documentos soportados son Factura Electrónica (`01`),
 //        Boleta de Venta (`03`), Guía de Remisión (`09`) y Nota de Ingreso
 //        (`52`). Los tres primeros exigen `serie` y `correlativo`; la Nota de
-//        Ingreso (`52`) no los solicita y genera su serie-correlativo desde
-//        `caja_serie_correlativo` registrándolo como parte del documento.
+//        Ingreso (`52`) y la Nota de Egreso (`53`) no los solicitan en cabecera,
+//        pero al procesar exigen obligatoriamente (`HTTP 400`) que exista una
+//        serie activa configurada en `caja_serie_correlativo` para la sucursal
+//        e incrementan su correlativo atómicamente (`FOR UPDATE`), registrándolo
+//        como parte del documento.
 //      - Un Ingreso puede asociarse a una Orden de Compra (`id_orden_compra`) o
 //        Nota de Egreso (`id_nota_egreso`) previamente creadas dentro de los
 //        últimos **15 días de antigüedad** (la ventana de 15 días aplica

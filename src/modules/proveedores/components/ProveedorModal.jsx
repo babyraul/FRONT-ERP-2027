@@ -120,10 +120,6 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
   const hasAdicionalErrors = Boolean(errors.ubigeo || errors.email)
   const hasErrors = hasPrincipalErrors || hasAdicionalErrors
 
-  const totalErroresCount = useMemo(() => {
-    return Object.values(errors).filter(Boolean).length
-  }, [errors])
-
   const adicionalesCompletos = useMemo(() => {
     return [
       formData.direccion,
@@ -268,11 +264,15 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
     onSave(formData)
   }
 
-  const showErrorBanner = (submitted || Object.keys(touched).length > 0) && hasErrors
   const showRucError = Boolean((submitted || touched.ruc) && errors.ruc)
   const showRazonError = Boolean((submitted || touched.razon_social) && errors.razon_social)
   const showUbigeoError = Boolean((submitted || touched.ubigeo) && errors.ubigeo)
   const showEmailError = Boolean((submitted || touched.email) && errors.email)
+
+  const hasVisiblePrincipalErrors = showRucError || showRazonError
+  const hasVisibleAdicionalErrors = showUbigeoError || showEmailError
+  const visibleErroresCount = [showRucError, showRazonError, showUbigeoError, showEmailError].filter(Boolean).length
+  const showErrorBanner = !isSearching && visibleErroresCount > 0
 
   return (
     <Modal
@@ -312,7 +312,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
             >
               <BuildingOffice2Icon className="h-4 w-4" />
               <span>1. Datos Principales</span>
-              {(submitted || Object.keys(touched).length > 0) && hasPrincipalErrors && (
+              {hasVisiblePrincipalErrors && (
                 <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" title="Hay campos con error en esta sección" />
               )}
             </button>
@@ -335,7 +335,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
               >
                 {adicionalesCompletos}/5
               </span>
-              {(submitted || Object.keys(touched).length > 0) && hasAdicionalErrors && (
+              {hasVisibleAdicionalErrors && (
                 <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" title="Hay errores en los datos adicionales" />
               )}
             </button>
@@ -348,11 +348,13 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
             <ExclamationTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
             <div className="text-xs">
               <span className="font-bold text-red-800 dark:text-red-300">
-                Se detectaron {totalErroresCount} observaciones en el formulario:
+                {visibleErroresCount === 1
+                  ? 'Se detectó 1 observación en el formulario:'
+                  : `Se detectaron ${visibleErroresCount} observaciones en el formulario:`}
               </span>
               <p className="text-red-600 dark:text-red-400 mt-0.5">
-                {hasPrincipalErrors && 'Revisa el RUC o la razón social en la pestaña "1. Datos Principales". '}
-                {hasAdicionalErrors && 'Revisa el ubigeo o correo electrónico en la pestaña "2. Datos Adicionales".'}
+                {hasVisiblePrincipalErrors && 'Revisa el RUC o la razón social en la pestaña "1. Datos Principales". '}
+                {hasVisibleAdicionalErrors && 'Revisa el ubigeo o correo electrónico en la pestaña "2. Datos Adicionales".'}
               </p>
             </div>
           </div>
@@ -405,6 +407,7 @@ export default function ProveedorModal({ isOpen, onClose, onSave, proveedor, isP
                   </div>
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={handleSearchRuc}
                     disabled={isSearching}
                     className="bg-[#01a59c] hover:bg-[#018e86] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer shadow-sm transition-colors"

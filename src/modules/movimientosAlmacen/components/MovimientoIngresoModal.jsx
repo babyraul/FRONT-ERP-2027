@@ -7,12 +7,12 @@ import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import KpiSummary from '../../../components/ui/KpiSummary.jsx'
 import { ActionCell, DeleteRowButton, NewButton } from '../../../components/ui/ActionButtons.jsx'
+import ProveedorSearchInput from '../../../components/ui/ProveedorSearchInput.jsx'
+import { resolverOCrearProveedor } from '../../../hooks/useProveedorSmartSearch.js'
 import { getTodayStr } from '../../../components/ui/dateRangeUtils.js'
 import { usePermission } from '../../../hooks/usePermission'
 import { toast } from '../../../utils/toast'
 import api from '../../../utils/api'
-import { proveedorController } from '../../proveedores/controllers/proveedor'
-import ProveedorModal from '../../proveedores/components/ProveedorModal.jsx'
 import { movalmacenController } from '../controllers/movalmacen'
 
 const DOCS_INGRESO = [
@@ -37,13 +37,11 @@ export default function MovimientoIngresoModal({
   const [currentId, setCurrentId] = useState(movimientoId)
   const [movimiento, setMovimiento] = useState(null)
   const [items, setItems] = useState([])
-  const [proveedores, setProveedores] = useState([])
+  const [proveedorSeleccionado, setProveedorSeleccionado] = useState(null)
   const [productosOptions, setProductosOptions] = useState([])
   const [selectedProdPres, setSelectedProdPres] = useState('')
   const [selectedTipoTx, setSelectedTipoTx] = useState('')
   const [selectedCantidad, setSelectedCantidad] = useState('1')
-  const [showProveedorModal, setShowProveedorModal] = useState(false)
-  const [savingProv, setSavingProv] = useState(false)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const committedItemsRef = useRef({})
@@ -65,11 +63,6 @@ export default function MovimientoIngresoModal({
   const canEditVenta = hasPermission('movalmacen.modificar_precio_venta')
   const readOnly = movimiento?.estado === 'Procesado' || movimiento?.estado === 'Anulado'
 
-  const loadProveedores = async () => {
-    const res = await proveedorController.getAll({ activo: true })
-    if (res.success) setProveedores(res.data || [])
-  }
-
   const loadDetalle = async (id) => {
     setLoading(true)
     const [detRes, prodRes] = await Promise.all([
@@ -84,6 +77,17 @@ export default function MovimientoIngresoModal({
     setMovimiento(mov)
     setItems(loadedItems)
     committedItemsRef.current = Object.fromEntries(loadedItems.map((it) => [it.id, { ...it }]))
+    setProveedorSeleccionado(
+      mov.id_proveedor
+        ? {
+            id: mov.id_proveedor,
+            ruc: mov.proveedor_ruc || '',
+            razon_social: mov.proveedor_razon_social || mov.proveedor_nombre || '',
+            isNuevo: false,
+            source: 'local'
+          }
+        : null
+    )
     setForm({
       id_proveedor: mov.id_proveedor || '',
       fecha_movimiento: String(mov.fecha_movimiento || '').slice(0, 10) || getTodayStr(),
@@ -113,7 +117,6 @@ export default function MovimientoIngresoModal({
 
   useEffect(() => {
     if (!isOpen) return
-    loadProveedores()
     setCurrentId(movimientoId)
     if (movimientoId) {
       setActiveTab('items')
@@ -122,6 +125,25 @@ export default function MovimientoIngresoModal({
       setMovimiento(null)
       setItems([])
       setActiveTab('cabecera')
+      if (initialSire?.id_proveedor) {
+        setProveedorSeleccionado({
+          id: initialSire.id_proveedor,
+          ruc: initialSire.proveedor_ruc || '',
+          razon_social: initialSire.proveedor_razon_social || initialSire.proveedor_nombre || '',
+          isNuevo: false,
+          source: 'local'
+        })
+      } else if (initialSire?.proveedor_ruc) {
+        setProveedorSeleccionado({
+          id: `temp_${initialSire.proveedor_ruc}`,
+          ruc: initialSire.proveedor_ruc,
+          razon_social: initialSire.proveedor_nombre || `PROVEEDOR ${initialSire.proveedor_ruc}`,
+          isNuevo: true,
+          source: 'externo'
+        })
+      } else {
+        setProveedorSeleccionado(null)
+      }
       setForm({
         id_proveedor: initialSire?.id_proveedor || '',
         fecha_movimiento: initialSire?.fecha_emision || getTodayStr(),
@@ -169,7 +191,7 @@ export default function MovimientoIngresoModal({
   const diferencia = (totalReferencialCentimos - totalActualCentimos) / 100
 
   const handleSaveCabecera = async () => {
-    if (!form.id_proveedor || !form.tipo_comprobante_id || !form.fecha_movimiento) {
+    if (!proveedorSeleccionado || !form.tipo_comprobante_id || !form.fecha_movimiento) {
       return toast.error('Validación', 'Proveedor, documento y fecha son obligatorios.')
     }
     if (!esNotaIngreso) {
@@ -179,10 +201,17 @@ export default function MovimientoIngresoModal({
     }
 
     setSaving(true)
+    const provRes = await resolverOCrearProveedor(proveedorSeleccionado)
+    if (!provRes.success) {
+      setSaving(false)
+      return toast.error('Error al registrar proveedor', provRes.message)
+    }
+    setProveedorSeleccionado(provRes.proveedor)
+
     const res = await movalmacenController.createCabecera({
       tipo_movimiento: 1,
       id_almacen_destino: almacenId || undefined,
-      id_proveedor: form.id_proveedor,
+      id_proveedor: provRes.id,
       tipo_comprobante_id: form.tipo_comprobante_id,
       serie: esNotaIngreso ? null : form.serie.trim().toUpperCase(),
       correlativo: esNotaIngreso ? null : form.correlativo.trim(),
@@ -295,16 +324,6 @@ export default function MovimientoIngresoModal({
     toast.info('Cambio confirmado', `${prodName}: ${fieldLabel}`, 1800)
   }
 
-  const handleSaveProveedor = async (provData) => {
-    setSavingProv(true)
-    const res = await proveedorController.create(provData)
-    setSavingProv(false)
-    if (!res.success) return toast.error('Error', res.message)
-    setShowProveedorModal(false)
-    await loadProveedores()
-    if (res.data?.id) setForm((p) => ({ ...p, id_proveedor: res.data.id }))
-  }
-
   const hideFooterConfirm =
     readOnly ||
     (activeTab === 'cabecera' && Boolean(currentId)) ||
@@ -371,29 +390,11 @@ export default function MovimientoIngresoModal({
 
           {activeTab === 'cabecera' ? (
             <div className="space-y-4 animate-in fade-in duration-150">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="md:col-span-10">
-                  <SearchableSelect
-                    label="Proveedor *"
-                    disabled={Boolean(currentId)}
-                    options={proveedores.map((p) => ({ value: p.id, label: p.razon_social, sublabel: p.ruc }))}
-                    value={form.id_proveedor}
-                    onChange={(v) => setForm((p) => ({ ...p, id_proveedor: v }))}
-                    placeholder="Buscar proveedor por RUC o Razón Social..."
-                  />
-                </div>
-                {!currentId && (
-                  <div className="md:col-span-2">
-                    <NewButton
-                      onClick={() => setShowProveedorModal(true)}
-                      label="Nuevo"
-                      size="md"
-                      className="w-full h-[40px] justify-center"
-                      title="Registrar nuevo proveedor"
-                    />
-                  </div>
-                )}
-              </div>
+              <ProveedorSearchInput
+                proveedor={proveedorSeleccionado}
+                setProveedor={setProveedorSeleccionado}
+                disabled={Boolean(currentId)}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -727,14 +728,6 @@ export default function MovimientoIngresoModal({
           )}
         </div>
       </Modal>
-
-      <ProveedorModal
-        isOpen={showProveedorModal}
-        onClose={() => setShowProveedorModal(false)}
-        onSave={handleSaveProveedor}
-        isProcessing={savingProv}
-        variant="modal"
-      />
     </>
   )
 }

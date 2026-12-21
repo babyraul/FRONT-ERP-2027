@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo } from 'react'
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { useEffect, useState, useMemo, useRef } from 'react'
+import { SearchButton } from '../../../components/ui/ActionButtons.jsx'
 import Modal from '../../../components/ui/Modal.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
 import api from '../../../utils/api'
@@ -27,6 +27,7 @@ export default function ClienteModal({
     estado_credito: 'NORMAL'
   })
   const [isSearching, setIsSearching] = useState(false)
+  const latestDocRef = useRef('')
 
   // Mapear tiposDocumento para las opciones de SearchableSelect
   const tiposDocumentoOptions = useMemo(() => {
@@ -47,6 +48,7 @@ export default function ClienteModal({
 
   useEffect(() => {
     if (cliente) {
+      latestDocRef.current = cliente.numero_documento ? String(cliente.numero_documento).trim() : ''
       setFormData({
         tipo_documento_id: String(cliente.tipo_documento_id || '1'),
         numero_documento: cliente.numero_documento || '',
@@ -60,6 +62,7 @@ export default function ClienteModal({
         estado_credito: cliente.estado_credito || 'NORMAL'
       })
     } else {
+      latestDocRef.current = ''
       setFormData({
         tipo_documento_id: '1',
         numero_documento: '',
@@ -79,6 +82,9 @@ export default function ClienteModal({
 
   const handleChange = (e) => {
     const { name, value, type } = e.target
+    if (name === 'numero_documento') {
+      latestDocRef.current = value.trim()
+    }
     setFormData(prev => ({
       ...prev,
       [name]: type === 'number' ? (value === '' ? '' : Number(value)) : value
@@ -93,7 +99,9 @@ export default function ClienteModal({
   }
 
   const handleSearchDocumento = async () => {
-    const numDoc = formData.numero_documento?.trim()
+    if (isSearching) return
+
+    const numDoc = formData.numero_documento?.trim() || ''
     const tipo = formData.tipo_documento_id
 
     if (!numDoc) {
@@ -103,18 +111,32 @@ export default function ClienteModal({
 
     // Identificar tipo para la API de utils (RUC o DNI)
     let tipoBusqueda = ''
-    if (tipo === '6' || numDoc.length === 11) {
+    if (tipo === '6') {
+      if (!/^\d{11}$/.test(numDoc)) {
+        toast.error('Ingrese un RUC válido de 11 dígitos')
+        return
+      }
       tipoBusqueda = 'RUC'
-    } else if (tipo === '1' || numDoc.length === 8) {
+    } else if (tipo === '1') {
+      if (!/^\d{8}$/.test(numDoc)) {
+        toast.error('Ingrese un DNI válido de 8 dígitos')
+        return
+      }
+      tipoBusqueda = 'DNI'
+    } else if (/^\d{11}$/.test(numDoc)) {
+      tipoBusqueda = 'RUC'
+    } else if (/^\d{8}$/.test(numDoc)) {
       tipoBusqueda = 'DNI'
     } else {
-      toast.error('La consulta en línea solo está disponible para DNI y RUC')
+      toast.error('La consulta en línea solo está disponible para DNI (8 dígitos) y RUC (11 dígitos)')
       return
     }
 
     setIsSearching(true)
     try {
       const response = await api.get(`/utils/consulta-documento/${tipoBusqueda}/${numDoc}`)
+      if (latestDocRef.current !== numDoc) return
+
       const data = response.data
 
       if (data && !data.error) {
@@ -139,6 +161,8 @@ export default function ClienteModal({
         toast.error('No se encontraron datos para este documento')
       }
     } catch (error) {
+      if (latestDocRef.current !== numDoc) return
+
       toast.error('Error al consultar el documento en el padrón oficial')
       console.error(error)
     } finally {
@@ -148,6 +172,7 @@ export default function ClienteModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (isSearching || isProcessing) return
     if (!formData.numero_documento || formData.numero_documento.trim() === '') {
       toast.error('El número de documento es requerido')
       return
@@ -192,7 +217,7 @@ export default function ClienteModal({
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Número de Documento <span className="text-red-500">*</span>
               </label>
               <div className="flex gap-1.5">
@@ -207,22 +232,19 @@ export default function ClienteModal({
                   className="input-field flex-1  text-sm"
                 />
                 {(formData.tipo_documento_id === '1' || formData.tipo_documento_id === '6') && (
-                  <button
-                    type="button"
-                    onClick={handleSearchDocumento}
-                    disabled={isSearching}
-                    className="btn-secondary px-3 flex items-center justify-center shrink-0 disabled:opacity-50"
+                  <SearchButton
+                    loading={isSearching}
+                    label="Consultar"
                     title="Consultar en RENIEC / SUNAT"
-                  >
-                    <MagnifyingGlassIcon className={`h-4 w-4 ${isSearching ? 'animate-spin' : ''}`} />
-                    <span className="hidden sm:inline ml-1 text-xs font-medium">Consultar</span>
-                  </button>
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleSearchDocumento}
+                  />
                 )}
               </div>
             </div>
 
             <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Nombre / Razón Social <span className="text-red-500">*</span>
               </label>
               <input
@@ -246,7 +268,7 @@ export default function ClienteModal({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Dirección
               </label>
               <input
@@ -260,7 +282,7 @@ export default function ClienteModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Teléfono / Celular
               </label>
               <input
@@ -274,7 +296,7 @@ export default function ClienteModal({
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                 Correo Electrónico
               </label>
               <input
