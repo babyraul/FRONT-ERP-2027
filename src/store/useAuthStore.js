@@ -12,6 +12,8 @@ export const useAuthStore = create(
       refreshToken: null,
       isAuthenticated: false,
       menu: [],
+      isSyncing: false,
+      lastSyncedAt: 0,
 
       setToken: (token) => set({ token }),
 
@@ -66,6 +68,34 @@ export const useAuthStore = create(
         } catch (error) {
           console.error('Error fetching menu:', error)
           return { success: false }
+        }
+      },
+
+      syncSession: async ({ force = false } = {}) => {
+        const { isAuthenticated, token, isSyncing, lastSyncedAt } = get()
+        if (!isAuthenticated || !token || isSyncing) {
+          return { success: false, skipped: true }
+        }
+        if (!force && Date.now() - lastSyncedAt < 30000) {
+          return { success: true, skipped: true }
+        }
+
+        set({ isSyncing: true })
+        try {
+          const response = await api.post('/auth/sync-session')
+          const { access_token, user } = response.data
+          set({
+            user,
+            token: access_token,
+            lastSyncedAt: Date.now(),
+          })
+          await get().fetchMenu()
+          return { success: true }
+        } catch (error) {
+          console.error('Error al sincronizar sesión:', error)
+          return { success: false }
+        } finally {
+          set({ isSyncing: false })
         }
       },
 

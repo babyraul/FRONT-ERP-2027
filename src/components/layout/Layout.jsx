@@ -36,12 +36,20 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mobileOpen])
 
-  // Cargar el menú global y factores del sistema al iniciar
+  // Cargar/sincronizar sesión, menú y factores al iniciar y al volver a la pestaña
   useEffect(() => {
-    if (isAuthenticated) {
-      useAuthStore.getState().fetchMenu()
-      useFactoresStore.getState().fetchFactores()
+    if (!isAuthenticated) return
+
+    useAuthStore.getState().syncSession({ force: true })
+    useFactoresStore.getState().fetchFactores()
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        useAuthStore.getState().syncSession()
+      }
     }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange)
   }, [isAuthenticated])
 
   if (!isAuthenticated) {
