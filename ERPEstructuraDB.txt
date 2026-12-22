@@ -18,8 +18,8 @@ Table empresas {
   direccion varchar(255)
   telefono1 varchar(20)
   telefono2 varchar(20)
-  email1 varchar(20)
-  email2 varchar(20)
+  email1 varchar(150)
+  email2 varchar(150)
   activo boolean [default: true]
   sincronizado boolean [default: false]
   created_at timestamptz [default: `now()`]
@@ -42,8 +42,8 @@ Table sucursales {
   codigo_anexo varchar(4)
   telefono1 varchar(20)
   telefono2 varchar(20)
-  email1 varchar(20)
-  email2 varchar(20)
+  email1 varchar(150)
+  email2 varchar(150)
   sire_ruc varchar(11)
   sire_usuario_sol varchar(50)
   sire_clave_sol varchar(100)
@@ -91,8 +91,8 @@ Table usuarios {
   intentos_fallidos integer [default: 0]
   bloqueado boolean [default: false]
   sincronizado boolean [default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 }
 
 Table roles {
@@ -105,8 +105,8 @@ Table roles {
   es_sistema boolean [default: false]
   activo boolean [default: true]
   sincronizado boolean [default: false]
-  created_at timestamp [not null, default: `now()`]
-  updated_at timestamp [not null, default: `now()`]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
 }
 
 Table modulos {
@@ -399,20 +399,6 @@ Table tipo_motivo_traslado {
   updated_at timestamp [default: `now()`]
 }
 
-Table tipo_bancos {
-  id uuid [pk, not null]
-  banco varchar(100) [not null]
-  titular varchar(150)
-  numero_cuenta varchar(100) [not null]
-  cci varchar(100)
-  tipo_moneda varchar(10) [not null, default: `'PEN'`]
-  branch_id uuid
-  sincronizado boolean [default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
-  es_detraccion boolean [default: false]
-}
-
 Table bancos {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid
@@ -449,8 +435,8 @@ Table clientes {
   telefono_3 varchar(20)
   empresa_id uuid
   sincronizado boolean [default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
   limite_credito_int bigint [default: 0, note: 'En céntimos (x100)']
   saldo_utilizado_int bigint [default: 0, note: 'En céntimos (x100)']
   dias_credito_pactado integer [default: 30]
@@ -467,14 +453,14 @@ Table clientes {
     (telefono_1) [name: "idx_clientes_tel1"]
     (telefono_2) [name: "idx_clientes_tel2"]
     (telefono_3) [name: "idx_clientes_tel3"]
-    (tipo_documento_id, numero_documento) [unique, name: "idx_clientes_tipo_dni_num"]
+    (empresa_id, tipo_documento_id, numero_documento) [unique, name: "uq_clientes_empresa_tipo_dni_num"]
   }
 }
 
 Table proveedores {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   empresa_id uuid
-  ruc varchar(11) [not null, unique]
+  ruc varchar(11) [not null]
   razon_social varchar(200) [not null]
   nombre_comercial varchar(200)
   direccion varchar(255)
@@ -488,8 +474,12 @@ Table proveedores {
   es_comisiones boolean [default: false]
   activo boolean [default: true]
   sincronizado boolean [default: true]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
+
+  indexes {
+    (empresa_id, ruc) [unique, name: "uq_proveedores_empresa_ruc"]
+  }
 }
 
 Table categorias {
@@ -642,8 +632,8 @@ Table lotes {
   cantidad_inicial bigint [not null, default: 0]
   cantidad_disponible bigint [not null, default: 0]
   sincronizado boolean [default: false]
-  created_at timestamp [default: `now()`]
-  updated_at timestamp [default: `now()`]
+  created_at timestamptz [default: `now()`]
+  updated_at timestamptz [default: `now()`]
 
   indexes {
     (branch_id, almacen_id, producto_id, codigo_lote) [unique, name: "uq_lotes_almacen_producto_codigo"]
@@ -2129,7 +2119,7 @@ Table conductores {
 Table transportistas {
   id uuid [pk, not null, default: `gen_random_uuid()`]
   branch_id uuid
-  ruc varchar(11) [not null, unique]
+  ruc varchar(11) [not null]
   razon_social varchar(250) [not null]
   nombre_comercial varchar(200)
   registro_mtc varchar(50)

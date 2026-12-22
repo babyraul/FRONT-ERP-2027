@@ -248,6 +248,16 @@
 //        turno esté `'ABIERTA'`) como el **Frontend** (`Caja.jsx` y
 //        `CierreTurnoModal`) ocultan las métricas monetarias (`••••••` / `null`)
 //        para garantizar Cierre a Ciegas real sin fuga por API.
+//      - Regla de Movimientos en Efectivo en **Cierre a Ciegas** (`!caja.ver_totales_cierre`):
+//        validar si hubo movimientos en efectivo (`ventas_pagos` en efectivo o
+//        `caja_movimientos` aprobados) o monto de apertura (`monto_apertura > 0`).
+//        Si no hubo movimientos en efectivo ni monto de apertura, se permite cerrar
+//        la caja con `0`. Si hubo movimientos o apertura, es obligatorio declarar
+//        el monto físico en efectivo y mostrar indicador visual rojo en `CierreTurnoModal.jsx`.
+//      - Regla de Movimientos en Efectivo en **Cierre con Totales** (`caja.ver_totales_cierre`):
+//        validar igualmente si hubo o no movimientos en efectivo / apertura para
+//        exigir la declaración de montos (con indicador rojo de obligatoriedad) o
+//        permitir el cierre en `0`.
 //      - Regla `VAL-DUR-02`: si el efectivo esperado calculado es `> 0`, el
 //        `monto_declarado` físico en efectivo al cerrar no puede ser `0`.
 //      - No se puede cerrar un turno que ya esté en estado `'CERRADA'` (`R211`).

@@ -57,6 +57,7 @@ export default function AperturaTurnoModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (isProcessing) return
 
     if (!selectedIden) {
       toast.error('Debe seleccionar una caja física para operar')

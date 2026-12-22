@@ -130,6 +130,23 @@ export default function CierreTurnoModal({
 
   if (!isOpen || !turno) return null
 
+  const requiereDeclaracionEfectivo =
+    turno.requiere_declaracion_efectivo !== undefined
+      ? Boolean(turno.requiere_declaracion_efectivo)
+      : Number(turno.monto_apertura || 0) > 0 ||
+        Number(turno.efectivo_total_en_caja || 0) > 0 ||
+        Number(turno.efectivo_ventas_pagos || 0) > 0
+
+  const valorEfectivoRaw = declarados[efectivoMetodoId] ?? declarados['1'] ?? declarados['01']
+  const efectivoVacio = valorEfectivoRaw === '' || valorEfectivoRaw === undefined || valorEfectivoRaw === null
+  const efectivoDeclarado = Number(valorEfectivoRaw || 0)
+  const efectivoEsperado = Number(turno.efectivo_total_en_caja ?? turno.monto_apertura ?? 0)
+  const efectivoInvalido =
+    requiereDeclaracionEfectivo &&
+    (efectivoVacio ||
+      (puedeVerTotales && efectivoDeclarado <= 0 && efectivoEsperado > 0) ||
+      (!puedeVerTotales && efectivoDeclarado <= 0 && Number(turno.monto_apertura || 0) > 0))
+
   const handleMontoFocus = (metodoId) => {
     const mId = String(metodoId)
     const actual = declarados[mId]
@@ -165,6 +182,7 @@ export default function CierreTurnoModal({
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (isProcessing) return
 
     const listaCierre = metodosOrdenados.map((m) => ({
       metodo_pago_id: String(m.id),
@@ -172,26 +190,18 @@ export default function CierreTurnoModal({
     }))
 
     // Regla de Negocio VAL-DUR-02:
-    const valorEfectivoRaw = declarados[efectivoMetodoId] ?? declarados['1'] ?? declarados['01']
-    const efectivoDeclarado = Number(valorEfectivoRaw || 0)
-    const efectivoEsperado = Number(turno.efectivo_total_en_caja ?? turno.monto_apertura ?? 0)
+    if (requiereDeclaracionEfectivo) {
+      if (efectivoVacio) {
+        setActiveTab('declaracion')
+        toast.error('Debe declarar el monto físico en efectivo antes de confirmar el cierre')
+        return
+      }
 
-    if (puedeVerTotales && efectivoDeclarado <= 0 && efectivoEsperado > 0) {
-      setActiveTab('declaracion')
-      toast.error('El monto físico no puede ser cero, por favor ingresar la cantidad solicitada')
-      return
-    }
-
-    if (!puedeVerTotales && (valorEfectivoRaw === '' || valorEfectivoRaw === undefined || valorEfectivoRaw === null)) {
-      setActiveTab('declaracion')
-      toast.error('Debe declarar el monto físico en efectivo antes de confirmar el cierre')
-      return
-    }
-
-    if (!puedeVerTotales && efectivoDeclarado <= 0 && efectivoEsperado > 0) {
-      setActiveTab('declaracion')
-      toast.error('El monto físico no puede ser cero, por favor ingresar la cantidad solicitada')
-      return
+      if (efectivoDeclarado <= 0 && efectivoEsperado > 0) {
+        setActiveTab('declaracion')
+        toast.error('El monto físico no puede ser cero, por favor ingresar la cantidad solicitada')
+        return
+      }
     }
 
     const conteos = desgloseEfectivo
@@ -233,7 +243,7 @@ export default function CierreTurnoModal({
       confirmButtonId="cierre-turno-form"
       confirmText="Confirmar y Cerrar Caja"
       isProcessing={isProcessing}
-      maxWidth="max-w-2xl"
+      maxWidth="max-w-full"
     >
       <form id="cierre-turno-form" onSubmit={handleSubmit} className="space-y-4">
         {/* ── NAVEGACIÓN TIPO FIXED SUB-HEADER ── */}
@@ -267,6 +277,9 @@ export default function CierreTurnoModal({
             >
               <CreditCardIcon className="h-4 w-4" />
               <span>2. Declaración de Montos</span>
+              {efectivoInvalido && (
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" title="Falta declarar efectivo obligatorio" />
+              )}
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${activeTab === 'declaracion'
                 ? 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'
                 : 'bg-slate-300/60 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -392,6 +405,8 @@ export default function CierreTurnoModal({
                   const mId = String(m.id)
                   const valorActual = declarados[mId] ?? ''
                   const esEfectivo = mId === efectivoMetodoId
+                  const esEfectivoObligatorio = esEfectivo && requiereDeclaracionEfectivo
+                  const mostrarErrorEfectivo = esEfectivo && efectivoInvalido
                   const color = m.color || (esEfectivo ? '#10b981' : '#01a59c')
                   const hasImgError = imgErrors[mId]
                   const valorNum = Number(valorActual || 0)
@@ -413,10 +428,13 @@ export default function CierreTurnoModal({
                     <div
                       key={mId}
                       style={{
-                        borderLeftColor: color,
+                        borderLeftColor: mostrarErrorEfectivo ? '#f43f5e' : color,
                         borderLeftWidth: '4px'
                       }}
-                      className="p-3 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl flex items-center justify-between gap-3 shadow-sm hover:shadow-sm transition-all"
+                      className={`p-3 bg-white dark:bg-slate-900 border rounded-xl flex items-center justify-between gap-3 shadow-sm hover:shadow-sm transition-all ${mostrarErrorEfectivo
+                        ? 'border-rose-400 dark:border-rose-600 bg-rose-50/40 dark:bg-rose-950/20'
+                        : 'border-slate-200/80 dark:border-slate-800'
+                        }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {/* Contenedor del ícono o imagen del método con su color temático */}
@@ -447,6 +465,11 @@ export default function CierreTurnoModal({
                             <span className="font-bold text-xs uppercase tracking-tight text-slate-800 dark:text-slate-100 truncate">
                               {m.nombre}
                             </span>
+                            {esEfectivoObligatorio && (
+                              <span className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 rounded-full font-bold">
+                                Obligatorio
+                              </span>
+                            )}
                             {esEfectivo && totalArqueoEfectivo > 0 && (
                               <span className="text-[10px] px-2 py-0.5 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 rounded-full font-bold">
                                 Arqueo {formatearMoneda(totalArqueoEfectivo, { withSymbol: true })}
@@ -472,6 +495,11 @@ export default function CierreTurnoModal({
                               Total del sistema: [Oculto]
                             </div>
                           )}
+                          {mostrarErrorEfectivo && (
+                            <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                              Obligatorio: ingrese el monto físico en efectivo para cerrar caja.
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -489,7 +517,10 @@ export default function CierreTurnoModal({
                             onChange={(e) => handleMontoChange(mId, e.target.value)}
                             onBlur={() => handleMontoBlur(mId)}
                             placeholder="0.00"
-                            className="w-32 sm:w-36 pl-8 pr-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-right tabular-nums font-bold text-sm bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-slate-300 dark:focus:ring-slate-600 outline-none transition-all"
+                            className={`w-32 sm:w-36 pl-8 pr-2.5 py-1.5 border rounded-lg text-right tabular-nums font-bold text-sm bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 outline-none transition-all ${mostrarErrorEfectivo
+                              ? 'border-rose-400 dark:border-rose-600 focus:ring-rose-300 dark:focus:ring-rose-700'
+                              : 'border-slate-200 dark:border-slate-700 focus:ring-slate-300 dark:focus:ring-slate-600'
+                              }`}
                           />
                         </div>
                       </div>

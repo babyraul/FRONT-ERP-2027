@@ -5,7 +5,9 @@ import {
   LockClosedIcon,
   ArrowTrendingUpIcon,
   ShoppingBagIcon,
-  ClipboardDocumentListIcon
+  ClipboardDocumentListIcon,
+  CheckCircleIcon,
+  ArrowPathIcon
 } from '@heroicons/react/24/outline'
 import AperturaTurnoModal from '../components/AperturaTurnoModal.jsx'
 import CierreTurnoModal from '../components/CierreTurnoModal.jsx'
@@ -55,6 +57,9 @@ export default function Caja() {
     isMovimientoOpen,
     setMovimientoOpen,
     isProcessing,
+    loadingOverlay,
+    showReloadModal,
+    setShowReloadModal,
     anularTarget,
     motivoAnulacion,
     setMotivoAnulacion,
@@ -316,6 +321,7 @@ export default function Caja() {
       <PageHeader
         title="Gestión de Caja"
         actions={
+          showReloadModal ? null : (
           <div className="flex items-center gap-2">
             <RefreshButton
               onClick={handleRefresh}
@@ -351,15 +357,51 @@ export default function Caja() {
               )
             )}
           </div>
+          )
         }
       />
 
-      {isLoading ? (
+      {showReloadModal ? (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center max-w-md mx-auto space-y-5">
+            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <CheckCircleIcon className="h-10 w-10" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                Caja cerrada correctamente
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                El cierre de turno finalizó con éxito y se envió a imprimir el comprobante de cierre. Para continuar operando en el sistema es obligatorio recargar la página.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-primary py-2.5 px-6 text-sm font-bold flex items-center gap-2 rounded-xl shadow-md shadow-blue-500/20 cursor-pointer"
+            >
+              <ArrowPathIcon className="h-5 w-5" />
+              Recargar página
+            </button>
+          </div>
+        </div>
+      ) : isLoading ? (
         <div className="flex flex-col items-center justify-center h-64 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800/60">
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
           <p className="mt-4 text-slate-500 font-medium">Verificando estado de tu turno...</p>
         </div>
       ) : turnoActivo ? (
+        isCierreOpen ? (
+          <CierreTurnoModal
+            isOpen={isCierreOpen}
+            onClose={() => setCierreOpen(false)}
+            onSave={handleSaveCierre}
+            turno={turnoActivo}
+            metodosPago={metodosPago}
+            isProcessing={isProcessing}
+            variant="inline"
+          />
+        ) : (
         <div className="space-y-6">
           <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -414,16 +456,6 @@ export default function Caja() {
               onSave={handleSaveMovimiento}
               turno={turnoActivo}
               saldoDisponible={totalEfectivoSistema}
-              isProcessing={isProcessing}
-              variant="inline"
-            />
-          ) : isCierreOpen ? (
-            <CierreTurnoModal
-              isOpen={isCierreOpen}
-              onClose={() => setCierreOpen(false)}
-              onSave={handleSaveCierre}
-              turno={turnoActivo}
-              metodosPago={metodosPago}
               isProcessing={isProcessing}
               variant="inline"
             />
@@ -537,6 +569,7 @@ export default function Caja() {
             </div>
           )}
         </div>
+        )
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden transition-all duration-300">
           {isAperturaOpen ? (
@@ -646,6 +679,22 @@ export default function Caja() {
         isProcessing={anulando}
         identificadorCaja={turnoActivo?.identificador_caja}
       />
+
+      <Modal
+        isOpen={loadingOverlay.open}
+        onClose={() => {}}
+        variant="modal"
+        size="sm"
+        title={loadingOverlay.title}
+        showFooter={false}
+      >
+        <div className="flex flex-col items-center justify-center py-6 text-center space-y-3">
+          <div className="w-10 h-10 border-4 border-[#01a59c] border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+            {loadingOverlay.message}
+          </p>
+        </div>
+      </Modal>
     </div>
   )
 }

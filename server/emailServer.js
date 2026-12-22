@@ -1,3 +1,5 @@
+// DEPRECADO: El endpoint POST /api/email/send fue absorbido por BACK (src/routes/email.routes.js).
+// Se conserva este archivo temporalmente solo como referencia histórica.
 require('dotenv').config()
 const express    = require('express')
 const cors       = require('cors')

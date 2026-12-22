@@ -32,6 +32,8 @@ export function useCajaTurno() {
   const [isCierreOpen, setCierreOpen] = useState(false)
   const [isMovimientoOpen, setMovimientoOpen] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [loadingOverlay, setLoadingOverlay] = useState({ open: false, title: '', message: '' })
+  const [showReloadModal, setShowReloadModal] = useState(false)
 
   const [anularTarget, setAnularTarget] = useState(null)
   const [motivoAnulacion, setMotivoAnulacion] = useState('')
@@ -42,6 +44,7 @@ export function useCajaTurno() {
   const [loadingArqueoId, setLoadingArqueoId] = useState(null)
 
   const requestIdRef = useRef(0)
+  const actionLockRef = useRef(false)
   const aperturaIdemRef = useRef(createIdempotencyKey())
   const movimientoIdemRef = useRef(createIdempotencyKey())
   const cierreIdemRef = useRef(createIdempotencyKey())
@@ -136,11 +139,31 @@ export function useCajaTurno() {
     setMovimientoOpen(true)
   }, [])
 
-  const abrirCierre = useCallback(() => {
-    cierreIdemRef.current = createIdempotencyKey()
-    setMovimientoOpen(false)
-    setCierreOpen(true)
-  }, [])
+  const abrirCierre = useCallback(async () => {
+    if (actionLockRef.current || !turnoActivo) return
+    actionLockRef.current = true
+    setLoadingOverlay({
+      open: true,
+      title: 'Cerrando Caja',
+      message: 'Calculando montos y validando turno...'
+    })
+    try {
+      const [resDetalle] = await Promise.all([
+        cajaController.getTurnoDetalle(turnoActivo.id),
+        new Promise((r) => setTimeout(r, 1000))
+      ])
+      if (resDetalle?.success && resDetalle.data) {
+        setTurnoActivo(resDetalle.data)
+        setVentasTurno(resDetalle.data.ventas || [])
+      }
+      cierreIdemRef.current = createIdempotencyKey()
+      setMovimientoOpen(false)
+      setCierreOpen(true)
+    } finally {
+      setLoadingOverlay({ open: false, title: '', message: '' })
+      actionLockRef.current = false
+    }
+  }, [turnoActivo])
 
   const abrirModalAnular = useCallback((movimiento) => {
     if (!puedeAnularMovimiento) return
@@ -154,9 +177,19 @@ export function useCajaTurno() {
   }, [])
 
   const handleSaveApertura = async (formData) => {
+    if (actionLockRef.current) return
+    actionLockRef.current = true
     setIsProcessing(true)
+    setLoadingOverlay({
+      open: true,
+      title: 'Aperturando Caja',
+      message: 'Registrando apertura de turno...'
+    })
     try {
-      const res = await cajaController.aperturarTurno(formData, aperturaIdemRef.current)
+      const [res] = await Promise.all([
+        cajaController.aperturarTurno(formData, aperturaIdemRef.current),
+        new Promise((r) => setTimeout(r, 1000))
+      ])
       if (res.success) {
         aperturaIdemRef.current = createIdempotencyKey()
         toast.success(res.message || 'Turno aperturado exitosamente')
@@ -166,18 +199,30 @@ export function useCajaTurno() {
         toast.error(res.error || res.message || 'Error al aperturar turno')
       }
     } finally {
+      setLoadingOverlay({ open: false, title: '', message: '' })
       setIsProcessing(false)
+      actionLockRef.current = false
     }
   }
 
   const handleSaveCierre = async (formData) => {
-    if (!turnoActivo) return
+    if (actionLockRef.current || !turnoActivo) return
+    actionLockRef.current = true
     setIsProcessing(true)
+    setLoadingOverlay({
+      open: true,
+      title: 'Cerrando Caja',
+      message: 'Procesando cierre y generando comprobante...'
+    })
     try {
-      const res = await cajaController.cerrarTurno(turnoActivo.id, formData, cierreIdemRef.current)
+      const [res] = await Promise.all([
+        cajaController.cerrarTurno(turnoActivo.id, formData, cierreIdemRef.current),
+        new Promise((r) => setTimeout(r, 1000))
+      ])
       if (res.success) {
         cierreIdemRef.current = createIdempotencyKey()
         toast.success(res.message || 'Turno cerrado exitosamente')
+        setLoadingOverlay({ open: false, title: '', message: '' })
         setCierreOpen(false)
 
         const infoEmpresa = {
@@ -227,12 +272,15 @@ export function useCajaTurno() {
           infoEmpresa
         )
 
+        setShowReloadModal(true)
         await loadData()
       } else {
         toast.error(res.error || res.message || 'Error al cerrar turno')
       }
     } finally {
+      setLoadingOverlay({ open: false, title: '', message: '' })
       setIsProcessing(false)
+      actionLockRef.current = false
     }
   }
 
@@ -336,6 +384,9 @@ export function useCajaTurno() {
     isMovimientoOpen,
     setMovimientoOpen,
     isProcessing,
+    loadingOverlay,
+    showReloadModal,
+    setShowReloadModal,
     anularTarget,
     motivoAnulacion,
     setMotivoAnulacion,
