@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { XMarkIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon, PlusIcon, TrashIcon, PencilSquareIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import Modal from '../../../components/ui/Modal.jsx'
 import ModalConfirmacion from '../../../components/ui/ModalConfirmacion.jsx'
 import SearchableSelect from '../../../components/ui/SearchableSelect.jsx'
@@ -13,6 +13,7 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
   const [accesos, setAccesos] = useState([])
   const [loading, setLoading] = useState(false)
   const [showForm, setShowForm] = useState(false)
+  const [editingAcceso, setEditingAcceso] = useState(null)
   const [confirmRemoveId, setConfirmRemoveId] = useState(null)
   const [removingAcceso, setRemovingAcceso] = useState(false)
 
@@ -51,19 +52,43 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
     if (resRoles.success) setRoles(resRoles.data)
   }
 
+  const resetForm = useCallback(() => {
+    setEditingAcceso(null)
+    setFormData({ empresa_id: '', branch_id: '', rol_id: '', es_predeterminado: false, activo: true })
+  }, [])
+
   useEffect(() => {
     if (isOpen && user) {
       loadAccesos()
       loadCatalogs()
       setShowForm(false)
-      setFormData({ empresa_id: '', branch_id: '', rol_id: '', es_predeterminado: false, activo: true })
+      resetForm()
     }
-  }, [isOpen, user, loadAccesos])
+  }, [isOpen, user, loadAccesos, resetForm])
 
   if (!isOpen || !user) return null
 
+  const sortedAccesos = [...accesos].sort((a, b) => Number(b.activo !== false) - Number(a.activo !== false))
+
   // Derived filtered branches based on selected company
   const availableBranches = sucursales.filter(s => String(s.empresa_id) === String(formData.empresa_id))
+
+  const handleEdit = (acceso) => {
+    setEditingAcceso(acceso)
+    setFormData({
+      empresa_id: acceso.empresa_id,
+      branch_id: acceso.branch_id,
+      rol_id: acceso.rol_id,
+      es_predeterminado: Boolean(acceso.es_predeterminado),
+      activo: acceso.activo ?? true
+    })
+    setShowForm(true)
+  }
+
+  const handleCancelEdit = () => {
+    resetForm()
+    setShowForm(false)
+  }
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -80,11 +105,42 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
       return toast.warning('Advertencia', 'Debes seleccionar Empresa, Sucursal y Rol.')
     }
 
+    if (editingAcceso) {
+      const res = await usuarioController.updateAcceso(user.id, editingAcceso.id, {
+        branch_id: formData.branch_id,
+        rol_id: formData.rol_id,
+        es_predeterminado: formData.es_predeterminado
+      })
+      if (res.success) {
+        toast.success('Actualizado', 'Acceso actualizado correctamente.')
+        resetForm()
+        setShowForm(false)
+        loadAccesos()
+      } else {
+        toast.error('Error', res.message)
+      }
+      return
+    }
+
     const res = await usuarioController.addAcceso(user.id, formData)
     if (res.success) {
       toast.success('Guardado', 'Acceso agregado correctamente.')
       setShowForm(false)
-      setFormData({ empresa_id: '', branch_id: '', rol_id: '', es_predeterminado: false, activo: true })
+      resetForm()
+      loadAccesos()
+    } else {
+      toast.error('Error', res.message)
+    }
+  }
+
+  const handleReactivate = async (acceso) => {
+    const res = await usuarioController.updateAcceso(user.id, acceso.id, { activo: true })
+    if (res.success) {
+      toast.success('Reactivado', 'El acceso ha sido reactivado correctamente.')
+      if (editingAcceso?.id === acceso.id) {
+        setEditingAcceso(prev => (prev ? { ...prev, activo: true } : null))
+        setFormData(prev => ({ ...prev, activo: true }))
+      }
       loadAccesos()
     } else {
       toast.error('Error', res.message)
@@ -112,6 +168,9 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
     setRemovingAcceso(false)
     if (res.success) {
       toast.success('Eliminado', 'El acceso ha sido revocado.')
+      if (confirmRemoveId === editingAcceso?.id) {
+        resetForm()
+      }
       setConfirmRemoveId(null)
       loadAccesos()
     } else {
@@ -147,21 +206,41 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
 
           {loading ? (
             <div className="text-center py-10 text-slate-500">Cargando...</div>
-          ) : accesos.length === 0 ? (
+          ) : sortedAccesos.length === 0 ? (
             <div className="text-center py-12 px-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
               <p className="text-slate-500 text-sm">Este usuario no tiene accesos asignados.</p>
               <p className="text-slate-400 text-xs mt-1">No podrá entrar a ninguna sucursal.</p>
             </div>
           ) : (
             <div className="space-y-3">
-              {accesos.map(acc => (
-                <div key={acc.id} className={`p-4 rounded-xl border ${acc.es_predeterminado ? 'border-blue-300 bg-blue-50 dark:bg-blue-900/10 dark:border-blue-800' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'}`}>
+              {sortedAccesos.map(acc => {
+                const isEditing = editingAcceso?.id === acc.id
+                const isInactive = acc.activo === false
+                return (
+                <div
+                  key={acc.id}
+                  className={`p-4 rounded-xl border transition-colors ${
+                    isEditing
+                      ? 'border-amber-400 ring-2 ring-amber-400/20 bg-amber-50/50 dark:bg-amber-900/10 dark:border-amber-700'
+                      : isInactive
+                        ? 'border-slate-200 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/40 opacity-75'
+                        : acc.es_predeterminado
+                          ? 'border-blue-300 bg-blue-50 dark:bg-blue-900/10 dark:border-blue-800'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
+                  }`}
+                >
                   <div className="flex justify-between items-start">
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">{acc.sucursal_nombre}</span>
-                        {acc.es_predeterminado && (
+                        {acc.es_predeterminado && !isInactive && (
                           <span className="badge-blue text-[10px] px-1.5">Default</span>
+                        )}
+                        {isInactive && (
+                          <span className="bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">Inactivo</span>
+                        )}
+                        {isEditing && (
+                          <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">Editando</span>
                         )}
                       </div>
                       <div className="text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
@@ -172,10 +251,21 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
                     </div>
 
                     <div className="flex flex-col items-end gap-2">
-                      <button onClick={() => handleRemove(acc.id)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors" title="Eliminar acceso">
-                        <TrashIcon className="h-4 w-4" />
-                      </button>
-                      {!acc.es_predeterminado && (
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => handleEdit(acc)} className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded transition-colors" title="Editar acceso">
+                          <PencilSquareIcon className="h-4 w-4" />
+                        </button>
+                        {isInactive ? (
+                          <button onClick={() => handleReactivate(acc)} className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded transition-colors" title="Reactivar acceso">
+                            <ArrowPathIcon className="h-4 w-4" />
+                          </button>
+                        ) : (
+                          <button onClick={() => handleRemove(acc.id)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors" title="Inactivar acceso">
+                            <TrashIcon className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                      {!isInactive && !acc.es_predeterminado && (
                         <button onClick={() => handleToggleDefault(acc)} className="text-xs text-blue-600 hover:underline">
                           Hacer Default
                         </button>
@@ -183,17 +273,27 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
                     </div>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
 
-        {/* Form to add new access */}
+        {/* Form to add or edit access */}
         <div className={`w-full sm:w-80 bg-slate-50 dark:bg-slate-800/30 p-6 overflow-y-auto flex-shrink-0 ${!showForm ? 'hidden sm:block' : 'block'}`}>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-medium text-slate-800 dark:text-white">Asignar Nuevo Acceso</h3>
+            <div className="flex items-center gap-2">
+              <h3 className="font-medium text-slate-800 dark:text-white">
+                {editingAcceso ? 'Editar Acceso' : 'Asignar Nuevo Acceso'}
+              </h3>
+              {editingAcceso && (
+                <span className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                  Edición
+                </span>
+              )}
+            </div>
             {showForm && (
-              <button onClick={() => setShowForm(false)} className="text-slate-400 sm:hidden">
+              <button onClick={handleCancelEdit} className="text-slate-400 sm:hidden">
                 <XMarkIcon className="h-5 w-5" />
               </button>
             )}
@@ -208,6 +308,7 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
                 onChange={(val) => handleChange({ target: { name: 'empresa_id', value: val, type: 'text' } })}
                 placeholder="Seleccionar..."
                 allowEmpty={false}
+                disabled={Boolean(editingAcceso)}
               />
             </div>
 
@@ -235,13 +336,34 @@ export default function UsuarioAccesosModal({ isOpen, onClose, user, variant = '
             </div>
 
             <div className="flex items-center pt-2">
-              <input type="checkbox" id="es_predeterminado" name="es_predeterminado" checked={formData.es_predeterminado} onChange={handleChange} className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
-              <label htmlFor="es_predeterminado" className="ml-2 block text-xs font-medium text-slate-700 dark:text-slate-300">Convertir en predeterminado</label>
+              <input
+                type="checkbox"
+                id="es_predeterminado"
+                name="es_predeterminado"
+                checked={formData.es_predeterminado}
+                onChange={handleChange}
+                disabled={Boolean(editingAcceso && editingAcceso.activo === false)}
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-50"
+              />
+              <label htmlFor="es_predeterminado" className="ml-2 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Convertir en predeterminado
+              </label>
             </div>
 
-            <button type="submit" className="btn-primary w-full mt-4">
-              Asignar Acceso
-            </button>
+            <div className="flex gap-2 mt-4">
+              {editingAcceso && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="btn-secondary flex-1"
+                >
+                  Cancelar
+                </button>
+              )}
+              <button type="submit" className="btn-primary flex-1">
+                {editingAcceso ? 'Guardar Cambios' : 'Asignar Acceso'}
+              </button>
+            </div>
           </form>
         </div>
 

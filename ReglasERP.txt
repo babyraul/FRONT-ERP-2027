@@ -21,6 +21,24 @@
 //      distinto en cada sucursal. Al cambiar de acceso activo en el header, el
 //      frontend negocia un nuevo JWT con el backend para actualizar `active_acceso`.
 
+// R03B. Gestión, Unicidad y Ciclo de Vida de Accesos de Usuario (`usuario_accesos`):
+//       - **Unicidad estricta en BD y Backend (`uq_usuario_accesos_usuario_empresa_branch`):**
+//         Un usuario solo puede tener un único registro por `(usuario_id, empresa_id, branch_id)`,
+//         sin importar el rol o su estado (`activo`). No se permite duplicar misma empresa + misma
+//         sucursal (ni con el mismo rol ni con rol diferente, ni combinando un acceso activo y uno
+//         inactivo). Lo máximo repetible es la misma `empresa_id` con distinta `branch_id`.
+//       - **Ciclo de vida de Inactivación y Reactivación:**
+//         Revocar un acceso ejecuta baja lógica (`activo = false, es_predeterminado = false`), nunca
+//         eliminación física. El acceso inactivo sigue visible en la gestión de accesos con la
+//         etiqueta `Inactivo` y puede reactivarse (`activo = true`) o editarse en su sucursal/rol.
+//       - **Integridad de Predeterminado (`chk_usuario_accesos_inactivo_no_predeterminado`):**
+//         Un acceso inactivo (`activo = false`) nunca puede quedar marcado como `es_predeterminado = true`
+//         (validado por `CHECK` en PostgreSQL y en `usuariosService`).
+//       - **Reglas de Edición:**
+//         En modo edición `empresa_id` y `usuario_id` son inmutables; solo se pueden modificar
+//         `branch_id` (validando unicidad), `rol_id`, `es_predeterminado` (solo si está activo) y
+//         `activo`, siempre respetando la jerarquía de roles (`R09`).
+
 // R04. Módulos y Configuraciones por Empresa:
 //      El acceso funcional de cada tenant se controla mediante `empresa_modulos`
 //      y sus banderas operativas mediante `empresa_configuraciones` (catálogo
